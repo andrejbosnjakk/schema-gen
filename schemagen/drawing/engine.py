@@ -10,6 +10,7 @@ from . import index as I
 from . import layout as L
 from . import symbols as S
 from . import table as T
+from . import zones as Z
 from .geometry import SHEETS, Geometry
 from .scope import scene
 from .style import areas
@@ -29,6 +30,7 @@ def draw(st: Any, scope: Any, size: str = "A3", meta: dict[str, str] | None = No
                 drawn_by=meta.get("drawn_by", ""), source=meta.get("source", ""))
     ah = areas(size)["area"][3]
     hub = bool(pages[0].get("hub")) if pages else False
+    zoned = sc["scope"]["kind"] == "subsystem" and any(c.key for c in st.m.components)
     seen: set[str] = set()
     owned: list[list[Any]] = []
     for pg in pages:
@@ -55,7 +57,8 @@ def draw(st: Any, scope: Any, size: str = "A3", meta: dict[str, str] | None = No
         sheet: dict[str, Any] = dict(n=n, of=of, size=size, w_mm=SHEETS[size][0], h_mm=SHEETS[size][1], grid_mm=5.0, symbols=sh["symbols"], wires=sh["wires"],  # noqa: E501
                                      texts=sh["texts"] + texts, flags=sh["flags"], rules=rules, table=dict(sheet=at.get(n), rows=T.row_data(rs)))
         where_t = ("under the drawing" if at[n] == n else f"on sheet {at[n]}") if n in at else "the wires drawn here are listed on the sheets before"
-        sheet.update(S.furniture(info, size, n, of, kinds, L.notes(pg, sh, where_t)))
+        zn = Z.overlay(st, sheet, size) if zoned else ""     # the wiring manual: zone boundaries through the disconnects (D125)
+        sheet.update(S.furniture(info, size, n, of, kinds, L.notes(pg, sh, where_t) + ([zn] if zn else [])))
         sheets.append(sheet)
     for k, (lines, shown) in enumerate(tabs[under:]):
         n = len(pages) + 1 + k

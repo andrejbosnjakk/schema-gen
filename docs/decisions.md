@@ -901,3 +901,10 @@ may show again next launch. Replay from the help menu works at any time and reco
   `CPT`) that wins over the list and the Components tab. Hubs are matched by their exact name only and are asked for a zone only.
 - Why: the project owner cannot edit the team list and does not know every grouping; work must go on with gaps, which become questions
   for the list's owners instead of tasks for him.
+
+## D125. Zone boundaries in the manual: a dashed line through each disconnect (first step)
+- Choice: on a sub-system sheet, every disconnect whose halves face different zones gets a dashed vertical line between its halves,
+  over the drawing area, with the two zone codes at the top. The layout is not banded by zone; a part whose zone is the other side's
+  (or whose box crosses the line) is named in the sheet's notes.
+- Why: the owner wants zones split by dashed lines with the disconnects as brackets; this shows it on the existing layout at once. A
+  layout banded by zone is the next step if the misplaced parts are too many (first measurement: 15 of 41 lined sheets on the real project).

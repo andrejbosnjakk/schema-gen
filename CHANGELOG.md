@@ -19,6 +19,8 @@ A wiring diagram manual instead of a drawing per component (D120). Part A, the m
 - The wiring manual (part B, first step): `schemagen draw <project> --manual` writes `wiring-manual.pdf`, a drawing per sub-system
   (`subsystem:<key>`, then `subsystem:unassigned` for equipment without one) with the symbol sheet and contents first and a PDF
   bookmark per sub-system. Off-sheet flags lead to the far end's sub-system drawing; the wire tables give the printed Wire ID.
+- Zone boundaries in the manual: a dashed line through every disconnect between two zones, with the zone codes at the top; parts
+  drawn on the wrong side are named in the sheet's notes (D125).
 - `schemagen labels <project> --printed [LABEL ...]` marks Wire IDs as printed.
 - One run walk for drawings and ownership (`Net.runs`). Model schema 0.6.
 - The example aircraft has a Components tab, four zones, a third disconnect (tail), a cockpit split into two bundles and a
