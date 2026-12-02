@@ -7,7 +7,7 @@
     schemagen pinout <project> [-o out/pinout.xlsx] [--page-breaks]   (also writes .html)
     schemagen wirelist <project> -o wirelist.xlsx
     schemagen template [<project>] -o sheet.xlsx
-    schemagen labels <project> [--update] [--retire LABEL --reason TEXT]
+    schemagen labels <project> [--update] [--retire LABEL --reason TEXT] [--printed [LABEL ...]]
     schemagen diff <A> <B> [--project DIR] [--format text|json|html] [-o FILE]   (A, B: folders or git revisions)
     schemagen changes <project> [--undo]
     schemagen check-drawings <project> <pdf folder> [--source FILE] [-o report.json]   (do the PDFs say what the wire list says?)
@@ -65,6 +65,7 @@ def main(argv=None):
     t.add_argument("config", nargs="?"); t.add_argument("-o", "--output", required=True)
     lb = sub.add_parser("labels", help="label ledger: printed labels are never reused")
     lb.add_argument("config"); lb.add_argument("--update", action="store_true"); lb.add_argument("--retire"); lb.add_argument("--reason", default="")
+    lb.add_argument("--printed", nargs="*", metavar="LABEL", help="record the current Wire ID of these labels (all when none) as printed")
     df = sub.add_parser("diff", help="added, removed and changed wires, pins, labels, protection and open items")
     df.add_argument("a"); df.add_argument("b", nargs="?", default=".", help="folder or git revision (default: the working tree)")
     df.add_argument("--project", default=".", help="project folder (for git revisions)")

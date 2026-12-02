@@ -11,12 +11,13 @@ from pydantic import ValidationError
 
 from ..importers.records import Problem, Record, clean_extra, listof, number, sources, text
 from .classes import classify, connector_size
+from . import wdm
 from .config import Config
 from .model import (KINDS, is_link, Bus, Component, Conductor, Connector, ConnectorHalf, Decision, Harness, LabelEntry, LabelLedger, Model,
                     OpenItem, Part, ProtectiveDevice, Relay, Splice, Switch, Terminal, Zone)
 
 CONDUCTOR_KEYS = {"id", "label", "name", "p1", "p1c", "p1p", "p1side", "p2", "p2c", "p2p", "p2side", "func", "bus", "cls", "awg",
-                  "colour", "amps", "length", "st", "subsystem", "notes", "zone", "harn", "prot", "src"}
+                  "colour", "amps", "length", "st", "subsystem", "notes", "zone", "harn", "prot", "src", "bundle"}
 CODE = re.compile(r"[A-Z0-9][A-Za-z0-9_.-]*")
 
 
@@ -108,7 +109,7 @@ class Builder:
             id=cid, label=label, name=text(d.get("name")) or self.inp.names.get(cid) or self.naming.strip(func),
             **{"from": ends[0]}, to=ends[1], func=func, bus=bus, cls=cls, gauge=text(d.get("awg")), colour=text(d.get("colour")),
             status=text(d.get("st")), subsystem=text(d.get("subsystem")), notes=text(d.get("notes")), zone=text(d.get("zone")),
-            harness=text(d.get("harn")), protection=text(d.get("prot")), sources=sources(d.get("src")), extra=extra,
+            harness=text(d.get("harn")), protection=text(d.get("prot")), bundle=text(d.get("bundle")), sources=sources(d.get("src")), extra=extra,
             kind=kind, can=can, colour_code=text(d.get("colour")) or ("" if is_link(text(d.get("awg"))) else col), **nums))
         for e in (1, 2):
             kinds.setdefault(c.end(e).device, "")
@@ -190,9 +191,10 @@ class Builder:
                              part=p.id if p else "", zone=zc[0][0] if zc else "")
             if raw in over:
                 od = over[raw].data
-                for f in ("name", "part", "zone"):
+                for f in ("name", "part", "zone", "system", "subsystem", "ref", "ident"):
                     if od.get(f) not in (None, ""): setattr(comp, f, text(od[f]))
-                comp.extra = clean_extra({k: v for k, v in od.items() if k not in ("id", "device", "name", "kind", "part", "zone")})
+                comp.extra = clean_extra({k: v for k, v in od.items()
+                                          if k not in ("id", "device", "name", "kind", "part", "zone", "system", "subsystem", "ref", "ident")})
             comps[cid] = comp
         cl = sorted(comps.values(), key=lambda x: x.id)
         m = Model(conductors=conductors, components=cl, connectors=sorted(connectors.values(), key=lambda x: x.id))
@@ -231,6 +233,7 @@ class Builder:
             m.ledger = LabelLedger(entries=[LabelEntry.model_validate({k: text(v) for k, v in e.items() if v not in (None, "")}) for e in led])
         except ValidationError as e:
             self.problems.append(Problem("label ledger", None, "", str(e)))
+        self.warnings += wdm.resolve(m, self.cfg)
         return m
 
     def _obj(self, cls: Any, r: Record, keys: dict[str, tuple[str, ...]]) -> Any:

@@ -4,7 +4,7 @@
 <g data-model=""><rect x="10" y="10" width="400" height="275" fill="none" stroke="#000" stroke-width="0.5"/><rect x="270" y="250" width="140" height="35" fill="none" stroke="#000" stroke-width="0.35"/><line x1="270" y1="260" x2="410" y2="260" fill="none" stroke="#000" stroke-width="0.18"/><line x1="270" y1="272.5" x2="410" y2="272.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="370" y1="250" x2="370" y2="260" fill="none" stroke="#000" stroke-width="0.18"/><line x1="325" y1="260" x2="325" y2="272.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="294" y1="272.5" x2="294" y2="285" fill="none" stroke="#000" stroke-width="0.18"/><line x1="318" y1="272.5" x2="318" y2="285" fill="none" stroke="#000" stroke-width="0.18"/><line x1="342" y1="272.5" x2="342" y2="285" fill="none" stroke="#000" stroke-width="0.18"/><rect x="10" y="250" width="135" height="35" fill="none" stroke="#000" stroke-width="0.35"/><rect x="145" y="250" width="125" height="35" fill="none" stroke="#000" stroke-width="0.35"/></g>
 <text x="271.5" y="256.75" font-size="4.811" text-anchor="start" font-weight="600" data-model="">EFIS</text>
 <text x="371.5" y="253.75" font-size="3.436" text-anchor="start" fill="#6b6b6b" data-model="">SHEET</text>
-<text x="371.5" y="257.85" font-size="3.436" text-anchor="start" data-model="">2 of 2</text>
+<text x="371.5" y="257.85" font-size="3.436" text-anchor="start" data-model="">2 of 3</text>
 <text x="271.5" y="263.75" font-size="3.436" text-anchor="start" fill="#6b6b6b" data-model="">PROJECT</text>
 <text x="271.5" y="267.85" font-size="3.436" text-anchor="start" data-model="">aircraft</text>
 <text x="326.5" y="263.75" font-size="3.436" text-anchor="start" fill="#6b6b6b" data-model="">SCOPE</text>
@@ -23,182 +23,184 @@
 <text x="25" y="258.75" font-size="3.436" text-anchor="start" data-model="">Splice</text>
 <g data-model=""><polygon points="12,262.5 14,260.5 19,260.5 21,262.5 19,264.5 14,264.5" fill="none" stroke="#000" stroke-width="0.35" stroke-linejoin="round"/></g>
 <text x="25" y="263.75" font-size="3.436" text-anchor="start" data-model="">Off-sheet</text>
-<g data-model=""><line x1="15" y1="114.5" x2="405" y2="114.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="119" x2="405" y2="119" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="120" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="123.5" x2="405" y2="123.5" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="124.5" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="128" x2="405" y2="128" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="129" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="132.5" x2="405" y2="132.5" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="133.5" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="137" x2="405" y2="137" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="138" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="141.5" x2="405" y2="141.5" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="142.5" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="146" x2="405" y2="146" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="147" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="150.5" x2="405" y2="150.5" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="151.5" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="155" x2="405" y2="155" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="156" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="159.5" x2="405" y2="159.5" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="160.5" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="164" x2="405" y2="164" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="165" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="168.5" x2="405" y2="168.5" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="169.5" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="173" x2="405" y2="173" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="174" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="177.5" x2="405" y2="177.5" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="178.5" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="182" x2="405" y2="182" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="183" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="186.5" x2="405" y2="186.5" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="187.5" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="191" x2="405" y2="191" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="192" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="195.5" x2="405" y2="195.5" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="196.5" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="200" x2="405" y2="200" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="201" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="204.5" x2="405" y2="204.5" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="205.5" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="209" x2="405" y2="209" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="213.5" x2="405" y2="213.5" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="214.5" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="218" x2="405" y2="218" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="219" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="222.5" x2="405" y2="222.5" fill="none" stroke="#000" stroke-width="0.18"/></g>
-<g data-model="connector:X-FW"><rect x="195" y="15" width="50" height="20" fill="#fff" stroke="#000" stroke-width="0.35"/><line x1="195" y1="27.5" x2="245" y2="27.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="195" y1="21" x2="245" y2="21" fill="none" stroke="#000" stroke-width="0.18"/><line x1="220" y1="21" x2="220" y2="35" fill="none" stroke="#000" stroke-width="0.18"/></g>
-<g data-model="connector:X-WR"><rect x="195" y="40" width="55" height="20" fill="#fff" stroke="#000" stroke-width="0.35"/><line x1="195" y1="52.5" x2="250" y2="52.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="195" y1="46" x2="250" y2="46" fill="none" stroke="#000" stroke-width="0.18"/><line x1="222.5" y1="46" x2="222.5" y2="60" fill="none" stroke="#000" stroke-width="0.18"/></g>
-<g data-model="connector:X-WR"><rect x="195" y="65" width="55" height="20" fill="#fff" stroke="#000" stroke-width="0.35"/><line x1="195" y1="77.5" x2="250" y2="77.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="195" y1="71" x2="250" y2="71" fill="none" stroke="#000" stroke-width="0.18"/><line x1="222.5" y1="71" x2="222.5" y2="85" fill="none" stroke="#000" stroke-width="0.18"/></g>
-<g data-model="conductor:W007"><line x1="210" y1="97.5" x2="210" y2="102.5" fill="none" stroke="#000" stroke-width="0.35"/><line x1="210" y1="100" x2="195" y2="100" fill="none" stroke="#000" stroke-width="0.35"/><circle cx="210" cy="100" r="0.9" fill="#000" stroke="#000" stroke-width="0.35"/><line x1="210" y1="100" x2="225" y2="100" fill="none" stroke="#000" stroke-width="0.35"/><circle cx="210" cy="100" r="0.9" fill="#000" stroke="#000" stroke-width="0.35"/></g>
-<polyline points="195,30 155,30" fill="none" stroke="#000" stroke-width="0.75" stroke-linejoin="round" data-model="conductor:W108"/>
-<polyline points="195,30 155,30" fill="none" stroke="#00ff00" stroke-width="0.35" stroke-linejoin="round"/>
-<polyline points="245,30 290,30" fill="none" stroke="#000" stroke-width="0.75" stroke-linejoin="round" data-model="conductor:W109"/>
-<polyline points="245,30 290,30" fill="none" stroke="#00ff00" stroke-width="0.35" stroke-linejoin="round"/>
-<polyline points="195,55 155,55" fill="none" stroke="#000" stroke-width="0.75" stroke-linejoin="round" data-model="conductor:W068"/>
-<polyline points="195,55 155,55" fill="none" stroke="#0066ff" stroke-width="0.35" stroke-linejoin="round"/>
-<polyline points="250,55 290,55" fill="none" stroke="#000" stroke-width="0.75" stroke-linejoin="round" data-model="conductor:W067"/>
-<polyline points="250,55 290,55" fill="none" stroke="#0066ff" stroke-width="0.35" stroke-linejoin="round"/>
-<polyline points="195,80 155,80" fill="none" stroke="#000" stroke-width="0.75" stroke-linejoin="round" data-model="conductor:W070"/>
-<polyline points="195,80 155,80" fill="none" stroke="#0066ff" stroke-width="0.35" stroke-linejoin="round"/>
-<polyline points="250,80 290,80" fill="none" stroke="#000" stroke-width="0.75" stroke-linejoin="round" data-model="conductor:W069"/>
-<polyline points="250,80 290,80" fill="none" stroke="#0066ff" stroke-width="0.35" stroke-linejoin="round"/>
-<polyline points="195,100 155,100" fill="none" stroke="#000" stroke-width="1.1" stroke-linejoin="round" data-model="conductor:W007"/>
-<polyline points="195,100 155,100" fill="none" stroke="#000000" stroke-width="0.7" stroke-linejoin="round"/>
-<polyline points="225,100 290,100" fill="none" stroke="#000" stroke-width="0.75" stroke-linejoin="round" data-model="conductor:W052"/>
-<polyline points="225,100 290,100" fill="none" stroke="#000000" stroke-width="0.35" stroke-linejoin="round"/>
-<g data-model="conductor:W108"><polygon points="70,30 73,27.5 152,27.5 155,30 152,32.5 73,32.5" fill="#fff" stroke="#000" stroke-width="0.35" stroke-linejoin="round"/></g>
-<text x="112.5" y="31.25" font-size="3.436" text-anchor="middle" data-model="conductor:W108">to CAN1 L splice panel (drawing EFIS, sheet 1)</text>
-<g data-model="conductor:W109"><polygon points="290,30 293,27.5 382,27.5 385,30 382,32.5 293,32.5" fill="#fff" stroke="#000" stroke-width="0.35" stroke-linejoin="round"/></g>
-<text x="337.5" y="31.25" font-size="3.436" text-anchor="middle" data-model="conductor:W109">to CAN1 L splice motor bay (drawing EFIS, sheet 1)</text>
-<g data-model="conductor:W068"><polygon points="80,55 83,52.5 152,52.5 155,55 152,57.5 83,57.5" fill="#fff" stroke="#000" stroke-width="0.35" stroke-linejoin="round"/></g>
-<text x="117.5" y="56.25" font-size="3.436" text-anchor="middle" data-model="conductor:W068">to EFIS, J2, pin 7 (drawing EFIS, sheet 1)</text>
-<g data-model="conductor:W067"><polygon points="290,55 293,52.5 367,52.5 370,55 367,57.5 293,57.5" fill="#fff" stroke="#000" stroke-width="0.35" stroke-linejoin="round"/></g>
-<text x="330" y="56.25" font-size="3.436" text-anchor="middle" data-model="conductor:W067">to OAT probe, pin 1 (drawing OAT-PROBE)</text>
-<g data-model="conductor:W070"><polygon points="80,80 83,77.5 152,77.5 155,80 152,82.5 83,82.5" fill="#fff" stroke="#000" stroke-width="0.35" stroke-linejoin="round"/></g>
-<text x="117.5" y="81.25" font-size="3.436" text-anchor="middle" data-model="conductor:W070">to EFIS, J2, pin 8 (drawing EFIS, sheet 1)</text>
-<g data-model="conductor:W069"><polygon points="290,80 293,77.5 367,77.5 370,80 367,82.5 293,82.5" fill="#fff" stroke="#000" stroke-width="0.35" stroke-linejoin="round"/></g>
-<text x="330" y="81.25" font-size="3.436" text-anchor="middle" data-model="conductor:W069">to OAT probe, pin 2 (drawing OAT-PROBE)</text>
-<g data-model="conductor:W007"><polygon points="35,100 38,97.5 152,97.5 155,100 152,102.5 38,102.5" fill="#fff" stroke="#000" stroke-width="0.35" stroke-linejoin="round"/></g>
-<text x="95" y="101.25" font-size="3.436" text-anchor="middle" data-model="conductor:W007">+ 17 more wires on BB-GROUND-BUS (drawing BB-GROUND-BUS)</text>
-<g data-model="conductor:W052"><polygon points="290,100 293,97.5 362,97.5 365,100 362,102.5 293,102.5" fill="#fff" stroke="#000" stroke-width="0.35" stroke-linejoin="round"/></g>
-<text x="327.5" y="101.25" font-size="3.436" text-anchor="middle" data-model="conductor:W052">to EFIS, J1, pin 2 (drawing EFIS, sheet 1)</text>
-<text x="220" y="19.75" font-size="3.436" text-anchor="middle" font-weight="600" data-model="connector:X-FW">Firewall connector X-FW</text>
-<text x="207.5" y="25" font-size="3.436" text-anchor="middle" font-weight="600" data-model="connector:X-FW">cockpit side</text>
-<text x="197" y="31.25" font-size="3.436" text-anchor="start" data-model="pin:X-FW/cockpit side/12">12</text>
-<text x="232.5" y="25" font-size="3.436" text-anchor="middle" font-weight="600" data-model="connector:X-FW">motor side</text>
-<text x="243" y="31.25" font-size="3.436" text-anchor="end" data-model="pin:X-FW/motor side/12">12</text>
-<text x="157.5" y="28.75" font-size="3.436" text-anchor="start" data-model="conductor:W108">W108 22 AWG GNWH</text>
-<text x="247.5" y="28.75" font-size="3.436" text-anchor="start" data-model="conductor:W109">W109 22 AWG GNWH</text>
-<text x="222.5" y="44.75" font-size="3.436" text-anchor="middle" font-weight="600" data-model="connector:X-WR">Wing root connector X-WR</text>
-<text x="208.75" y="50" font-size="3.436" text-anchor="middle" font-weight="600" data-model="connector:X-WR">cockpit side</text>
-<text x="197" y="56.25" font-size="3.436" text-anchor="start" data-model="pin:X-WR/cockpit side/7">7</text>
-<text x="236.25" y="50" font-size="3.436" text-anchor="middle" font-weight="600" data-model="connector:X-WR">wing side</text>
-<text x="248" y="56.25" font-size="3.436" text-anchor="end" data-model="pin:X-WR/wing side/7">7</text>
-<text x="157.5" y="53.75" font-size="3.436" text-anchor="start" data-model="conductor:W068">W068 22 AWG BU</text>
-<text x="252.5" y="53.75" font-size="3.436" text-anchor="start" data-model="conductor:W067">W067 22 AWG BU</text>
-<text x="222.5" y="69.75" font-size="3.436" text-anchor="middle" font-weight="600" data-model="connector:X-WR">Wing root connector X-WR</text>
-<text x="208.75" y="75" font-size="3.436" text-anchor="middle" font-weight="600" data-model="connector:X-WR">cockpit side</text>
-<text x="197" y="81.25" font-size="3.436" text-anchor="start" data-model="pin:X-WR/cockpit side/8">8</text>
-<text x="236.25" y="75" font-size="3.436" text-anchor="middle" font-weight="600" data-model="connector:X-WR">wing side</text>
-<text x="248" y="81.25" font-size="3.436" text-anchor="end" data-model="pin:X-WR/wing side/8">8</text>
-<text x="157.5" y="78.75" font-size="3.436" text-anchor="start" data-model="conductor:W070">W070 22 AWG BU</text>
-<text x="252.5" y="78.75" font-size="3.436" text-anchor="start" data-model="conductor:W069">W069 22 AWG BU</text>
-<text x="210" y="95" font-size="3.436" text-anchor="middle" font-weight="600" data-model="conductor:W007">Ground bus</text>
-<text x="227.5" y="98.75" font-size="3.436" text-anchor="start" data-model="conductor:W052">W052 20 AWG BK</text>
-<text x="23" y="113.5" font-size="3.436" text-anchor="start" fill="#6b6b6b" data-model="">LABEL</text>
-<text x="41" y="113.5" font-size="3.436" text-anchor="start" fill="#6b6b6b" data-model="">WIRE</text>
-<text x="93" y="113.5" font-size="3.436" text-anchor="start" fill="#6b6b6b" data-model="">FROM</text>
-<text x="189.828" y="113.5" font-size="3.436" text-anchor="start" fill="#6b6b6b" data-model="">TO</text>
-<text x="297.414" y="113.5" font-size="3.436" text-anchor="start" fill="#6b6b6b" data-model="">SEE</text>
-<text x="23" y="118" font-size="3.436" text-anchor="start" font-weight="600" data-model="">Sheet 1</text>
-<text x="23" y="122.5" font-size="3.436" text-anchor="start" data-model="">W051</text>
-<text x="41" y="122.5" font-size="3.436" text-anchor="start" data-model="">20 AWG red</text>
-<text x="93" y="122.5" font-size="3.436" text-anchor="start" data-model="">EFIS, J1, pin 1 (POWER)</text>
-<text x="189.828" y="122.5" font-size="3.436" text-anchor="start" data-model="">Breaker &#x27;EFIS&#x27; 5 A, LOAD, terminal</text>
-<text x="297.414" y="122.5" font-size="3.436" text-anchor="start" data-model="">(drawing CB-EFIS)</text>
-<text x="23" y="127" font-size="3.436" text-anchor="start" data-model="">W052</text>
-<text x="41" y="127" font-size="3.436" text-anchor="start" data-model="">20 AWG black</text>
-<text x="93" y="127" font-size="3.436" text-anchor="start" data-model="">EFIS, J1, pin 2 (GND)</text>
-<text x="189.828" y="127" font-size="3.436" text-anchor="start" data-model="">Ground bus</text>
-<text x="297.414" y="127" font-size="3.436" text-anchor="start" data-model="">(drawing EFIS, sheet 2)</text>
-<text x="23" y="131.5" font-size="3.436" text-anchor="start" data-model="">W061</text>
-<text x="41" y="131.5" font-size="3.436" text-anchor="start" data-model="">22 AWG blue</text>
-<text x="93" y="131.5" font-size="3.436" text-anchor="start" data-model="">EFIS, J2, pin 3 (ALT OUT)</text>
-<text x="189.828" y="131.5" font-size="3.436" text-anchor="start" data-model="">Transponder, J1, pin 5</text>
-<text x="297.414" y="131.5" font-size="3.436" text-anchor="start" data-model="">(drawing TRANSPONDER)</text>
-<text x="23" y="136" font-size="3.436" text-anchor="start" data-model="">W066</text>
-<text x="41" y="136" font-size="3.436" text-anchor="start" data-model="">22 AWG blue</text>
-<text x="93" y="136" font-size="3.436" text-anchor="start" data-model="">EFIS, J2, pin 4 (GPS IN)</text>
-<text x="189.828" y="136" font-size="3.436" text-anchor="start" data-model="">GPS receiver, J1, pin 4</text>
-<text x="297.414" y="136" font-size="3.436" text-anchor="start" data-model="">(drawing GPS-RECEIVER)</text>
-<text x="23" y="140.5" font-size="3.436" text-anchor="start" data-model="">W068</text>
-<text x="41" y="140.5" font-size="3.436" text-anchor="start" data-model="">22 AWG blue</text>
-<text x="93" y="140.5" font-size="3.436" text-anchor="start" data-model="">EFIS, J2, pin 7 (OAT)</text>
-<text x="189.828" y="140.5" font-size="3.436" text-anchor="start" data-model="">Wing root connector X-WR, cockpit side, pin 7</text>
-<text x="297.414" y="140.5" font-size="3.436" text-anchor="start" data-model="">(drawing EFIS, sheet 2)</text>
-<text x="23" y="145" font-size="3.436" text-anchor="start" data-model="">W070</text>
-<text x="41" y="145" font-size="3.436" text-anchor="start" data-model="">22 AWG blue</text>
-<text x="93" y="145" font-size="3.436" text-anchor="start" data-model="">EFIS, J2, pin 8 (OAT REF)</text>
-<text x="189.828" y="145" font-size="3.436" text-anchor="start" data-model="">Wing root connector X-WR, cockpit side, pin 8</text>
-<text x="297.414" y="145" font-size="3.436" text-anchor="start" data-model="">(drawing EFIS, sheet 2)</text>
-<text x="23" y="149.5" font-size="3.436" text-anchor="start" data-model="">W099</text>
-<text x="41" y="149.5" font-size="3.436" text-anchor="start" data-model="">22 AWG green</text>
-<text x="93" y="149.5" font-size="3.436" text-anchor="start" data-model="">splice SP-CAN1-H-SPLICE-PANEL</text>
-<text x="189.828" y="149.5" font-size="3.436" text-anchor="start" data-model="">CAN terminator panel, pin 1</text>
-<text x="297.414" y="149.5" font-size="3.436" text-anchor="start" data-model="">(drawing CAN-TERMINATOR-PANEL)</text>
-<text x="23" y="154" font-size="3.436" text-anchor="start" data-model="">W100</text>
-<text x="41" y="154" font-size="3.436" text-anchor="start" data-model="">22 AWG green</text>
-<text x="93" y="154" font-size="3.436" text-anchor="start" data-model="">EFIS, J1, pin 7 (CAN_H)</text>
-<text x="189.828" y="154" font-size="3.436" text-anchor="start" data-model="">splice SP-CAN1-H-SPLICE-PANEL</text>
-<text x="23" y="158.5" font-size="3.436" text-anchor="start" data-model="">W101</text>
-<text x="41" y="158.5" font-size="3.436" text-anchor="start" data-model="">22 AWG green</text>
-<text x="93" y="158.5" font-size="3.436" text-anchor="start" data-model="">splice SP-CAN1-H-SPLICE-PANEL</text>
-<text x="189.828" y="158.5" font-size="3.436" text-anchor="start" data-model="">Firewall connector X-FW, cockpit side, pin 11</text>
-<text x="23" y="163" font-size="3.436" text-anchor="start" data-model="">W102</text>
-<text x="41" y="163" font-size="3.436" text-anchor="start" data-model="">22 AWG green</text>
-<text x="93" y="163" font-size="3.436" text-anchor="start" data-model="">splice SP-CAN1-H-SPLICE-MOTOR-BAY</text>
-<text x="189.828" y="163" font-size="3.436" text-anchor="start" data-model="">Firewall connector X-FW, motor side, pin 11</text>
-<text x="23" y="167.5" font-size="3.436" text-anchor="start" data-model="">W103</text>
-<text x="41" y="167.5" font-size="3.436" text-anchor="start" data-model="">22 AWG green</text>
-<text x="93" y="167.5" font-size="3.436" text-anchor="start" data-model="">splice SP-CAN1-H-SPLICE-MOTOR-BAY</text>
-<text x="189.828" y="167.5" font-size="3.436" text-anchor="start" data-model="">Motor controller, J1, pin 7</text>
-<text x="297.414" y="167.5" font-size="3.436" text-anchor="start" data-model="">(drawing MOTOR-CONTROLLER)</text>
-<text x="23" y="172" font-size="3.436" text-anchor="start" data-model="">W104</text>
-<text x="41" y="172" font-size="3.436" text-anchor="start" data-model="">22 AWG green</text>
-<text x="93" y="172" font-size="3.436" text-anchor="start" data-model="">splice SP-CAN1-H-SPLICE-MOTOR-BAY</text>
-<text x="189.828" y="172" font-size="3.436" text-anchor="start" data-model="">Battery management system, J1, pin 3</text>
-<text x="297.414" y="172" font-size="3.436" text-anchor="start" data-model="">(drawing BATTERY-MANAGEMENT-SYSTEM)</text>
-<text x="23" y="176.5" font-size="3.436" text-anchor="start" data-model="">W105</text>
-<text x="41" y="176.5" font-size="3.436" text-anchor="start" data-model="">22 AWG green</text>
-<text x="93" y="176.5" font-size="3.436" text-anchor="start" data-model="">splice SP-CAN1-H-SPLICE-MOTOR-BAY</text>
-<text x="189.828" y="176.5" font-size="3.436" text-anchor="start" data-model="">CAN terminator motor bay, pin 1</text>
-<text x="297.414" y="176.5" font-size="3.436" text-anchor="start" data-model="">(drawing CAN-TERMINATOR-MOTOR-BAY)</text>
-<text x="23" y="181" font-size="3.436" text-anchor="start" data-model="">W106</text>
-<text x="41" y="181" font-size="3.436" text-anchor="start" data-model="">22 AWG green / white stripe</text>
-<text x="93" y="181" font-size="3.436" text-anchor="start" data-model="">splice SP-CAN1-L-SPLICE-PANEL</text>
-<text x="189.828" y="181" font-size="3.436" text-anchor="start" data-model="">CAN terminator panel, pin 2</text>
-<text x="297.414" y="181" font-size="3.436" text-anchor="start" data-model="">(drawing CAN-TERMINATOR-PANEL)</text>
-<text x="23" y="185.5" font-size="3.436" text-anchor="start" data-model="">W107</text>
-<text x="41" y="185.5" font-size="3.436" text-anchor="start" data-model="">22 AWG green / white stripe</text>
-<text x="93" y="185.5" font-size="3.436" text-anchor="start" data-model="">EFIS, J1, pin 8 (CAN_L)</text>
-<text x="189.828" y="185.5" font-size="3.436" text-anchor="start" data-model="">splice SP-CAN1-L-SPLICE-PANEL</text>
-<text x="23" y="190" font-size="3.436" text-anchor="start" data-model="">W108</text>
-<text x="41" y="190" font-size="3.436" text-anchor="start" data-model="">22 AWG green / white stripe</text>
-<text x="93" y="190" font-size="3.436" text-anchor="start" data-model="">splice SP-CAN1-L-SPLICE-PANEL</text>
-<text x="189.828" y="190" font-size="3.436" text-anchor="start" data-model="">Firewall connector X-FW, cockpit side, pin 12</text>
-<text x="297.414" y="190" font-size="3.436" text-anchor="start" data-model="">(drawing EFIS, sheet 2)</text>
-<text x="23" y="194.5" font-size="3.436" text-anchor="start" data-model="">W109</text>
-<text x="41" y="194.5" font-size="3.436" text-anchor="start" data-model="">22 AWG green / white stripe</text>
-<text x="93" y="194.5" font-size="3.436" text-anchor="start" data-model="">splice SP-CAN1-L-SPLICE-MOTOR-BAY</text>
-<text x="189.828" y="194.5" font-size="3.436" text-anchor="start" data-model="">Firewall connector X-FW, motor side, pin 12</text>
-<text x="297.414" y="194.5" font-size="3.436" text-anchor="start" data-model="">(drawing EFIS, sheet 2)</text>
-<text x="23" y="199" font-size="3.436" text-anchor="start" data-model="">W110</text>
-<text x="41" y="199" font-size="3.436" text-anchor="start" data-model="">22 AWG green / white stripe</text>
-<text x="93" y="199" font-size="3.436" text-anchor="start" data-model="">splice SP-CAN1-L-SPLICE-MOTOR-BAY</text>
-<text x="189.828" y="199" font-size="3.436" text-anchor="start" data-model="">Motor controller, J1, pin 8</text>
-<text x="297.414" y="199" font-size="3.436" text-anchor="start" data-model="">(drawing MOTOR-CONTROLLER)</text>
-<text x="23" y="203.5" font-size="3.436" text-anchor="start" data-model="">W111</text>
-<text x="41" y="203.5" font-size="3.436" text-anchor="start" data-model="">22 AWG green / white stripe</text>
-<text x="93" y="203.5" font-size="3.436" text-anchor="start" data-model="">splice SP-CAN1-L-SPLICE-MOTOR-BAY</text>
-<text x="189.828" y="203.5" font-size="3.436" text-anchor="start" data-model="">Battery management system, J1, pin 4</text>
-<text x="297.414" y="203.5" font-size="3.436" text-anchor="start" data-model="">(drawing BATTERY-MANAGEMENT-SYSTEM)</text>
-<text x="23" y="208" font-size="3.436" text-anchor="start" data-model="">W112</text>
-<text x="41" y="208" font-size="3.436" text-anchor="start" data-model="">22 AWG green / white stripe</text>
-<text x="93" y="208" font-size="3.436" text-anchor="start" data-model="">splice SP-CAN1-L-SPLICE-MOTOR-BAY</text>
-<text x="189.828" y="208" font-size="3.436" text-anchor="start" data-model="">CAN terminator motor bay, pin 2</text>
-<text x="297.414" y="208" font-size="3.436" text-anchor="start" data-model="">(drawing CAN-TERMINATOR-MOTOR-BAY)</text>
-<text x="23" y="212.5" font-size="3.436" text-anchor="start" font-weight="600" data-model="">Sheet 2</text>
-<text x="23" y="217" font-size="3.436" text-anchor="start" data-model="">W067</text>
-<text x="41" y="217" font-size="3.436" text-anchor="start" data-model="">22 AWG blue</text>
-<text x="93" y="217" font-size="3.436" text-anchor="start" data-model="">Wing root connector X-WR, wing side, pin 7</text>
-<text x="189.828" y="217" font-size="3.436" text-anchor="start" data-model="">OAT probe, pin 1</text>
-<text x="297.414" y="217" font-size="3.436" text-anchor="start" data-model="">(drawing OAT-PROBE)</text>
-<text x="23" y="221.5" font-size="3.436" text-anchor="start" data-model="">W069</text>
-<text x="41" y="221.5" font-size="3.436" text-anchor="start" data-model="">22 AWG blue</text>
-<text x="93" y="221.5" font-size="3.436" text-anchor="start" data-model="">Wing root connector X-WR, wing side, pin 8</text>
-<text x="189.828" y="221.5" font-size="3.436" text-anchor="start" data-model="">OAT probe, pin 2</text>
-<text x="297.414" y="221.5" font-size="3.436" text-anchor="start" data-model="">(drawing OAT-PROBE)</text>
+<g data-model=""><line x1="15" y1="164.5" x2="405" y2="164.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="169" x2="405" y2="169" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="170" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="173.5" x2="405" y2="173.5" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="174.5" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="178" x2="405" y2="178" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="179" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="182.5" x2="405" y2="182.5" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="183.5" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="187" x2="405" y2="187" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="188" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="191.5" x2="405" y2="191.5" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="192.5" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="196" x2="405" y2="196" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="197" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="200.5" x2="405" y2="200.5" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="201.5" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="205" x2="405" y2="205" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="206" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="209.5" x2="405" y2="209.5" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="210.5" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="214" x2="405" y2="214" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="215" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="218.5" x2="405" y2="218.5" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="219.5" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="223" x2="405" y2="223" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="224" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="227.5" x2="405" y2="227.5" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="228.5" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="232" x2="405" y2="232" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="233" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="236.5" x2="405" y2="236.5" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="237.5" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="241" x2="405" y2="241" fill="none" stroke="#000" stroke-width="0.18"/></g>
+<g data-model="connector:X-FW"><rect x="185" y="15" width="50" height="20" fill="#fff" stroke="#000" stroke-width="0.35"/><line x1="185" y1="27.5" x2="235" y2="27.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="185" y1="21" x2="235" y2="21" fill="none" stroke="#000" stroke-width="0.18"/><line x1="210" y1="21" x2="210" y2="35" fill="none" stroke="#000" stroke-width="0.18"/></g>
+<g data-model="connector:X-FW"><rect x="185" y="40" width="50" height="20" fill="#fff" stroke="#000" stroke-width="0.35"/><line x1="185" y1="52.5" x2="235" y2="52.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="185" y1="46" x2="235" y2="46" fill="none" stroke="#000" stroke-width="0.18"/><line x1="210" y1="46" x2="210" y2="60" fill="none" stroke="#000" stroke-width="0.18"/></g>
+<g data-model="connector:X-TL"><rect x="185" y="65" width="50" height="20" fill="#fff" stroke="#000" stroke-width="0.35"/><line x1="185" y1="77.5" x2="235" y2="77.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="185" y1="71" x2="235" y2="71" fill="none" stroke="#000" stroke-width="0.18"/><line x1="210" y1="71" x2="210" y2="85" fill="none" stroke="#000" stroke-width="0.18"/></g>
+<g data-model="connector:X-WR"><rect x="185" y="90" width="55" height="20" fill="#fff" stroke="#000" stroke-width="0.35"/><line x1="185" y1="102.5" x2="240" y2="102.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="185" y1="96" x2="240" y2="96" fill="none" stroke="#000" stroke-width="0.18"/><line x1="212.5" y1="96" x2="212.5" y2="110" fill="none" stroke="#000" stroke-width="0.18"/></g>
+<g data-model="connector:X-WR"><rect x="185" y="115" width="55" height="20" fill="#fff" stroke="#000" stroke-width="0.35"/><line x1="185" y1="127.5" x2="240" y2="127.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="185" y1="121" x2="240" y2="121" fill="none" stroke="#000" stroke-width="0.18"/><line x1="212.5" y1="121" x2="212.5" y2="135" fill="none" stroke="#000" stroke-width="0.18"/></g>
+<g data-model="conductor:W007"><line x1="200" y1="147.5" x2="200" y2="152.5" fill="none" stroke="#000" stroke-width="0.35"/><line x1="200" y1="150" x2="185" y2="150" fill="none" stroke="#000" stroke-width="0.35"/><circle cx="200" cy="150" r="0.9" fill="#000" stroke="#000" stroke-width="0.35"/><line x1="200" y1="150" x2="215" y2="150" fill="none" stroke="#000" stroke-width="0.35"/><circle cx="200" cy="150" r="0.9" fill="#000" stroke="#000" stroke-width="0.35"/></g>
+<polyline points="185,30 145,30" fill="none" stroke="#000" stroke-width="0.75" stroke-linejoin="round" data-model="conductor:W101"/>
+<polyline points="185,30 145,30" fill="none" stroke="#00ff00" stroke-width="0.35" stroke-linejoin="round"/>
+<polyline points="235,30 280,30" fill="none" stroke="#000" stroke-width="0.75" stroke-linejoin="round" data-model="conductor:W102"/>
+<polyline points="235,30 280,30" fill="none" stroke="#00ff00" stroke-width="0.35" stroke-linejoin="round"/>
+<polyline points="185,55 145,55" fill="none" stroke="#000" stroke-width="0.75" stroke-linejoin="round" data-model="conductor:W108"/>
+<polyline points="185,55 145,55" fill="none" stroke="#00ff00" stroke-width="0.35" stroke-linejoin="round"/>
+<polyline points="235,55 280,55" fill="none" stroke="#000" stroke-width="0.75" stroke-linejoin="round" data-model="conductor:W109"/>
+<polyline points="235,55 280,55" fill="none" stroke="#00ff00" stroke-width="0.35" stroke-linejoin="round"/>
+<polyline points="185,80 145,80" fill="none" stroke="#000" stroke-width="0.75" stroke-linejoin="round" data-model="conductor:W127"/>
+<polyline points="185,80 145,80" fill="none" stroke="#0066ff" stroke-width="0.35" stroke-linejoin="round"/>
+<polyline points="235,80 280,80" fill="none" stroke="#000" stroke-width="0.75" stroke-linejoin="round" data-model="conductor:w124"/>
+<polyline points="235,80 280,80" fill="none" stroke="#0066ff" stroke-width="0.35" stroke-linejoin="round"/>
+<polyline points="185,105 145,105" fill="none" stroke="#000" stroke-width="0.75" stroke-linejoin="round" data-model="conductor:W068"/>
+<polyline points="185,105 145,105" fill="none" stroke="#0066ff" stroke-width="0.35" stroke-linejoin="round"/>
+<polyline points="240,105 280,105" fill="none" stroke="#000" stroke-width="0.75" stroke-linejoin="round" data-model="conductor:W067"/>
+<polyline points="240,105 280,105" fill="none" stroke="#0066ff" stroke-width="0.35" stroke-linejoin="round"/>
+<polyline points="185,130 145,130" fill="none" stroke="#000" stroke-width="0.75" stroke-linejoin="round" data-model="conductor:W070"/>
+<polyline points="185,130 145,130" fill="none" stroke="#0066ff" stroke-width="0.35" stroke-linejoin="round"/>
+<polyline points="240,130 280,130" fill="none" stroke="#000" stroke-width="0.75" stroke-linejoin="round" data-model="conductor:W069"/>
+<polyline points="240,130 280,130" fill="none" stroke="#0066ff" stroke-width="0.35" stroke-linejoin="round"/>
+<polyline points="185,150 145,150" fill="none" stroke="#000" stroke-width="1.1" stroke-linejoin="round" data-model="conductor:W007"/>
+<polyline points="185,150 145,150" fill="none" stroke="#000000" stroke-width="0.7" stroke-linejoin="round"/>
+<polyline points="215,150 280,150" fill="none" stroke="#000" stroke-width="0.75" stroke-linejoin="round" data-model="conductor:W052"/>
+<polyline points="215,150 280,150" fill="none" stroke="#000000" stroke-width="0.35" stroke-linejoin="round"/>
+<g data-model="conductor:W101"><polygon points="60,30 63,27.5 142,27.5 145,30 142,32.5 63,32.5" fill="#fff" stroke="#000" stroke-width="0.35" stroke-linejoin="round"/></g>
+<text x="102.5" y="31.25" font-size="3.436" text-anchor="middle" data-model="conductor:W101">to CAN1 H splice panel (drawing EFIS, sheet 1)</text>
+<g data-model="conductor:W102"><polygon points="280,30 283,27.5 372,27.5 375,30 372,32.5 283,32.5" fill="#fff" stroke="#000" stroke-width="0.35" stroke-linejoin="round"/></g>
+<text x="327.5" y="31.25" font-size="3.436" text-anchor="middle" data-model="conductor:W102">to CAN1 H splice motor bay (drawing EFIS, sheet 1)</text>
+<g data-model="conductor:W108"><polygon points="60,55 63,52.5 142,52.5 145,55 142,57.5 63,57.5" fill="#fff" stroke="#000" stroke-width="0.35" stroke-linejoin="round"/></g>
+<text x="102.5" y="56.25" font-size="3.436" text-anchor="middle" data-model="conductor:W108">to CAN1 L splice panel (drawing EFIS, sheet 1)</text>
+<g data-model="conductor:W109"><polygon points="280,55 283,52.5 372,52.5 375,55 372,57.5 283,57.5" fill="#fff" stroke="#000" stroke-width="0.35" stroke-linejoin="round"/></g>
+<text x="327.5" y="56.25" font-size="3.436" text-anchor="middle" data-model="conductor:W109">to CAN1 L splice motor bay (drawing EFIS, sheet 1)</text>
+<g data-model="conductor:W127"><polygon points="70,80 73,77.5 142,77.5 145,80 142,82.5 73,82.5" fill="#fff" stroke="#000" stroke-width="0.35" stroke-linejoin="round"/></g>
+<text x="107.5" y="81.25" font-size="3.436" text-anchor="middle" data-model="conductor:W127">to EFIS, J2, pin 9 (drawing EFIS, sheet 1)</text>
+<g data-model="conductor:w124"><polygon points="280,80 283,77.5 392,77.5 395,80 392,82.5 283,82.5" fill="#fff" stroke="#000" stroke-width="0.35" stroke-linejoin="round"/></g>
+<text x="337.5" y="81.25" font-size="3.436" text-anchor="middle" data-model="conductor:w124">to Elevator trim servo, pin 3 (drawing ELEVATOR-TRIM-SERVO)</text>
+<g data-model="conductor:W068"><polygon points="70,105 73,102.5 142,102.5 145,105 142,107.5 73,107.5" fill="#fff" stroke="#000" stroke-width="0.35" stroke-linejoin="round"/></g>
+<text x="107.5" y="106.25" font-size="3.436" text-anchor="middle" data-model="conductor:W068">to EFIS, J2, pin 7 (drawing EFIS, sheet 1)</text>
+<g data-model="conductor:W067"><polygon points="280,105 283,102.5 357,102.5 360,105 357,107.5 283,107.5" fill="#fff" stroke="#000" stroke-width="0.35" stroke-linejoin="round"/></g>
+<text x="320" y="106.25" font-size="3.436" text-anchor="middle" data-model="conductor:W067">to OAT probe, pin 1 (drawing OAT-PROBE)</text>
+<g data-model="conductor:W070"><polygon points="70,130 73,127.5 142,127.5 145,130 142,132.5 73,132.5" fill="#fff" stroke="#000" stroke-width="0.35" stroke-linejoin="round"/></g>
+<text x="107.5" y="131.25" font-size="3.436" text-anchor="middle" data-model="conductor:W070">to EFIS, J2, pin 8 (drawing EFIS, sheet 1)</text>
+<g data-model="conductor:W069"><polygon points="280,130 283,127.5 357,127.5 360,130 357,132.5 283,132.5" fill="#fff" stroke="#000" stroke-width="0.35" stroke-linejoin="round"/></g>
+<text x="320" y="131.25" font-size="3.436" text-anchor="middle" data-model="conductor:W069">to OAT probe, pin 2 (drawing OAT-PROBE)</text>
+<g data-model="conductor:W007"><polygon points="25,150 28,147.5 142,147.5 145,150 142,152.5 28,152.5" fill="#fff" stroke="#000" stroke-width="0.35" stroke-linejoin="round"/></g>
+<text x="85" y="151.25" font-size="3.436" text-anchor="middle" data-model="conductor:W007">+ 18 more wires on BB-GROUND-BUS (drawing BB-GROUND-BUS)</text>
+<g data-model="conductor:W052"><polygon points="280,150 283,147.5 352,147.5 355,150 352,152.5 283,152.5" fill="#fff" stroke="#000" stroke-width="0.35" stroke-linejoin="round"/></g>
+<text x="317.5" y="151.25" font-size="3.436" text-anchor="middle" data-model="conductor:W052">to EFIS, J1, pin 2 (drawing EFIS, sheet 1)</text>
+<text x="210" y="19.75" font-size="3.436" text-anchor="middle" font-weight="600" data-model="connector:X-FW">Firewall connector X-FW</text>
+<text x="197.5" y="25" font-size="3.436" text-anchor="middle" font-weight="600" data-model="connector:X-FW">cockpit side</text>
+<text x="187" y="31.25" font-size="3.436" text-anchor="start" data-model="pin:X-FW/cockpit side/11">11</text>
+<text x="222.5" y="25" font-size="3.436" text-anchor="middle" font-weight="600" data-model="connector:X-FW">motor side</text>
+<text x="233" y="31.25" font-size="3.436" text-anchor="end" data-model="pin:X-FW/motor side/11">11</text>
+<text x="147.5" y="28.75" font-size="3.436" text-anchor="start" data-model="conductor:W101">W101 22 AWG GN</text>
+<text x="237.5" y="28.75" font-size="3.436" text-anchor="start" data-model="conductor:W102">W102 22 AWG GN</text>
+<text x="210" y="44.75" font-size="3.436" text-anchor="middle" font-weight="600" data-model="connector:X-FW">Firewall connector X-FW</text>
+<text x="197.5" y="50" font-size="3.436" text-anchor="middle" font-weight="600" data-model="connector:X-FW">cockpit side</text>
+<text x="187" y="56.25" font-size="3.436" text-anchor="start" data-model="pin:X-FW/cockpit side/12">12</text>
+<text x="222.5" y="50" font-size="3.436" text-anchor="middle" font-weight="600" data-model="connector:X-FW">motor side</text>
+<text x="233" y="56.25" font-size="3.436" text-anchor="end" data-model="pin:X-FW/motor side/12">12</text>
+<text x="147.5" y="53.75" font-size="3.436" text-anchor="start" data-model="conductor:W108">W108 22 AWG GNWH</text>
+<text x="237.5" y="53.75" font-size="3.436" text-anchor="start" data-model="conductor:W109">W109 22 AWG GNWH</text>
+<text x="210" y="69.75" font-size="3.436" text-anchor="middle" font-weight="600" data-model="connector:X-TL">Tail connector X-TL</text>
+<text x="197.5" y="75" font-size="3.436" text-anchor="middle" font-weight="600" data-model="connector:X-TL">cockpit side</text>
+<text x="187" y="81.25" font-size="3.436" text-anchor="start" data-model="pin:X-TL/cockpit side/3">3</text>
+<text x="222.5" y="75" font-size="3.436" text-anchor="middle" font-weight="600" data-model="connector:X-TL">tail side</text>
+<text x="233" y="81.25" font-size="3.436" text-anchor="end" data-model="pin:X-TL/tail side/3">3</text>
+<text x="147.5" y="78.75" font-size="3.436" text-anchor="start" data-model="conductor:W127">W127 22 AWG BU</text>
+<text x="237.5" y="78.75" font-size="3.436" text-anchor="start" data-model="conductor:w124">w124 22 AWG BU</text>
+<text x="212.5" y="94.75" font-size="3.436" text-anchor="middle" font-weight="600" data-model="connector:X-WR">Wing root connector X-WR</text>
+<text x="198.75" y="100" font-size="3.436" text-anchor="middle" font-weight="600" data-model="connector:X-WR">cockpit side</text>
+<text x="187" y="106.25" font-size="3.436" text-anchor="start" data-model="pin:X-WR/cockpit side/7">7</text>
+<text x="226.25" y="100" font-size="3.436" text-anchor="middle" font-weight="600" data-model="connector:X-WR">wing side</text>
+<text x="238" y="106.25" font-size="3.436" text-anchor="end" data-model="pin:X-WR/wing side/7">7</text>
+<text x="147.5" y="103.75" font-size="3.436" text-anchor="start" data-model="conductor:W068">W068 22 AWG BU</text>
+<text x="242.5" y="103.75" font-size="3.436" text-anchor="start" data-model="conductor:W067">W067 22 AWG BU</text>
+<text x="212.5" y="119.75" font-size="3.436" text-anchor="middle" font-weight="600" data-model="connector:X-WR">Wing root connector X-WR</text>
+<text x="198.75" y="125" font-size="3.436" text-anchor="middle" font-weight="600" data-model="connector:X-WR">cockpit side</text>
+<text x="187" y="131.25" font-size="3.436" text-anchor="start" data-model="pin:X-WR/cockpit side/8">8</text>
+<text x="226.25" y="125" font-size="3.436" text-anchor="middle" font-weight="600" data-model="connector:X-WR">wing side</text>
+<text x="238" y="131.25" font-size="3.436" text-anchor="end" data-model="pin:X-WR/wing side/8">8</text>
+<text x="147.5" y="128.75" font-size="3.436" text-anchor="start" data-model="conductor:W070">W070 22 AWG BU</text>
+<text x="242.5" y="128.75" font-size="3.436" text-anchor="start" data-model="conductor:W069">W069 22 AWG BU</text>
+<text x="200" y="145" font-size="3.436" text-anchor="middle" font-weight="600" data-model="conductor:W007">Ground bus</text>
+<text x="217.5" y="148.75" font-size="3.436" text-anchor="start" data-model="conductor:W052">W052 20 AWG BK</text>
+<text x="23" y="163.5" font-size="3.436" text-anchor="start" fill="#6b6b6b" data-model="">LABEL</text>
+<text x="41" y="163.5" font-size="3.436" text-anchor="start" fill="#6b6b6b" data-model="">WIRE</text>
+<text x="93" y="163.5" font-size="3.436" text-anchor="start" fill="#6b6b6b" data-model="">FROM</text>
+<text x="189.828" y="163.5" font-size="3.436" text-anchor="start" fill="#6b6b6b" data-model="">TO</text>
+<text x="297.414" y="163.5" font-size="3.436" text-anchor="start" fill="#6b6b6b" data-model="">SEE</text>
+<text x="23" y="168" font-size="3.436" text-anchor="start" font-weight="600" data-model="">Sheet 1</text>
+<text x="23" y="172.5" font-size="3.436" text-anchor="start" data-model="">W051</text>
+<text x="41" y="172.5" font-size="3.436" text-anchor="start" data-model="">20 AWG red</text>
+<text x="93" y="172.5" font-size="3.436" text-anchor="start" data-model="">EFIS, J1, pin 1 (POWER)</text>
+<text x="189.828" y="172.5" font-size="3.436" text-anchor="start" data-model="">Breaker &#x27;EFIS&#x27; 5 A, LOAD, terminal</text>
+<text x="297.414" y="172.5" font-size="3.436" text-anchor="start" data-model="">(drawing CB-EFIS)</text>
+<text x="23" y="177" font-size="3.436" text-anchor="start" data-model="">W052</text>
+<text x="41" y="177" font-size="3.436" text-anchor="start" data-model="">20 AWG black</text>
+<text x="93" y="177" font-size="3.436" text-anchor="start" data-model="">EFIS, J1, pin 2 (GND)</text>
+<text x="189.828" y="177" font-size="3.436" text-anchor="start" data-model="">Ground bus</text>
+<text x="297.414" y="177" font-size="3.436" text-anchor="start" data-model="">(drawing EFIS, sheet 2)</text>
+<text x="23" y="181.5" font-size="3.436" text-anchor="start" data-model="">W061</text>
+<text x="41" y="181.5" font-size="3.436" text-anchor="start" data-model="">22 AWG blue</text>
+<text x="93" y="181.5" font-size="3.436" text-anchor="start" data-model="">EFIS, J2, pin 3 (ALT OUT)</text>
+<text x="189.828" y="181.5" font-size="3.436" text-anchor="start" data-model="">Transponder, J1, pin 5</text>
+<text x="297.414" y="181.5" font-size="3.436" text-anchor="start" data-model="">(drawing TRANSPONDER)</text>
+<text x="23" y="186" font-size="3.436" text-anchor="start" data-model="">W066</text>
+<text x="41" y="186" font-size="3.436" text-anchor="start" data-model="">22 AWG blue</text>
+<text x="93" y="186" font-size="3.436" text-anchor="start" data-model="">EFIS, J2, pin 4 (GPS IN)</text>
+<text x="189.828" y="186" font-size="3.436" text-anchor="start" data-model="">GPS receiver, J1, pin 4</text>
+<text x="297.414" y="186" font-size="3.436" text-anchor="start" data-model="">(drawing GPS-RECEIVER)</text>
+<text x="23" y="190.5" font-size="3.436" text-anchor="start" data-model="">W068</text>
+<text x="41" y="190.5" font-size="3.436" text-anchor="start" data-model="">22 AWG blue</text>
+<text x="93" y="190.5" font-size="3.436" text-anchor="start" data-model="">EFIS, J2, pin 7 (OAT)</text>
+<text x="189.828" y="190.5" font-size="3.436" text-anchor="start" data-model="">Wing root connector X-WR, cockpit side, pin 7</text>
+<text x="297.414" y="190.5" font-size="3.436" text-anchor="start" data-model="">(drawing EFIS, sheet 2)</text>
+<text x="23" y="195" font-size="3.436" text-anchor="start" data-model="">W070</text>
+<text x="41" y="195" font-size="3.436" text-anchor="start" data-model="">22 AWG blue</text>
+<text x="93" y="195" font-size="3.436" text-anchor="start" data-model="">EFIS, J2, pin 8 (OAT REF)</text>
+<text x="189.828" y="195" font-size="3.436" text-anchor="start" data-model="">Wing root connector X-WR, cockpit side, pin 8</text>
+<text x="297.414" y="195" font-size="3.436" text-anchor="start" data-model="">(drawing EFIS, sheet 2)</text>
+<text x="23" y="199.5" font-size="3.436" text-anchor="start" data-model="">W099</text>
+<text x="41" y="199.5" font-size="3.436" text-anchor="start" data-model="">22 AWG green</text>
+<text x="93" y="199.5" font-size="3.436" text-anchor="start" data-model="">splice SP-CAN1-H-SPLICE-PANEL</text>
+<text x="189.828" y="199.5" font-size="3.436" text-anchor="start" data-model="">CAN terminator panel, pin 1</text>
+<text x="297.414" y="199.5" font-size="3.436" text-anchor="start" data-model="">(drawing CAN-TERMINATOR-PANEL)</text>
+<text x="23" y="204" font-size="3.436" text-anchor="start" data-model="">W100</text>
+<text x="41" y="204" font-size="3.436" text-anchor="start" data-model="">22 AWG green</text>
+<text x="93" y="204" font-size="3.436" text-anchor="start" data-model="">EFIS, J1, pin 7 (CAN_H)</text>
+<text x="189.828" y="204" font-size="3.436" text-anchor="start" data-model="">splice SP-CAN1-H-SPLICE-PANEL</text>
+<text x="23" y="208.5" font-size="3.436" text-anchor="start" data-model="">W101</text>
+<text x="41" y="208.5" font-size="3.436" text-anchor="start" data-model="">22 AWG green</text>
+<text x="93" y="208.5" font-size="3.436" text-anchor="start" data-model="">splice SP-CAN1-H-SPLICE-PANEL</text>
+<text x="189.828" y="208.5" font-size="3.436" text-anchor="start" data-model="">Firewall connector X-FW, cockpit side, pin 11</text>
+<text x="297.414" y="208.5" font-size="3.436" text-anchor="start" data-model="">(drawing EFIS, sheet 2)</text>
+<text x="23" y="213" font-size="3.436" text-anchor="start" data-model="">W102</text>
+<text x="41" y="213" font-size="3.436" text-anchor="start" data-model="">22 AWG green</text>
+<text x="93" y="213" font-size="3.436" text-anchor="start" data-model="">splice SP-CAN1-H-SPLICE-MOTOR-BAY</text>
+<text x="189.828" y="213" font-size="3.436" text-anchor="start" data-model="">Firewall connector X-FW, motor side, pin 11</text>
+<text x="297.414" y="213" font-size="3.436" text-anchor="start" data-model="">(drawing EFIS, sheet 2)</text>
+<text x="23" y="217.5" font-size="3.436" text-anchor="start" data-model="">W103</text>
+<text x="41" y="217.5" font-size="3.436" text-anchor="start" data-model="">22 AWG green</text>
+<text x="93" y="217.5" font-size="3.436" text-anchor="start" data-model="">splice SP-CAN1-H-SPLICE-MOTOR-BAY</text>
+<text x="189.828" y="217.5" font-size="3.436" text-anchor="start" data-model="">Motor controller, J1, pin 7</text>
+<text x="297.414" y="217.5" font-size="3.436" text-anchor="start" data-model="">(drawing MOTOR-CONTROLLER)</text>
+<text x="23" y="222" font-size="3.436" text-anchor="start" data-model="">W104</text>
+<text x="41" y="222" font-size="3.436" text-anchor="start" data-model="">22 AWG green</text>
+<text x="93" y="222" font-size="3.436" text-anchor="start" data-model="">splice SP-CAN1-H-SPLICE-MOTOR-BAY</text>
+<text x="189.828" y="222" font-size="3.436" text-anchor="start" data-model="">Battery management system, J1, pin 3</text>
+<text x="297.414" y="222" font-size="3.436" text-anchor="start" data-model="">(drawing BATTERY-MANAGEMENT-SYSTEM)</text>
+<text x="23" y="226.5" font-size="3.436" text-anchor="start" data-model="">W105</text>
+<text x="41" y="226.5" font-size="3.436" text-anchor="start" data-model="">22 AWG green</text>
+<text x="93" y="226.5" font-size="3.436" text-anchor="start" data-model="">splice SP-CAN1-H-SPLICE-MOTOR-BAY</text>
+<text x="189.828" y="226.5" font-size="3.436" text-anchor="start" data-model="">CAN terminator motor bay, pin 1</text>
+<text x="297.414" y="226.5" font-size="3.436" text-anchor="start" data-model="">(drawing CAN-TERMINATOR-MOTOR-BAY)</text>
+<text x="23" y="231" font-size="3.436" text-anchor="start" data-model="">W106</text>
+<text x="41" y="231" font-size="3.436" text-anchor="start" data-model="">22 AWG green / white stripe</text>
+<text x="93" y="231" font-size="3.436" text-anchor="start" data-model="">splice SP-CAN1-L-SPLICE-PANEL</text>
+<text x="189.828" y="231" font-size="3.436" text-anchor="start" data-model="">CAN terminator panel, pin 2</text>
+<text x="297.414" y="231" font-size="3.436" text-anchor="start" data-model="">(drawing CAN-TERMINATOR-PANEL)</text>
+<text x="23" y="235.5" font-size="3.436" text-anchor="start" data-model="">W107</text>
+<text x="41" y="235.5" font-size="3.436" text-anchor="start" data-model="">22 AWG green / white stripe</text>
+<text x="93" y="235.5" font-size="3.436" text-anchor="start" data-model="">EFIS, J1, pin 8 (CAN_L)</text>
+<text x="189.828" y="235.5" font-size="3.436" text-anchor="start" data-model="">splice SP-CAN1-L-SPLICE-PANEL</text>
+<text x="23" y="240" font-size="3.436" text-anchor="start" data-model="">W108</text>
+<text x="41" y="240" font-size="3.436" text-anchor="start" data-model="">22 AWG green / white stripe</text>
+<text x="93" y="240" font-size="3.436" text-anchor="start" data-model="">splice SP-CAN1-L-SPLICE-PANEL</text>
+<text x="189.828" y="240" font-size="3.436" text-anchor="start" data-model="">Firewall connector X-FW, cockpit side, pin 12</text>
+<text x="297.414" y="240" font-size="3.436" text-anchor="start" data-model="">(drawing EFIS, sheet 2)</text>
 <text x="146.5" y="253.75" font-size="3.436" text-anchor="start" fill="#6b6b6b" data-model="">NOTES</text>
-<text x="146.5" y="258.75" font-size="3.436" text-anchor="start" data-model="">Wire text W108 22 AWG GNWH = wire W108, 22 AWG, green / white</text>
-<text x="146.5" y="263.25" font-size="3.436" text-anchor="start" data-model="">stripe.</text>
-<text x="146.5" y="267.75" font-size="3.436" text-anchor="start" data-model="">Colours: BK black, BU blue, GNWH green / white stripe.</text>
-<text x="146.5" y="272.25" font-size="3.436" text-anchor="start" data-model="">Wire table: under the drawing.</text>
+<text x="146.5" y="258.75" font-size="3.436" text-anchor="start" data-model="">Wire text W101 22 AWG GN = wire W101, 22 AWG, green.</text>
+<text x="146.5" y="263.25" font-size="3.436" text-anchor="start" data-model="">Colours: BK black, BU blue, GN green, GNWH green / white stripe.</text>
+<text x="146.5" y="267.75" font-size="3.436" text-anchor="start" data-model="">Wire table: on sheet 3.</text>
 </svg>

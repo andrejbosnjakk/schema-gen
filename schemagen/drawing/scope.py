@@ -26,11 +26,9 @@ Run = list[tuple[int, int]]  # (conductor index, the end it is walked away from)
 
 
 # ---------------------------------------------------------------- runs (one implementation, also behind app/drawing.py)
-def walk(net: Net, i: int, e: int, seen: frozenset[int] = frozenset()) -> list[Run]:
-    """Every run from end e of conductor i to a terminal that is not a splice or a harness pin."""
-    if net.role(net.c[i].end(3 - e).device) not in ("splice", "harness"): return [[(i, e)]]
-    nxt = [(j, k) for j, k in net.at[net.node(i, 3 - e)] if j != i and j not in seen]
-    return [[(i, e)] + r for j, k in nxt for r in walk(net, j, k, seen | {i})] or [[(i, e)]]
+def walk(net: Net, i: int, e: int) -> list[Run]:
+    """Every run from end e of conductor i to a terminal that is not a splice or a harness pin (Net.runs)."""
+    return net.runs(i, e)
 
 
 def _seg(st: Any, i: int, e: int, wsev: dict[str, str]) -> dict[str, Any]:

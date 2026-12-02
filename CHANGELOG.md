@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.3.0-dev (branch dev/1.3): sub-systems, disconnects and bundle labels
+
+A wiring diagram manual instead of a drawing per component (D120). Part A, the model:
+
+- Components tab in the readable sheet (Device, an ID column, System, Sub-system, Zone, Ref; `readable.components` names the
+  tab): blank columns are filled from the component ID `SYS-SUB-ZONE-CODE-Name`, configured names read as codes
+  (`systems:`), placeholders such as `???` are blanks. Without the tab the section title rows stay the sub-systems (with a
+  warning); with it they are headers only (D123).
+- Every wire gets an owner sub-system (D121), every wire row a bundle (the run inside one zone between disconnects; `bundles:`
+  splits a zone), every harness connector half the zone it faces (`disconnects:` or derived), every wire a Wire ID
+  `{bundle}-{subsystem}-{number}-{gauge}` (`labels.scheme`, `labels.gauge_codes`; D122). Optional Subsystem and Bundle columns
+  in the wire sheet override.
+- New rules: `component-unassigned`, `component-id-mismatch`, `owner-ambiguous`, `zone-crossing`, `wire-id-provisional`,
+  `wire-id-duplicate`, `printed-label-changed`, `disconnect-zone-mismatch`. `gauge-tbd` accepts mm² and named cable types.
+- `schemagen labels <project> --printed [LABEL ...]` marks Wire IDs as printed.
+- One run walk for drawings and ownership (`Net.runs`). Model schema 0.6.
+- The example aircraft has a Components tab, four zones, a third disconnect (tail), a cockpit split into two bundles and a
+  planted case for each new rule (examples/aircraft/README.md); 134 wires.
+
 ## 1.2.0-rc1 (pre-release, branch dev/1.2-overview)
 
 Release candidate for 1.2: everything below 1.2.0-dev, plus:

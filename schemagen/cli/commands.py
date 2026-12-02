@@ -162,6 +162,9 @@ def labels(a):
         L.model.ledger = led
         led, msgs = ledger.update(L.model, a.reason)
         for m in msgs: print(m)
+    if a.printed is not None:
+        led, msgs = ledger.printed(L.model, led, a.printed)
+        for m in msgs: print(m)
     ledger.save(led, ledger_path(L.cfg))
     print(f"ledger: {sum(e.status == 'active' for e in led.entries)} active, {sum(e.status == 'retired' for e in led.entries)} retired -> "
           f"{ledger_path(L.cfg)}")

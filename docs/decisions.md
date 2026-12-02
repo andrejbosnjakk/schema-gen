@@ -862,3 +862,33 @@ may show again next launch. Replay from the help menu works at any time and reco
   wires. Deterministic. Real LV list: 1351 -> 1139, 112 -> 104 and 2582 -> 1955 crossings on the three pages, same page sizes, about 30 s as before.
 - Why: wires were routed one at a time, so an early wire took a lane without knowing the later ones; raising the crossing price for every wire
   halved crossings but made the pages larger and the drawing 2.5x slower.
+
+## D120. A wiring manual by system and sub-system (owner, 2026-12-01, after a meeting with an airline maintenance organisation)
+- Choice: schemagen organises the wiring like a wiring diagram manual: every component has a system, a sub-system and a zone (the Components
+  tab, docs/subsystems.md); the existing harness connectors are the disconnects between zones (no new ones now, more are rows in the sheet);
+  every wire belongs to the sub-system it serves, ground returns and CAN segments included (no DATA or GND sub-system), and lies in one bundle.
+- Why: their practice. A drawing per component gave 702 sheets on the real project; a set per sub-system is what a technician looks up, and a
+  bundle sheet is what is built or removed between two disconnects.
+
+## D121. Ownership is derived from the runs, hubs never own
+- Choice: one run walk (`Net.runs`, also behind the drawings) through splices, harness pins and in-line hubs (breakers, switch and relay
+  contacts); buses, breakers, fuses, splices, disconnects, switches, relays, terminators and controllers never own. Owner: the load for power,
+  the returning device for grounds, the sensor or actuator for signals, the nearest such device (a leg to a shared splice is the leg's device);
+  a controller's own supply is the controller's; feeders and links take the sub-system of the sources upstream; a CAN segment the nearest node
+  away from the bus start of direction.py (ties: first stub in the wire list). Two sub-systems left: `owner-ambiguous`, never a guess. A
+  Subsystem column in the wire sheet overrides.
+- Why: these are the rules the owner gave (D-C); the nearest-device step was added because a device's own return leg to a shared ground
+  splice would otherwise be ambiguous too.
+
+## D122. Wire ID = bundle, sub-system, label, gauge; computed, never stored
+- Choice: `labels.scheme`, default `{bundle}-{subsystem}-{number}-{gauge}` (CPT2-DSP-W051-20); the Label column stays the sequential number.
+  Missing parts print `TBD` (`wire-id-provisional`); links get none; the ID is in capitals so labels differing only in case collide
+  (`wire-id-duplicate`); `schemagen labels --printed` records printed IDs in the ledger and `printed-label-changed` flags a later change.
+- Why: decisions D-A and D-B of the owner; the wires are not in the aircraft yet, so nothing printed has to be kept.
+
+## D123. Section title rows are headers; the Components tab gives the sub-systems
+- Choice: with a Components tab (System / Sub-system / ID columns) section title rows of the readable sheet are only visual headers (kept on
+  export). Without one, 1.2 behaviour stays as a fallback with a load warning: the section title is each wire's sub-system and the Wire ID rules
+  are silent. Explicit columns win over the ID; disagreement is `component-id-mismatch`; placeholders (`???`) are blanks; nothing is guessed.
+- Why: the section titles of the real sheet are seven old groupings, not the team's taxonomy; the team component list is inconsistent, so
+  schemagen reports instead of repairing it.

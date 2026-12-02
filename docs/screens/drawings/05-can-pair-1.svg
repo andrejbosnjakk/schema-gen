@@ -63,6 +63,7 @@
 <text x="255" y="149" font-size="3.436" text-anchor="middle" data-model="conductor:W106">to CAN terminator panel, pin 2</text>
 <text x="255" y="153.5" font-size="3.436" text-anchor="middle" data-model="conductor:W106">(drawing CAN-TERMINATOR-PANEL)</text>
 <text x="22.5" y="80" font-size="3.436" text-anchor="start" font-weight="600" data-model="component:EFIS">EFIS</text>
+<text x="57.5" y="80" font-size="3.436" text-anchor="end" data-model="component:EFIS">CPT</text>
 <text x="22.5" y="85" font-size="3.436" text-anchor="start" data-model="component:EFIS">Kestrel EFIS 10 inch</text>
 <text x="24" y="91.25" font-size="3.436" text-anchor="start" font-weight="600" data-model="component:EFIS">J1</text>
 <text x="56" y="96.25" font-size="3.436" text-anchor="end" data-model="pin:EFIS/J1/7">7</text>

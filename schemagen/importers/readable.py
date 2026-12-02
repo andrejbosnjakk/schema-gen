@@ -30,6 +30,10 @@ CAN_L = r"(CAN\d*|GCAN)[ _-]?L\b"
 # harness connector halves by their cell text (override or extend: readable.sides in schemagen.yml)
 SIDES = {"cockpit side": "near", "fuselage side": "near", "cabin side": "near", "nose side": "far", "tank side": "far",
          "wing side": "far", "back cabin side": "far", "side-wall sensor side": "far"}
+# Components tab columns (docs/subsystems.md) by normalised header text; an ID column is `id` or ends in ` id`
+COMP_COLS = {"device": "name", "name": "name", "component name": "name", "kind": "kind", "code": "code", "part": "part", "location": "zone",
+             "zone": "zone", "system": "system", "subsystem": "subsystem", "sub system": "subsystem", "ref": "ref"}
+OPT_COLS = {"subsystem": "subsystem", "sub system": "subsystem", "bundle": "bundle"}  # optional wire-sheet columns
 PREFIX = {"breaker": "CB-", "fuse": "FU-", "splice": "SP-", "bus": "BB-", "harness": "X-", "relay": "K-", "switch": "SW-", "device": ""}
 
 _NOTE = re.compile(r"^(.*?)\s*\(([^()]*)\)$")
@@ -112,6 +116,27 @@ def _cell(v: Any) -> str:
     return "" if v is None else str(v).strip()
 
 
+def _head(v: Any) -> str:
+    return re.sub(r"[\s_-]+", " ", _cell(v).lower()).strip()
+
+
+def components_tab(rows: list[list[Any]]) -> list[dict[str, str]]:
+    """Rows of a Components tab as dicts of model keys (name, kind, code, part, zone, system, subsystem, ref, ident);
+    the header is the first of the first 10 rows that has a Device / Name column. The first ID column is the ident."""
+    hr = next((i for i, r in enumerate(rows[:10]) if any(COMP_COLS.get(_head(v)) == "name" for v in r)), None)
+    if hr is None: return []
+    keys: list[str] = []
+    for v in rows[hr]:
+        h = _head(v)
+        k = COMP_COLS.get(h) or ("ident" if h == "id" or h.endswith(" id") else "")
+        keys.append(k if k not in keys else "")
+    out = []
+    for r in rows[hr + 1:]:
+        row = {k: _cell(v) for k, v in zip(keys, r) if k and _cell(v)}
+        if row.get("name"): out.append(row)
+    return out
+
+
 def detect(path: Path) -> bool:
     """True when the first sheet's header row is the readable layout."""
     if path.suffix.lower() != ".xlsx": return False
@@ -137,20 +162,21 @@ def read(cfg: Any, src: dict[str, Any]) -> Tables:
     try:
         ws = wb[src["sheet"]] if src.get("sheet") else wb.worksheets[0]
         rows = [list(r) for r in ws.iter_rows(values_only=True)]
-        comp_rows = [list(r) for r in wb["Components"].iter_rows(values_only=True)] if "Components" in wb.sheetnames else []
+        tab = str(opts.get("components", "Components"))
+        comp_rows = [list(r) for r in wb[tab].iter_rows(values_only=True)] if tab in wb.sheetnames else []
     finally: wb.close()
     sheet = f"{path.name} [{ws.title}]"
-    over: dict[str, dict[str, str]] = {}  # normalised name -> Components tab row (name, kind, code, location, part)
-    if comp_rows:
-        hd = [_cell(h).lower() for h in comp_rows[0]]
-        for r in comp_rows[1:]:
-            row = {h: _cell(v) for h, v in zip(hd, r) if h}
-            if row.get("name"): over[norm_name(row["name"])] = row
+    over = {norm_name(row["name"]): row for row in components_tab(comp_rows)}  # normalised name -> Components tab row
+    systems = any(o.get(k) for o in over.values() for k in ("system", "subsystem", "ident"))  # subsystem mode (docs/subsystems.md)
     hr = next((i for i, r in enumerate(rows) if [_cell(v).lower() for v in r[:4]] == [h.lower() for h in HEAD[:4]]), None)
     if hr is None: raise SystemExit(f"{sheet}: no header row {HEAD[:4]}")
     col = {_cell(h).lower(): j for j, h in enumerate(rows[hr])}
     idx = [col.get(h.lower()) for h in HEAD]
+    opt = {f: j for j, h in enumerate(rows[hr]) if (f := OPT_COLS.get(_head(h))) and j not in idx}
     t = Tables()
+    if not systems:
+        t.warnings.append(f"{path.name}: no '{tab}' tab with System / Sub-system columns: sub-systems come from the section title rows "
+                          "(docs/subsystems.md)")
     raw_of: dict[str, str] = {}   # device name as written -> raw device string ("CODE name")
     used: Counter[str] = Counter()
 
@@ -172,18 +198,23 @@ def read(cfg: Any, src: dict[str, Any]) -> Tables:
                          ("switch_prefixes", "SW-")):
             if code.startswith(pre) and pre not in getattr(cfg, lst): getattr(cfg, lst).append(pre)
         if kind == "splice" and not code.startswith(cfg.splice_prefix): cfg.splice_prefix = "SP-"
-        if o: t.components.append(Record({"device": raw, "name": name, "zone": o.get("location", ""), "part": o.get("part", "")}, sheet))
+        if o: t.components.append(Record({"device": raw, "name": name, **{k: o[k] for k in ("zone", "part", "system", "subsystem", "ref", "ident") if o.get(k)}},
+                                         f"{path.name} [{tab}]"))
         return raw
 
-    subsystem, header = "", ""
+    section, header = "", ""
     for n, r in enumerate(rows[hr + 1:], hr + 2):
         cells = [_cell(r[j]) if j is not None and j < len(r) else "" for j in idx]
         vals = {f: (r[j] if j is not None and j < len(r) else None) for f, j in zip(FIELD, idx)}
-        if not any(cells): continue
-        if cells[0] and not any(cells[1:]): subsystem, header = cells[0], ""; continue
-        if cells[1] and not cells[0] and not any(cells[2:]): header = cells[1]; continue
-        d: dict[str, Any] = {"id": cells[0] or f"R{n}", "label": cells[0], "name": cells[1], "subsystem": subsystem}
-        rd: dict[str, Any] = {"header": header, "from": vals["p1t"], "to": vals["p2t"], **({} if cells[0] else {"nolabel": True})}
+        more = {f: _cell(r[j]) for f, j in opt.items() if j < len(r) and _cell(r[j])}
+        if not any(cells) and not more: continue
+        if cells[0] and not any(cells[1:]) and not more: section, header = cells[0], ""; continue
+        if cells[1] and not cells[0] and not any(cells[2:]) and not more: header = cells[1]; continue
+        # a section title is a wire's sub-system only without a Components tab (fallback); the Subsystem column always wins
+        d: dict[str, Any] = {"id": cells[0] or f"R{n}", "label": cells[0], "name": cells[1], "subsystem": more.get("subsystem", "" if systems else section)}
+        if more.get("bundle"): d["bundle"] = more["bundle"]
+        rd: dict[str, Any] = {"header": header, "section": section, "from": vals["p1t"], "to": vals["p2t"], **({} if cells[0] else {"nolabel": True}),
+                              **({"columns": sorted(more)} if more else {})}
         for e, f in ((1, "p1"), (2, "p2")):
             d[f] = device(cells[2 if e == 1 else 4]) if cells[2 if e == 1 else 4] else ""
             cp = parse_cp(vals[f"{f}t"])
@@ -200,7 +231,8 @@ def read(cfg: Any, src: dict[str, Any]) -> Tables:
         for f in ("bus", "amps", "awg", "length", "weight_g"):
             if vals[f] not in (None, ""): d[f] = vals[f]
         d["readable"] = rd
-        t.rows.append(Record(d, sheet, n, {"p1": HEAD[2], "p2": HEAD[4], "p1c": HEAD[3], "p2c": HEAD[5], "label": HEAD[0], "amps": HEAD[7], "length": HEAD[9]}))
+        t.rows.append(Record(d, sheet, n, {"p1": HEAD[2], "p2": HEAD[4], "p1c": HEAD[3], "p2c": HEAD[5], "label": HEAD[0], "amps": HEAD[7], "length": HEAD[9],
+                                           "subsystem": "Subsystem", "bundle": "Bundle"}))
     uses = Counter(r.data[f] for r in t.rows for f in ("p1", "p2"))
     t.warnings += [f"{sheet}: device names '{a}' and '{b}' look like one device (schemagen fix names proposes the merge)"
                    for a, b in near_duplicates(list(raw_of), uses, raw_of)]
@@ -252,20 +284,22 @@ def export(m: Any, path: Path) -> None:
     from openpyxl import Workbook
     from openpyxl.styles import Font, PatternFill
     comp = {c.raw: c for c in m.components}
+    cols = [c for c in ("subsystem", "bundle") if any(c in ((cd.extra.get("readable") or {}).get("columns") or []) for cd in m.conductors)]
     wb = Workbook(); ws = wb.active; ws.title = "Wires"  # type: ignore[union-attr]
-    ws.append(HEAD)  # type: ignore[union-attr]
+    ws.append(HEAD + [c.capitalize() for c in cols])  # type: ignore[union-attr]
     for c in ws[1]: c.font = Font(bold=True)  # type: ignore[union-attr]
     bar = PatternFill("solid", fgColor="D9E2F3")
     sub: str | None = None
     head: str | None = None
     for cd in m.conductors:
         rd = cd.extra.get("readable") or {}
-        if cd.subsystem != sub:
-            sub, head = cd.subsystem, None
+        sec = rd.get("section", cd.subsystem)
+        if sec != sub:
+            sub, head = sec, None
             if sub:
                 ws.append([sub])  # type: ignore[union-attr]
                 n = ws.max_row  # type: ignore[union-attr]
-                ws.merge_cells(start_row=n, start_column=1, end_row=n, end_column=len(HEAD))  # type: ignore[union-attr]
+                ws.merge_cells(start_row=n, start_column=1, end_row=n, end_column=len(HEAD) + len(cols))  # type: ignore[union-attr]
                 ws.cell(n, 1).fill, ws.cell(n, 1).font = bar, Font(bold=True)  # type: ignore[union-attr]
         if rd.get("header", "") != (head or ""):
             head = rd.get("header", "")
@@ -283,6 +317,7 @@ def export(m: Any, path: Path) -> None:
         num = lambda v, key: cd.extra.get(key) if v is None else v  # text in a number column ("TBD") is kept in extra
         row += [cd.bus or None, num(cd.current_a, "amps"), int(g) if g.isdigit() else (g or None), num(cd.length_m, "length"),
                 cd.extra.get("weight_g")]
+        row += [getattr(cd, c) or None for c in cols]
         ws.append(row)  # type: ignore[union-attr]
     for j, w in enumerate((8, 26, 26, 22, 26, 22, 9, 11, 7, 10, 10), 1):
         ws.column_dimensions[ws.cell(1, j).column_letter].width = w  # type: ignore[union-attr]

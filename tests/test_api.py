@@ -67,7 +67,7 @@ def test_open_example_copies_once(empty, home, monkeypatch):
 
 def test_import_sheet_and_bad_files(empty):
     r = empty.post("/api/import", files={"file": ("My sheet.xlsx", (AIRCRAFT / "wires.xlsx").read_bytes())})
-    assert r.status_code == 200 and r.json()["project"]["name"] == "My sheet" and len(r.json()["conductors"]) == 121
+    assert r.status_code == 200 and r.json()["project"]["name"] == "My sheet" and len(r.json()["conductors"]) == 134
     err(empty.post("/api/import", files={"file": ("x.txt", b"hi")}), "bad-request")
     err(empty.post("/api/import", files={"file": ("x.xlsx", b"not a workbook")}), "import-failed")
     err(empty.post("/api/import", files={"file": ("x.xlsx", b"")}), "import-failed")
@@ -122,7 +122,7 @@ def test_workspace_shape(ac):
     c, d = ac
     w = c.get("/api/workspace").json()
     assert {"project", "components", "edges", "conductors", "issues", "zones", "positions", "sources", "palette"} <= w.keys()
-    assert len(w["conductors"]) == 121 and all(n["id"] and n["rank"] in range(5) for n in w["components"])
+    assert len(w["conductors"]) == 134 and all(n["id"] and n["rank"] in range(5) for n in w["components"])
     wire = next(x for x in w["conductors"] if x["id"] == "W045")
     assert wire["gauge"].startswith("22") and wire["from"] and wire["to"] and wire["hex"].startswith("#")
     assert any(e["label"] == f"{len(e['wires'])} wires" for e in w["edges"]) and all(e["wires"] for e in w["edges"])

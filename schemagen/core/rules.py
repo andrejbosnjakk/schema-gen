@@ -17,7 +17,7 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from typing import Any
 
-from . import direction, tables
+from . import direction, tables, wdm
 from .context import POWER_CLASSES_EXCLUDED, Ctx, dsub_size, harness_pins
 from .fit import gauge_fit
 from .model import Issue, Model, Severity
@@ -407,8 +407,10 @@ def r_pin_tbd(ctx: Ctx) -> Iterator[tuple[str, list[str], str]]:
 
 @rule("gauge-tbd", "warning", "Gauge to be decided")
 def r_gauge_tbd(ctx: Ctx) -> Iterator[tuple[str, list[str], str]]:
-    for i, c in enumerate(ctx.m.conductors):
-        if c.awg is None and not c.link: yield f"{c.label}: gauge '{c.gauge or 'empty'}'", [cref(ctx, i)], "set the gauge (AWG)"
+    codes = ((getattr(ctx.cfg, "raw", None) or {}).get("labels") or {}).get("gauge_codes") or {} if ctx.cfg else {}
+    for i, c in enumerate(ctx.m.conductors):  # a size in mm² or a named cable type (labels.gauge_codes) is decided
+        if c.awg is None and not c.link and not wdm.gauge_code(c.gauge, {str(k): str(v) for k, v in codes.items()}):
+            yield f"{c.label}: gauge '{c.gauge or 'empty'}'", [cref(ctx, i)], "set the gauge (AWG, mm², or a cable type listed in labels.gauge_codes)"
 
 
 # ---------------------------------------------------------------- power feed
@@ -485,6 +487,85 @@ def r_no_source(ctx: Ctx) -> Iterator[tuple[str, list[str], str, str, str]]:
         shown = ", ".join(ld[:6]) + (f" and {len(ld) - 6} more" if len(ld) > 6 else "")
         yield (f"No source reaches {name}, with every breaker, fuse, switch and relay closed. Loads on it: {shown}.", [f"component:{b.id}"],
                "check the feed into the bus (a missing wire or breaker), or add a source with + Source", f"{name} has no power source", "error")
+
+
+# ---------------------------------------------------------------- sub-systems, zones, bundles, Wire IDs (docs/subsystems.md)
+@rule("component-unassigned", "warning", "Component without system, sub-system or zone")
+def r_unassigned(ctx: Ctx) -> Iterator[tuple[str, list[str], str]]:
+    if not wdm.derive(ctx).mode: return
+    zones = set((getattr(ctx.cfg, "zones", None) or {}) if ctx.cfg else {})
+    for c in ctx.m.components:
+        if c.kind in ("splice", "harness"): continue
+        miss = [f for f in ("system", "subsystem", "zone") if not getattr(c, f)]
+        bad = c.zone and zones and c.zone not in zones
+        if miss or bad:
+            what = (f"no {', '.join('sub-system' if f == 'subsystem' else f for f in miss)}" if miss else "") + \
+                   (("; " if miss else "") + f"zone '{c.zone}' is not in zones: of schemagen.yml" if bad else "")
+            yield f"{c.name or c.id}: {what}", [f"component:{c.id}"], "fill System, Sub-system and Zone (or the ID) in the Components tab"
+
+
+@rule("component-id-mismatch", "warning", "Component columns disagree with its ID")
+def r_id_mismatch(ctx: Ctx) -> Iterator[tuple[str, list[str], str]]:
+    for c in ctx.m.components:
+        for msg in wdm.mismatches(c, ctx.cfg):
+            yield f"{c.name or c.id}: {msg}", [f"component:{c.id}"], "correct the column or the ID in the Components tab (the column is used)"
+
+
+@rule("owner-ambiguous", "warning", "Not clear which sub-system a wire belongs to")
+def r_owner_ambiguous(ctx: Ctx) -> Iterator[tuple[str, list[str], str]]:
+    d = wdm.derive(ctx)
+    if not d.mode: return
+    for c, o, left in zip(ctx.m.conductors, d.owner, d.candidates):
+        if o or c.link: continue
+        if left:
+            subs = sorted({ctx.comp_by_id[x].key for x in left if ctx.comp_by_id[x].key})
+            yield (f"{c.label} serves {', '.join(left)} in sub-systems {', '.join(subs)}", [f"conductor:{c.id}", *(f"component:{x}" for x in left)],
+                   "say which sub-system owns it in the wire sheet's Subsystem column")
+        else:
+            yield f"{c.label}: no device it serves has a sub-system", [f"conductor:{c.id}"], \
+                "give the devices at its ends a sub-system, or fill the wire sheet's Subsystem column"
+
+
+@rule("zone-crossing", "warning", "Wire runs between zones without a disconnect")
+def r_zone_crossing(ctx: Ctx) -> Iterator[tuple[str, list[str], str]]:
+    d = wdm.derive(ctx)
+    for c, x, (za, zb) in zip(ctx.m.conductors, d.crossing, d.zones):
+        if x: yield f"{c.label} runs from zone {za} to zone {zb} with no disconnect between them", [f"conductor:{c.id}"], \
+            "route it through a disconnect (a harness connector between the zones), or correct a zone"
+
+
+@rule("wire-id-provisional", "info", "Wire ID not complete yet")
+def r_wire_id_provisional(ctx: Ctx) -> Iterator[tuple[str, list[str], str]]:
+    d = wdm.derive(ctx)
+    for c, w, miss in zip(ctx.m.conductors, d.wire_id, d.missing):
+        if miss: yield f"{c.label}: Wire ID {w} has no {', '.join(miss)} yet", [f"conductor:{c.id}"], \
+            "fill what is missing (gauge, the owner's sub-system, the zones at its ends, or labels.gauge_codes)"
+
+
+@rule("wire-id-duplicate", "error", "Two wires share a Wire ID")
+def r_wire_id_duplicate(ctx: Ctx) -> Iterator[tuple[str, list[str], str]]:
+    d = wdm.derive(ctx)
+    seen: dict[str, list[str]] = defaultdict(list)
+    for c, w, miss in zip(ctx.m.conductors, d.wire_id, d.missing):
+        if w and not miss: seen[w].append(c.id)
+    for w, ids in seen.items():
+        if len(ids) > 1: yield f"Wire ID {w} is printed on {', '.join(ids)}", [f"conductor:{i}" for i in ids], "give each wire its own label number"
+
+
+@rule("printed-label-changed", "error", "A printed Wire ID changed")
+def r_printed_changed(ctx: Ctx) -> Iterator[tuple[str, list[str], str]]:
+    by = {c.id: c for c in ctx.m.conductors}
+    for e in ctx.m.ledger.entries:
+        c = by.get(e.conductor)
+        if e.printed and e.wire_id and e.status == "active" and c is not None and c.wire_id != e.wire_id:
+            yield f"{c.label} was printed as {e.wire_id} but is now {c.wire_id or 'without a Wire ID'}", [f"conductor:{c.id}", f"label:{c.label}"], \
+                "undo the change, or reprint the label (schemagen labels <project> --printed " + c.label + ")"
+
+
+@rule("disconnect-zone-mismatch", "warning", "Not clear which zone a disconnect half faces")
+def r_disconnect_zone(ctx: Ctx) -> Iterator[tuple[str, list[str], str]]:
+    for (con, half), msg in sorted(wdm.derive(ctx).half_problem.items()):
+        yield f"{con}, {half}: {msg}", [f"connector:{con}"], f"set it in schemagen.yml (disconnects: {{{con}: {{'{half}': <zone>}}}})"
 
 
 # ---------------------------------------------------------------- engine

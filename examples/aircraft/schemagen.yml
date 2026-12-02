@@ -1,10 +1,33 @@
 # Kestrel E2 demonstrator: a fictional two-seat electric aircraft, the example project of schemagen 1.0.
-# The wire list is the readable sheet wires.xlsx (written by make_sheet.py). It has three deliberate mistakes: see README.md.
+# The wire list is the readable sheet wires.xlsx (written by make_sheet.py). Its deliberate mistakes are listed in README.md.
 source: {path: wires.xlsx, format: readable}
 cards: cards
 out: out
 readable:
-  sides: {motor side: far}       # the firewall connector's motor-bay half (cockpit side and wing side are defaults)
+  sides: {motor side: far, tail side: far}   # the motor-bay half of the firewall connector, the tail half of X-TL
 # the HV stub is its own function class, drawn orange (the usual HV colour); LV is never orange
 bus_class: {"400 V": HV}
 colours: {HV: OG}
+# sub-systems, zones, bundles and Wire IDs (docs/subsystems.md); the Components tab of wires.xlsx gives each device its ID
+systems:
+  EPS: {name: Electrical power, subsystems: {PWR: Power generation and storage, DST: Power distribution, BMS: Battery management}}
+  AVI: {name: Avionics, subsystems: {DSP: Flight display, COM: Communication and navigation}}
+  LGT: {name: Lighting, subsystems: {EXT: Exterior lights}}
+  PRP: {name: Propulsion, subsystems: {MCU: Motor control, THR: Throttle, CLG: Cooling}}
+  CAB: {name: Cabin, subsystems: {CMF: Cabin comfort}}
+  FLT: {name: Flight controls, subsystems: {TRM: Trim}}
+  EMG: {name: Emergency, subsystems: {ELT: Emergency locator, FIR: Fire detection}}
+zones:
+  CPT: {name: Cockpit}
+  MOT: {name: Motor bay}
+  WNG: {name: Wings}
+  TAL: {name: Tail}
+disconnects:
+  X-TL: {cockpit side: CPT, tail side: TAL}
+bundles:
+  CPT: [{id: CPT2, devices: 'EFIS|Com |Transponder|GPS|OAT'}, {id: CPT1}]   # the instrument panel bundle, then the rest of the cockpit
+ownership:
+  hubs: ['^EFIS$']   # the display collects many signals; the motor controller is a controller by its card
+labels:
+  scheme: '{bundle}-{subsystem}-{number}-{gauge}'
+  gauge_codes: {'RG-?400': RG400}

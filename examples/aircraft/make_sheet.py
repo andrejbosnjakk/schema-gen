@@ -20,7 +20,7 @@ from openpyxl.styles import Font, PatternFill
 HEAD = ["Label", "Name", "From", "From connector / pin", "To", "To connector / pin", "Voltage", "Current (A)", "Gauge",
         "Length (m)", "Weight (g)"]
 G_PER_M = {22: 3.0, 20: 4.5, 18: 6.5, 16: 9.0, 14: 13.5, 12: 21.0, 10: 33.0, 8: 52.0}  # tinned copper, approximate
-FW, WR = "Firewall connector X-FW", "Wing root connector X-WR"
+FW, WR, TL = "Firewall connector X-FW", "Wing root connector X-WR", "Tail connector X-TL"
 GB, MAIN, ESS, CABIN = "Ground bus", "Main bus", "Essential bus", "Cabin bus"
 rows: list[list] = []
 
@@ -31,10 +31,11 @@ def sub(title: str) -> None: rows.append([title])
 def head(title: str) -> None: rows.append([None, title])
 
 
-def w(name: str, a: str, ap: str, b: str, bp: str, volt: str, amps: float, awg: int, ln: float) -> None:
+def w(name: str, a: str, ap: str, b: str, bp: str, volt: str, amps: float, awg: int | str, ln: float, label: str = "") -> None:
+    """A wire row; awg may be a named cable type or TBD (no weight then); label: written instead of the next W number."""
     n = sum(1 for r in rows if len(r) > 2) + 1
     cur = None if volt in ("signal", "RF", "5 V") else amps  # a current only on power wires (the simulation reads it as a load)
-    rows.append([f"W{n:03d}", name, a, ap, b, bp, volt, cur, awg, ln, round(ln * G_PER_M[awg], 1)])
+    rows.append([label or f"W{n:03d}", name, a, ap, b, bp, volt, cur, awg, ln, round(ln * G_PER_M[awg], 1) if awg in G_PER_M else None])
 
 
 def fed(what: str, bus: str, cb: str, awg: int, amps: float) -> None:
@@ -187,6 +188,82 @@ for ld, cb, amps in (("Cabin light", "Breaker 'CABIN LT' 3 A", 1.0), ("USB charg
     w(f"{ld} supply", cb, "load side", ld, "pin 1", "14 V", amps, 22, 1.5)
     w(f"{ld} return", ld, "pin 2", GB, "stud", "GND", amps, 22, 1.7)
 
+# ---------------------------------------------------------------- tail (1.3: a third disconnect, X-TL, and the planted cases of README.md)
+sub("Tail")
+head("Elevator trim servo")
+fed("Trim", MAIN, "Breaker 'TRIM' 3 A", 22, 1.0)
+w("Trim servo supply", "Breaker 'TRIM' 3 A", "load side", TL, "cockpit side, pin 1", "14 V", 1.0, 22, 3.5)
+w("Trim servo supply", TL, "tail side, pin 1", "Elevator trim servo", "pin 1", "14 V", 1.0, 22, 0.6)
+w("Trim servo return", "Elevator trim servo", "pin 2", "Tail ground splice", "splice", "GND", 1.0, 22, 0.3)
+w("Trim position", "Elevator trim servo", "pin 3", TL, "tail side, pin 3", "signal", 0.01, 22, 0.6, label="w124")  # planted: prints like W124
+w("Trim position", TL, "cockpit side, pin 3", "EFIS", "J2, pin 9", "signal", 0.01, 22, 3.6)
+head("Emergency locator transmitter")
+w("ELT remote", "ELT remote switch", "pin 1", TL, "cockpit side, pin 4", "signal", 0.01, "TBD", 3.6)  # planted: gauge not chosen yet
+w("ELT remote", TL, "tail side, pin 4", "ELT", "pin 1", "signal", 0.01, 22, 0.5)
+w("ELT return", "ELT", "pin 2", "Tail ground splice", "splice", "GND", 0.1, 22, 0.3)
+w("ELT antenna coax", "ELT", "BNC", "ELT antenna", "BNC", "RF", 0.1, "RG-400", 0.8)  # a named cable type (labels.gauge_codes)
+head("Tail ground")
+w("Tail ground", "Tail ground splice", "splice", TL, "tail side, pin 2", "GND", 1.1, 22, 0.3)  # planted: serves trim and ELT
+w("Tail ground", TL, "cockpit side, pin 2", GB, "stud", "GND", 1.1, 22, 3.5)
+
+sub("Fire detection")
+head("Fire detector")
+w("Fire detector loop", "Fire detector", "pin 1", "EFIS", "J2, pin 10", "signal", 0.01, 22, 1.8)  # planted: through the firewall, no connector
+
+# ---------------------------------------------------------------- Components tab (docs/subsystems.md): system, sub-system, zone per device
+# (device, component ID, explicit System, Sub-system, Zone columns); most rows give only the ID, which fills the rest
+DST = "EPS-DST-CPT"
+COMPONENTS: list[tuple[str, str, str, str, str]] = [
+    ("HV battery pack", "EPS-PWR-MOT-HVB-HV battery pack", "", "", ""),
+    ("DC-DC converter", "EPS-PWR-MOT-DCDC-DC-DC converter", "", "", ""),
+    ("Main battery", "EPS-PWR-CPT-BAT1-Main battery", "Electrical power", "", ""),
+    ("Backup battery", "EPS-PWR-CPT-BAT2-Backup battery", "", "", ""),
+    ("Battery contactor", f"{DST}-K1-Battery contactor", "", "", ""),
+    ("Fuse 'MASTER' 3 A", f"{DST}-F1-Master fuse", "", "", ""),
+    ("Switch 'MASTER'", f"{DST}-S1-Master switch", "", "", ""),
+    ("Switch 'AVIONICS MASTER'", f"{DST}-S2-Avionics master", "", "", ""),
+    ("Switch 'BACKUP'", f"{DST}-S3-Backup switch", "", "", ""),
+    ("Switch 'NAV LT'", f"{DST}-S4-Nav light switch", "", "", ""),
+    ("Switch 'STROBE'", f"{DST}-S5-Strobe switch", "", "", ""),
+    ("Switch 'LANDING LT'", f"{DST}-S6-Landing light switch", "", "", ""),
+    ("Switch 'MOTOR ENABLE'", f"{DST}-S7-Motor enable switch", "", "", ""),
+    ("Main bus", f"{DST}-BB1-Main bus", "", "", ""),
+    ("Essential bus", f"{DST}-BB2-Essential bus", "", "", ""),
+    ("Cabin bus", f"{DST}-BB3-Cabin bus", "", "", ""),
+    ("Ground bus", f"{DST}-GB1-Ground bus", "", "", ""),
+    ("Airframe ground stud", f"{DST}-GS1-Airframe ground stud", "", "", ""),
+    *((f"Breaker '{b}' {a}", f"{DST}-CB{n:02d}-{b.title()} breaker", "", "", "") for n, (b, a) in enumerate(
+        (("DCDC", "30 A"), ("BATTERY", "30 A"), ("ESS FEED", "20 A"), ("BACKUP", "15 A"), ("NAV LT", "5 A"), ("STROBE", "5 A"),
+         ("LANDING LT", "10 A"), ("EFIS", "5 A"), ("COM", "7.5 A"), ("XPDR", "15 A"), ("GPS", "3 A"), ("MCU", "5 A"), ("BMS", "3 A"),
+         ("COOLANT PUMP", "7.5 A"), ("CABIN LT", "3 A"), ("USB", "5 A"), ("CABIN FAN", "5 A"), ("TRIM", "3 A")), 1)),
+    *((f"{lt} {sd}", f"LGT-EXT-WNG-{lt[0]}{sd[0].upper()}-{lt} {sd}", "", "", "") for lt in ("Nav light", "Strobe light") for sd in ("left", "right")),
+    ("Landing light", "LGT-EXT-WNG-LL-Landing light", "", "", ""),
+    ("EFIS", "AVI-DSP-CPT-EFIS-Electronic flight display", "Avionics", "Flight display", "CPT"),  # names in the columns, read as codes
+    ("OAT probe", "AVI-DSP-???-OAT-Outside air temperature probe", "", "", ""),  # planted: zone not known yet
+    ("CAN terminator panel", "AVI-DSP-CPT-T1-CAN termination panel", "", "", ""),
+    ("Com radio", "AVI-COM-CPT-COM-Com radio", "", "", ""),
+    ("Com antenna", "AVI-COM-CPT-COMA-Com antenna", "", "", ""),
+    ("Transponder", "AVI-COM-CPT-XPDR-Transponder", "", "", ""),
+    ("Transponder antenna", "AVI-COM-CPT-XPDRA-Transponder antenna", "", "", ""),
+    ("GPS receiver", "AVI-COM-CPT-GPS-GPS receiver", "", "", ""),
+    ("GPS antenna", "AVI-COM-CPT-GPSA-GPS antenna", "", "", ""),
+    ("Motor controller", "PRP-MCU-MOT-MCU-Motor controller", "", "", ""),
+    ("Motor temperature sensor", "PRP-MCU-MOT-MTS-Motor temperature sensor", "", "", ""),
+    ("CAN terminator motor bay", "PRP-MCU-MOT-T2-CAN termination motor bay", "", "", ""),
+    ("Throttle position sensor", "PRP-THR-CPT-TPS-Throttle position sensor", "", "", ""),
+    ("Coolant pump", "PRP-CLG-CPT-CP-Coolant pump", "", "", ""),  # planted: the ID puts the pump in the cockpit
+    ("Coolant temperature sensor", "PRP-CLG-MOT-CTS-Coolant temperature sensor", "", "MCU", ""),  # planted: column disagrees with the ID
+    ("Battery management system", "EPS-BMS-MOT-BMS-Battery management system", "", "", ""),
+    ("Cabin light", "CAB-CMF-CPT-CL-Cabin light", "", "", ""),
+    ("USB charger", "CAB-CMF-CPT-USB-USB charger", "", "", ""),
+    ("Cabin fan", "CAB-CMF-CPT-FAN-Cabin fan", "", "", ""),
+    ("Elevator trim servo", "FLT-TRM-TAL-TS-Elevator trim servo", "", "", ""),
+    ("ELT", "EMG-ELT-TAL-ELT-Emergency locator transmitter", "", "", ""),
+    ("ELT antenna", "EMG-ELT-TAL-ELTA-ELT antenna", "", "", ""),
+    ("ELT remote switch", "EMG-ELT-CPT-ELTS-ELT remote switch", "", "", ""),
+    ("Fire detector", "EMG-FIR-MOT-FD-Fire detector", "", "", ""),
+]
+
 
 def write(out: Path) -> None:
     wb = Workbook(); ws = wb.active; ws.title = "Wires"
@@ -201,6 +278,11 @@ def write(out: Path) -> None:
         elif len(r) == 2: ws.cell(n, 2).font = Font(bold=True, italic=True)
     for j, wd in enumerate((8, 30, 30, 22, 30, 22, 9, 11, 7, 10, 10), 1):
         ws.column_dimensions[ws.cell(1, j).column_letter].width = wd
+    cs = wb.create_sheet("Components")
+    cs.append(["Device", "Component ID", "System", "Sub-system", "Zone"])
+    for c in cs[1]: c.font = Font(bold=True)
+    for r in COMPONENTS: cs.append([x or None for x in r])
+    for j, wd in enumerate((30, 48, 16, 16, 8), 1): cs.column_dimensions[cs.cell(1, j).column_letter].width = wd
     wb.properties.creator = "schemagen examples/aircraft/make_sheet.py"
     wb.properties.created = wb.properties.modified = datetime(2026, 1, 1)
     buf = io.BytesIO(); wb.save(buf)

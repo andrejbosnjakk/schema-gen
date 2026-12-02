@@ -66,6 +66,7 @@
 <text x="57.5" y="169" font-size="3.436" text-anchor="middle" data-model="conductor:W112">to CAN terminator motor bay, pin 2 (drawing</text>
 <text x="57.5" y="173.5" font-size="3.436" text-anchor="middle" data-model="conductor:W112">CAN-TERMINATOR-MOTOR-BAY)</text>
 <text x="317.5" y="50" font-size="3.436" text-anchor="start" font-weight="600" data-model="component:MOTOR-CONTROLLER">Motor controller</text>
+<text x="387.5" y="50" font-size="3.436" text-anchor="end" data-model="component:MOTOR-CONTROLLER">MOT</text>
 <text x="317.5" y="55" font-size="3.436" text-anchor="start" data-model="component:MOTOR-CONTROLLER">Kestrel 80 kW motor controller (LV side)</text>
 <text x="319" y="61.25" font-size="3.436" text-anchor="start" font-weight="600" data-model="component:MOTOR-CONTROLLER">J1</text>
 <text x="319" y="66.25" font-size="3.436" text-anchor="start" data-model="pin:MOTOR-CONTROLLER/J1/7">7</text>

@@ -3,10 +3,14 @@
 The example project of schemagen 1.0 and the one the quickstart tour walks through. The Kestrel E2 is an invented
 two-seat electric aircraft; every name, value and part here is made up.
 
-- `wires.xlsx`: the wire list as a readable sheet (docs/readable.md), 121 wires. Written by `make_sheet.py`; edit the
+- `wires.xlsx`: the wire list as a readable sheet (docs/readable.md), 134 wires, and a Components tab that gives every device its
+  component ID (system, sub-system, zone, code; docs/subsystems.md). Written by `make_sheet.py`; edit the
   rows there and run `python examples/aircraft/make_sheet.py` (the same rows always give the same bytes).
 - `schemagen.yml`: points at the sheet; the firewall connector's `motor side` is the far half; the 400 V stub is its
-  own class `HV`, drawn orange. LV is never orange (14 V red, ground black, signal blue, CAN green).
+  own class `HV`, drawn orange. LV is never orange (14 V red, ground black, signal blue, CAN green). The 1.3 part: seven
+  systems and their sub-systems, four zones, the tail connector's zones, the cockpit split into two bundles, the EFIS as a
+  hub, the Wire ID scheme and one named cable type.
+- `label_ledger.json`: one Wire ID marked printed.
 - `cards/`: part data for the simulation: the three batteries and the DC-DC converter (source values), the panel
   switches and the battery contactor (contacts, coil), the avionics, motor controller and BMS (loads with `p_w` and
   `v_min`, CAN pins), and the two CAN terminations.
@@ -17,13 +21,15 @@ two-seat electric aircraft; every name, value and part here is made up.
 |---|---|
 | sources | main battery 14 V, backup battery 14 V, DC-DC converter 400 V to 13.8 V, HV battery pack (a stub: only the converter input) |
 | distribution | main bus, essential bus (avionics, fed from the main bus through the avionics master and from the backup battery), cabin bus, ground bus; 17 breakers, 1 fuse, battery contactor, 7 switches |
-| harness connectors | firewall `X-FW` (cockpit side / motor side), wing root `X-WR` (cockpit side / wing side) |
+| harness connectors (disconnects) | firewall `X-FW` (cockpit side / motor side), wing root `X-WR` (cockpit side / wing side), tail `X-TL` (cockpit side / tail side) |
+| zones and bundles | cockpit `CPT` (bundles `CPT1` and `CPT2`, the instrument panel), motor bay `MOT`, wings `WNG`, tail `TAL` |
+| tail and fire detection | elevator trim servo, ELT with remote switch and antenna, a shared tail ground splice; a fire detector in the motor bay |
 | loads | EFIS, com radio, transponder, GPS; nav, strobe and landing lights; motor controller (LV control and CAN side), BMS, coolant pump; cabin light, USB charger, cabin fan |
 | sensors | throttle position, motor and coolant temperature, outside air temperature |
-| CAN | one bus, EFIS to motor controller and BMS through the firewall, terminated at the panel and in the motor bay |
+| CAN | one bus, EFIS to motor controller and BMS through the firewall, terminated at the panel and in the motor bay; its segments belong to three sub-systems (AVI-DSP, PRP-MCU, EPS-BMS) |
 
-Counts: 121 conductors, 70 components (29 devices, 17 breakers, 1 fuse, 7 switches, 1 relay, 4 buses, 8 splices,
-2 harness connectors).
+Counts: 134 conductors, 77 components (36 devices, sources and controllers, 18 breakers, 1 fuse, 8 switches, 1 relay, 4 buses,
+9 splices, 3 harness connectors).
 
 ## The three deliberate mistakes
 
@@ -33,5 +39,22 @@ Counts: 121 conductors, 70 components (29 devices, 17 breakers, 1 fuse, 7 switch
 | 2 | **Oversized breaker.** The transponder draws 1.5 A on 20 AWG, which is fine, but its breaker is 15 A: 20 AWG allows at most 7.5 A, and 15 A is ten times the load. | `W058` "Transponder supply", `CB-XPDR` | `check`: `gauge-protection` (error). Both say "The 15 A XPDR breaker is too big for wire W058 (20 AWG, max 7.5 A)". Fix: a 3 A breaker. |
 | 3 | **Load on an unpowered bus.** The cabin bus feeds three breakers (cabin light, USB charger, cabin fan) but nothing feeds the cabin bus: no wire from the main bus or any source. | `BB-CABIN-BUS`; `W113`, `W116`, `W119` and the loads `CABIN-LIGHT`, `USB-CHARGER`, `CABIN-FAN` | `check`: `no-power-source` (error, "Cabin bus has no power source"), so it is in the app's Issues at import; Simulate shows the cabin bus at 0 V and its three loads unpowered. Fix: a feed from the main bus through a breaker. |
 
-Everything else is clean: `schemagen check examples/aircraft` reports the two `gauge-protection` errors and the `no-power-source` error above, and
-one info, `direction-unknown` for the three antenna coax cables (an antenna and a radio have no one-way signal).
+Everything else is clean: `schemagen check examples/aircraft` reports the two `gauge-protection` errors and the `no-power-source` error above,
+one info, `direction-unknown` for the three antenna coax cables (an antenna and a radio have no one-way signal), and the 1.3 cases below.
+
+## The 1.3 planted cases (sub-systems, zones, bundles, Wire IDs)
+
+Each new rule of docs/subsystems.md fires on its case below and nowhere else (`tests/test_subsystems.py`).
+
+| rule | the case | also shows |
+|---|---|---|
+| `component-unassigned` | the OAT probe's ID has `???` for its zone | |
+| `component-id-mismatch` | the coolant temperature sensor's Sub-system column says MCU, its ID says CLG (the column is used) | |
+| `owner-ambiguous` | `W132`, `W133`: the tail ground run from the shared splice serves the trim servo (FLT-TRM) and the ELT (EMG-ELT) | `wire-id-provisional` (no sub-system) |
+| `zone-crossing` | `W134`: the fire detector in the motor bay is wired straight to the EFIS, through the firewall without a connector | `wire-id-provisional` (no bundle) |
+| `disconnect-zone-mismatch` | the coolant pump's ID puts it in the cockpit, but it is wired on the firewall connector's motor side | `zone-crossing` on its two wires `W094`, `W095` |
+| `wire-id-provisional` | `W128`: the ELT remote wire's gauge is `TBD` | `gauge-tbd`, `gauge-change` at X-TL pin 4 |
+| `wire-id-duplicate` | the trim position wire is labelled `w124`, which prints as `W124`, the trim servo supply's label | |
+| `printed-label-changed` | the ledger says `W051` was printed as `CPT1-DSP-W051-20`; since the instrument panel became bundle `CPT2` it is `CPT2-DSP-W051-20` | |
+
+The ELT antenna coax (`W131`) is `RG-400`, a named cable type: `labels.gauge_codes` turns it into `RG400` in its Wire ID.

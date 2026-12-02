@@ -48,7 +48,7 @@
 <polyline points="45,140 115,140 115,165 125,165" fill="none" stroke="#000" stroke-width="0.75" stroke-linejoin="round" data-model="conductor:W012"/>
 <polyline points="45,140 115,140 115,165 125,165" fill="none" stroke="#ff0000" stroke-width="0.35" stroke-linejoin="round"/>
 <g data-model="conductor:W007"><polygon points="325,135 328,130 397,130 400,135 397,140 328,140" fill="#fff" stroke="#000" stroke-width="0.35" stroke-linejoin="round"/></g>
-<text x="362.5" y="134" font-size="3.436" text-anchor="middle" data-model="conductor:W007">+ 17 more wires on BB-GROUND-BUS</text>
+<text x="362.5" y="134" font-size="3.436" text-anchor="middle" data-model="conductor:W007">+ 18 more wires on BB-GROUND-BUS</text>
 <text x="362.5" y="138.5" font-size="3.436" text-anchor="middle" data-model="conductor:W007">(drawing BB-GROUND-BUS)</text>
 <g data-model="conductor:W012"><polygon points="125,165 128,160 182,160 185,165 182,170 128,170" fill="#fff" stroke="#000" stroke-width="0.35" stroke-linejoin="round"/></g>
 <text x="155" y="164" font-size="3.436" text-anchor="middle" data-model="conductor:W012">to Fuse &#x27;MASTER&#x27; 3 A, in,</text>

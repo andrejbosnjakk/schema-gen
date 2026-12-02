@@ -7,6 +7,7 @@ connections, so a net stops at them. Drawings, test sheets, rules and the simula
 from __future__ import annotations
 
 from collections import defaultdict
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from .model import Conductor, Model, Terminal
@@ -91,6 +92,15 @@ class Net:
         for j, k in self.at[(t.device,)]:
             if j != i and self.c[j].label not in path: out += self.reach(j, 3 - k, path)
         return out
+
+    def runs(self, i: int, e: int, through: Callable[[Terminal], list[NodeKey]] | None = None, seen: frozenset[int] = frozenset()) -> list[list[End]]:
+        """Every run from end e of conductor i through splices and harness pins to the terminal where it lands (the one
+        run walk: drawings, the app and ownership). With `through`, a run also goes on from a terminal to the nodes
+        `through` returns for it (ownership: breakers, switch and relay contacts)."""
+        far = self.c[i].end(3 - e)
+        nodes = [self.node(i, 3 - e)] if self.role(far.device) in ("splice", "harness") else through(far) if through else []
+        nxt = [(j, k) for n in nodes for j, k in self.at[n] if j != i and j not in seen]
+        return [[(i, e)] + r for j, k in nxt for r in self.runs(j, k, through, seen | {i})] or [[(i, e)]]
 
     def next_hop(self, i: int, e: int) -> list[End]:
         """Conductors that continue from end e of conductor i (same splice / bus / harness pin, or the other side of a
