@@ -49,7 +49,7 @@ def rows(pg: Elem) -> list[Elem]:
     out: dict[str, Elem] = {}
 
     def add(cid: str, e: Elem, a: str, b: str, frm: str, to: str) -> None:
-        out.setdefault(cid, dict(id=cid, label=e["label"], gauge=e["gauge"], colour=e["colour"], a=a, b=b, frm=frm, to=to))
+        out.setdefault(cid, dict(id=cid, label=e.get("wire_id") or e["label"], gauge=e["gauge"], colour=e["colour"], a=a, b=b, frm=frm, to=to))
     for w in pg["wires"]: add(w["id"], w, w["a"], w["b"], at.get(w["a"], w["a"]), at.get(w["b"], w["b"]))
     for f in pg["flags"]:
         if f.get("covers"): continue

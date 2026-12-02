@@ -16,6 +16,9 @@ A wiring diagram manual instead of a drawing per component (D120). Part A, the m
   Component and Zone columns are enough, `CPT - Cockpit` reads as CPT). Near matches are reported with their candidates (D124).
 - New rules: `component-unassigned`, `component-id-mismatch`, `owner-ambiguous`, `zone-crossing`, `wire-id-provisional`,
   `wire-id-duplicate`, `printed-label-changed`, `disconnect-zone-mismatch`. `gauge-tbd` accepts mm² and named cable types.
+- The wiring manual (part B, first step): `schemagen draw <project> --manual` writes `wiring-manual.pdf`, a drawing per sub-system
+  (`subsystem:<key>`, then `subsystem:unassigned` for equipment without one) with the symbol sheet and contents first and a PDF
+  bookmark per sub-system. Off-sheet flags lead to the far end's sub-system drawing; the wire tables give the printed Wire ID.
 - `schemagen labels <project> --printed [LABEL ...]` marks Wire IDs as printed.
 - One run walk for drawings and ownership (`Net.runs`). Model schema 0.6.
 - The example aircraft has a Components tab, four zones, a third disconnect (tail), a cockpit split into two bundles and a

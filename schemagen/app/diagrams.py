@@ -64,7 +64,22 @@ class Cancelled(BaseException):
     """Raised inside an export job's thread to stop it (not an Exception: a drawing's `except Exception` must not swallow it)."""
 
 
-def export_all(st: Any, out: Path, progress: Callable[[int, int, str], None] = lambda n, N, cur: None) -> tuple[list[str], list[str]]:
+def manual_scopes(st: Any) -> list[str]:
+    """The wiring manual's drawings (D120): one per sub-system key with wired components, then `subsystem:unassigned` when equipment has none."""
+    from ..drawing.scope import HUBS, UNASSIGNED
+    wired = {t.device for cd in st.m.conductors for t in (cd.from_, cd.to)}
+    cs = [c for c in st.m.components if c.raw in wired and c.kind not in ("splice", "harness")]
+    keys = sorted({c.key for c in cs if c.key}, key=_natural)
+    return [f"subsystem:{k}" for k in keys] + ([f"subsystem:{UNASSIGNED}"] if any(not c.key and c.kind not in HUBS for c in cs) else [])
+
+
+def export_manual(st: Any, out: Path, progress: Callable[[int, int, str], None] = lambda n, N, cur: None) -> tuple[list[str], list[str]]:
+    """`<out>/wiring-manual.pdf`: the symbol sheet, the contents, then a drawing per sub-system in key order, bookmarked (D120)."""
+    return export_all(st, out, progress, manual_scopes(st), "wiring-manual.pdf", by_key=True)
+
+
+def export_all(st: Any, out: Path, progress: Callable[[int, int, str], None] = lambda n, N, cur: None, scopes: list[str] | None = None,
+               book_name: str = "wiring-diagrams.pdf", by_key: bool = False) -> tuple[list[str], list[str]]:
     """A PDF per component and harness connector that has wires (`<out>/drawings/`) and `<out>/wiring-diagrams.pdf`: the symbol sheet, the table of contents
     (every drawing by display name with its sheet count and the book page it starts on), then the drawings in that order. Each drawing is written to disk
     and added to the book as soon as it is drawn, then dropped: memory stays at one drawing. Rendered aside and moved on success: a failure or a cancel leaves
@@ -72,40 +87,41 @@ def export_all(st: Any, out: Path, progress: Callable[[int, int, str], None] = l
     drawn is it an error. progress(n, N, id) is called before each drawing."""
     stage = Path(tempfile.mkdtemp(prefix="schemagen-drawings-"))
     try:
-        cs = [c for c in sorted(st.m.components, key=lambda c: _natural(c.id)) if c.kind != "splice"]  # a splice is drawn inside the runs through it
+        cs = scopes or [f"component:{c.id}" for c in sorted(st.m.components, key=lambda c: _natural(c.id)) if c.kind != "splice"]  # a splice is drawn inside its runs  # noqa: E501
         info: dict[str, Any] = {}
         failed: list[str] = []
         where: dict[tuple[str, str, str], list[int]] = {}
         count: dict[str, tuple[str, int]] = {}
-        for n, c in enumerate(cs):   # first pass: where does each drawing put each conductor (flags name the sheet of their far end)
-            progress(n, 2 * len(cs), c.id)
+        for n, sc in enumerate(cs):   # first pass: where does each drawing put each conductor (flags name the sheet of their far end)
+            did = sc.partition(":")[2]
+            progress(n, 2 * len(cs), did)
             try:
-                g: Any = draw(st, f"component:{c.id}", "A3", meta(st.cfg), I.guess)
+                g: Any = draw(st, sc, "A3", meta(st.cfg), I.guess)
                 where.update(I.index_of(g))
-                if any(sh["wires"] or sh["flags"] for sh in g["sheets"]): count[c.id] = (g["drawing"]["title"], len(g["sheets"])); info = dict(g["drawing"])
+                if any(sh["wires"] or sh["flags"] for sh in g["sheets"]): count[did] = (g["drawing"]["title"], len(g["sheets"])); info = dict(g["drawing"])
             except Exception:
-                userdata.log().exception("wiring diagram of %s could not be drawn", c.id)
-                failed.append(c.id)
+                userdata.log().exception("wiring diagram of %s could not be drawn", did)
+                failed.append(did)
         sheets_of: I.Where = lambda d, cid, ref: where.get((d, cid, ref)) or where.get((d, cid, ""), [])  # noqa: E731
         done = 0
         for attempt in range(2):     # the contents are written first from the first pass's sheet counts; if a count changed, once more with the real ones
             if (stage / "drawings").exists(): shutil.rmtree(stage / "drawings")
             (stage / "drawings").mkdir()
-            order = toc.order([(t, i, k) for i, (t, k) in count.items()])
-            book = Book(stage / "wiring-diagrams.pdf", symbol_sheet()["drawing"].get("title", ""), meta(st.cfg)["date"])
+            order = [(t, i, k) for i, (t, k) in sorted(count.items(), key=lambda x: _natural(x[0]) if x[0] != "unassigned" else ["~"])] if by_key                 else toc.order([(t, i, k) for i, (t, k) in count.items()])  # noqa: E501
+            book = Book(stage / book_name, symbol_sheet()["drawing"].get("title", ""), meta(st.cfg)["date"])
             book.add(symbol_sheet())
             pages = toc.sheets(order, info, 3 + len(toc.split(order)) + 1)
             book.add(dict(version=1, drawing=info, sheets=pages))   # type: ignore[arg-type,typeddict-item]
-            ids = {c.id: c for c in cs}
+            kind = {sc.partition(":")[2]: sc.partition(":")[0] for sc in cs}
             actual: dict[str, tuple[str, int]] = {}
             done = 0
             for n, (_, cid, _) in enumerate(order):
                 g = None  # the previous drawing is dropped before the next one is built
                 progress(len(cs) + n, 2 * len(cs), cid)
                 try:
-                    g = draw(st, f"component:{ids[cid].id}", "A3", meta(st.cfg), sheets_of)
+                    g = draw(st, f"{kind[cid]}:{cid}", "A3", meta(st.cfg), sheets_of)
                     export(g, stage / "drawings" / f"{stem(g['drawing']['scope'])}.pdf")
-                    book.add(g)
+                    book.add(g, g["drawing"]["title"] if by_key else "")
                     actual[cid] = (g["drawing"]["title"], len(g["sheets"]))
                     done += 1
                 except Exception:

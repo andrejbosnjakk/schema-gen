@@ -45,6 +45,7 @@ def main(argv=None):
     d.add_argument("--no-render", action="store_true", help="skip WireViz (YAML, CSV and checks only)")
     d.add_argument("--no-interfaces", action="store_true", help="no interface drawings for conductors outside the harness drawings")
     d.add_argument("--scope", help="one drawing of a scope with the built-in engine (no WireViz): component:ID, connection:A~B, harness:ID, selection:A,B, subsystem:NAME, system")  # noqa: E501
+    d.add_argument("--manual", action="store_true", help="the wiring manual: a drawing per sub-system in one bookmarked PDF (<out>/wiring-manual.pdf)")
     d.add_argument("--sheet", choices=["A3", "A4"], default="A3", help="with --scope: sheet size (landscape)")
     d.add_argument("-o", "--output", help="with --scope: .pdf or .svg file (default: <out>/<scope>.pdf)")
     c = sub.add_parser("check", help="run the rules")
@@ -95,6 +96,9 @@ def main(argv=None):
     sc.add_argument("-o", "--output", default="schemas")
     a = ap.parse_args(argv)
     from . import commands
+    if a.cmd == "draw" and a.manual:
+        from .draw import draw_manual
+        return draw_manual(a.config, a.output)
     if a.cmd == "draw" and a.scope:
         from .draw import draw_scope
         try: return draw_scope(a.config, a.scope, a.sheet, a.output)

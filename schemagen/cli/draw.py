@@ -50,6 +50,23 @@ def draw_scope(config, scope, sheet="A3", output=None):
     return 0
 
 
+def draw_manual(config, output=None):
+    """The wiring manual (D120): a drawing per sub-system, one bookmarked PDF. Returns the exit code."""
+    import time
+    from pathlib import Path
+    from ..app.diagrams import export_manual, manual_scopes
+    from ..app.server import State
+    st = State(config)
+    out = Path(output) if output else st.cfg.out
+    t = time.perf_counter()
+    files, failed = export_manual(st, out, lambda n, N, cur: print(f'{n}/{N} {cur}', file=sys.stderr) if not n % 10 else None)
+    import re
+    pages = max(map(int, re.findall(rb"/Count (\d+)", (out / "wiring-manual.pdf").read_bytes())), default=0)  # the page tree (an outline counts less)
+    print(f"wiring manual: {len(manual_scopes(st))} sub-system drawing(s), {pages} pages, {time.perf_counter() - t:.0f} s -> {out / 'wiring-manual.pdf'}")
+    for f in failed: print("could not be drawn:", f, file=sys.stderr)
+    return 1 if failed else 0
+
+
 def draw(cfg_path, harnesses=(), all_=False, no_render=False, out=None, split=None, interfaces=True):
     from pathlib import Path
     cfg = load_config(cfg_path)

@@ -103,8 +103,12 @@ class Book:
         self.c.setTitle(title); self.c.setCreator("schemagen")
         if date: self.c.setDateFormatter(lambda *a: "D:" + date.replace("-", "") + "000000Z")   # creation and modification date: the source's date, never the clock
 
-    def add(self, g: Geometry) -> None:
-        for sh in g["sheets"]:
+    def add(self, g: Geometry, bookmark: str = "") -> None:
+        """A drawing's pages; `bookmark`: an outline entry at its first page (the wiring manual's navigation)."""
+        for k, sh in enumerate(g["sheets"]):
+            if bookmark and not k:
+                key = f"b{self.pages}"
+                self.c.bookmarkPage(key); self.c.addOutlineEntry(bookmark, key, level=0)
             _page(self.c, dict(sh), self.fonts)
             self.c.showPage()
             self.pages += 1

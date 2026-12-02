@@ -22,6 +22,8 @@ SYMBOLS = {"device": "block", "load": "block", "sensor": "block", "controller": 
 COLUMNS = {"battery": 0, "dcdc": 0, "breaker": 1, "fuse": 1, "switch": 1, "relay": 1, "bus": 2, "block": 3, "harness": 4, "splice": 4,
            "terminator": 5, "ground": 6}
 FAR_COLUMN = 5
+UNASSIGNED = "unassigned"   # subsystem:unassigned: the equipment no sub-system has yet
+HUBS = {"bus", "breaker", "fuse", "switch", "relay", "terminator"}
 Run = list[tuple[int, int]]  # (conductor index, the end it is walked away from)
 
 
@@ -71,7 +73,14 @@ def members(st: Any, sc: Scope) -> tuple[list[Component], list[Component]]:
         return c
     if k == "system": return list(st.m.components), []
     if k in ("connection", "selection") and len(ids) > 1: return [comp(ids[0])], [comp(i) for i in ids[1:]]
-    if k == "subsystem":  # a component belongs to the subsystem most of its conductors belong to (ties: the first name)
+    if k == "subsystem" and any(c.key for c in st.m.components):  # docs/subsystems.md: the components of that sub-system key (or code)
+        wired = {t.device for cd in st.m.conductors for t in (cd.from_, cd.to)}
+        want = ids[0]
+        out = [c for c in st.m.components if c.kind not in ("splice", "harness") and c.raw in wired
+               and (c.key == want or (want == UNASSIGNED and not c.key and c.kind not in HUBS) or (c.subsystem and c.subsystem == want and "-" not in want))]
+        if not out: raise ValueError(f"no component in subsystem {want!r}")
+        return out, []
+    if k == "subsystem":  # fallback (1.2): a component belongs to the subsystem most of its conductors belong to (ties: the first name)
         subs: dict[str, Counter[str]] = defaultdict(Counter)
         for cd in st.m.conductors:
             if cd.subsystem:
@@ -141,7 +150,18 @@ def scene(st: Any, scope: str | Scope) -> Scene:
     wsev = severities(st)[1] if hasattr(st, "issues") else {}
     overlay = (getattr(st, "overlay", None) or {}).get("items", {})
     wires = [_wire(st, conds[j], wsev, overlay) for j in drawn]
-    fl = _collapse(st, flags, [_flag(st, j, e) for j, e in flags.items()], {j: net.node(j, e) for j, e in flags.items()}, in_scope)
+    fl0 = [_flag(st, j, e) for j, e in flags.items()]
+    if sc["kind"] == "subsystem" and any(c.key for c in st.m.components):  # a flag leads to the far end's sub-system drawing (the manual)
+        key = {c.id: c.key or (UNASSIGNED if c.kind not in HUBS | {"splice", "harness"} else "") for c in st.m.components}
+        for f in fl0: f["drawing"] = key.get(f["drawing"], "")
+    fl = _collapse(st, flags, fl0, {j: net.node(j, e) for j, e in flags.items()}, in_scope)
+    if sc["kind"] == "subsystem" and any(c.key for c in st.m.components):
+        wid = {c.id: c.wire_id for c in conds}
+        for x in [*wires, *fl]:
+            w = wid.get(x["model"].removeprefix("conductor:"))
+            if w: x["wire_id"] = w  # type: ignore[typeddict-unknown-key,misc]  # the printed Wire ID, for the manual's tables
+        for f in fl:
+            if f.get("covers"): f["drawing"] = key.get(f["drawing"], f["drawing"] if f["drawing"] in {c.key for c in st.m.components} else "")
     return Scene(version=VERSION, scope=sc, title=_title(st, sc, S, to), project=st.cfg.root.name,
                  items=sorted(items, key=lambda x: (x["column"], _natural(x["code"]))),
                  wires=sorted(wires, key=lambda w: _natural(w["id"])), flags=sorted(fl, key=lambda f: _natural(f["id"])))
@@ -178,7 +198,10 @@ def _collapse(st: Any, ends: dict[int, int], fl: list[SceneFlag], node: dict[int
 def _title(st: Any, sc: Scope, S: list[Component], to: list[Component]) -> str:
     nm = lambda c: c.name or c.id  # noqa: E731
     if sc["kind"] == "system": return str(st.cfg.root.name)
-    if sc["kind"] == "subsystem": return f"Subsystem {sc['ids'][0]}"
+    if sc["kind"] == "subsystem":
+        sub = next((x for x in st.m.subsystems if x.key == sc["ids"][0]), None)
+        names = " / ".join(x for x in (sub.system_name, sub.name) if x) if sub else ""
+        return f"Sub-system {sc['ids'][0]}" + (f": {names}" if names else "") if sc["ids"][0] != UNASSIGNED else "Equipment without a sub-system"
     if to: return f"{nm(S[0])} to {', '.join(nm(c) for c in to)}"
     return ", ".join(nm(c) for c in S)
 
