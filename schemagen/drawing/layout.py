@@ -445,7 +445,8 @@ def _flag(sc: Elem, e: Elem, at: str, other: str, sheet: int | None, text: str |
     """A continuation flag at anchor `at` for conductor e, which goes on at `other` on another sheet (of this drawing, which the flag names)."""
     far = re.sub(r"\s*\(drawing [^)]*\)$", "", text) if text else _words(sc, other)
     return dict(id=f"cont:{_cid(e)}", model=e["model"], kind="continuation", at=at, target=other, target_item="", text="→ " + far, drawing=_own(sc), label=e["label"],  # noqa: E501
-                gauge=e["gauge"], colour=e["colour"], hex=e["hex"], cls=e["cls"], weight=e["weight"], sheet=sheet)
+                gauge=e["gauge"], colour=e["colour"], hex=e["hex"], cls=e["cls"], weight=e["weight"], sheet=sheet,
+                **({"wire_id": e["wire_id"]} if e.get("wire_id") else {}))
 
 
 def _page(sc: Elem, elems: list[tuple[str, Elem]], nums: dict[str, list[int]] | None = None, me: int = 0) -> Elem:
