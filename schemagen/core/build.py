@@ -9,6 +9,7 @@ from typing import Any
 
 from pydantic import ValidationError
 
+from ..importers import component_list
 from ..importers.records import Problem, Record, clean_extra, listof, number, sources, text
 from .classes import classify, connector_size
 from . import wdm
@@ -233,6 +234,7 @@ class Builder:
             m.ledger = LabelLedger(entries=[LabelEntry.model_validate({k: text(v) for k, v in e.items() if v not in (None, "")}) for e in led])
         except ValidationError as e:
             self.problems.append(Problem("label ledger", None, "", str(e)))
+        self.warnings += component_list.apply(m, self.cfg)
         self.warnings += wdm.resolve(m, self.cfg)
         return m
 

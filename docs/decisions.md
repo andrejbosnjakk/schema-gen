@@ -892,3 +892,12 @@ may show again next launch. Replay from the help menu works at any time and reco
   are silent. Explicit columns win over the ID; disagreement is `component-id-mismatch`; placeholders (`???`) are blanks; nothing is guessed.
 - Why: the section titles of the real sheet are seven old groupings, not the team's taxonomy; the team component list is inconsistent, so
   schemagen reports instead of repairing it.
+
+## D124. The team's component list is read as it is; your own file wins
+- Choice: `components.list` names a component list owned by another team (every tab, header in the first 10 rows, name / ID / System /
+  Sub-system / model columns by header text). Devices are matched by the same name, the ID's code, or a model code in the device name; a
+  near match is only reported, with its candidates (`component-unassigned`). `components.skip` is a regex for rows not read.
+  `components.mine` is a file the project owner keeps (Component, Zone, ID, System, Sub-system; a dropdown value `CPT - Cockpit` reads as
+  `CPT`) that wins over the list and the Components tab. Hubs are matched by their exact name only and are asked for a zone only.
+- Why: the project owner cannot edit the team list and does not know every grouping; work must go on with gaps, which become questions
+  for the list's owners instead of tasks for him.

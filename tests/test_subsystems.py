@@ -115,7 +115,7 @@ def test_without_components_tab_section_titles_are_the_subsystems(tmp_path):
     d = _copy(tmp_path)
     wb = load_workbook(d / "wires.xlsx"); del wb["Components"]; wb.save(d / "wires.xlsx")
     L = load(d)
-    assert any("no 'Components' tab" in w for w in L.warnings)
+    assert any("no component list, 'Components' tab or components file" in w for w in L.warnings)
     own = {c.id: c.owner for c in L.model.conductors}
     assert own["W051"] == "Avionics" and all(not c.wire_id for c in L.model.conductors)
     assert not found(L).get("wire-id-provisional") and not found(L).get("component-unassigned")
@@ -140,3 +140,61 @@ def test_readable_export_keeps_section_bars(tmp_path):
     ws = load_workbook(tmp_path / "x.xlsx")["Wires"]
     bars = [r[0] for r in ws.iter_rows(min_row=2, values_only=True) if r[0] and not any(r[1:])]
     assert bars[:3] == ["High voltage (stub)", "Power generation and storage", "Exterior lighting"] and "Tail" in bars
+
+
+def _team_list(tmp_path):
+    """The aircraft without its Components tab, and its rows as a team's equipment list: two tabs below title rows, a
+    name column in the System column, a row to skip, the EFIS under its long name, the cabin fan only as a similar name."""
+    d = tmp_path / "ac"; shutil.copytree(AIRCRAFT, d)
+    wb = load_workbook(d / "wires.xlsx")
+    rows = [r for r in wb["Components"].iter_rows(min_row=2, values_only=True)]
+    del wb["Components"]; wb.save(d / "wires.xlsx")
+    from openpyxl import Workbook
+    team = Workbook(); tabs = [team.active, team.create_sheet("Avionics")]
+    for ws in tabs:
+        ws.append(["EQUIPMENT LIST"]); ws.append([None, "IDENTIFICATION"])
+        ws.append(["System", "Sub-system", "Component Name", "Team ID (internal)", "Model ID", "Location"])
+    for dev, ident, sy, sub, _ in rows:
+        name = {"EFIS": "Electronic flight display", "Cabin fan": "Cabin ventilation fan unit"}.get(dev, dev)
+        tabs[ident.startswith("AVI")].append([sy, sub, name, None if dev == "Cabin fan" else ident, None, "Plane"])
+    tabs[0].append(["FCS", "Stack", "Fuel cell stack", "FCS-STK-MOT-FC-Stack", None, "Plane"])
+    team.save(d / "team.xlsx")
+    cfg = (d / "schemagen.yml").read_text(encoding="utf-8")
+    (d / "schemagen.yml").write_text(cfg + "\ncomponents: {list: team.xlsx, skip: 'Fuel cell'}\n", encoding="utf-8")
+    return d
+
+
+def test_team_component_list(ac, tmp_path):
+    """The same owners, bundles and Wire IDs from a team's list as from the Components tab; a near match is only reported
+    (with its candidates), and your own components file fills it."""
+    from schemagen.importers import component_list
+    d = _team_list(tmp_path)
+    rows, skipped = component_list.read(d / "team.xlsx", "Fuel cell")
+    assert skipped == 1 and not any(r["name"] == "Fuel cell stack" for r in rows) and {r["tab"] for r in rows} == {"Sheet", "Avionics"}
+    L = load(d)
+    fan = {c.id for c in L.model.components if c.name == "Cabin fan"}
+    full = lambda M: {c.id: (c.owner, c.bundle_id, c.wire_id) for c in M.conductors}  # noqa: E731
+    a, b = full(ac.model), full(L.model)
+    diff = {k for k in a if a[k] != b[k]}
+    assert diff and all(a[k][0] == "CAB-CMF" and b[k][0] in ("", "CAB-CMF") for k in diff)  # only the fan's wires lose or share an owner
+    f = found(L)
+    assert f["component-unassigned"] - found(ac)["component-unassigned"] == {f"component:{x}" for x in fan}
+    msg = next(i.message for i in run_rules(L.model, L.cfg) if i.rule == "component-unassigned" and f"component:{next(iter(fan))}" in i.objects)
+    assert "Cabin ventilation fan unit" in msg
+    from openpyxl import Workbook
+    mine = Workbook(); mine.active.append(["Device", "ID"]); mine.active.append(["Cabin fan", "CAB-CMF-CPT-FAN-Cabin fan"]); mine.save(d / "mine.xlsx")
+    (d / "schemagen.yml").write_text((d / "schemagen.yml").read_text(encoding="utf-8").replace("skip: 'Fuel cell'", "skip: 'Fuel cell', mine: mine.xlsx"),
+                                     encoding="utf-8")
+    L2 = load(d)
+    assert full(L2.model) == full(ac.model) and found(L2) == found(ac)
+
+
+def test_list_matcher():
+    from schemagen.importers.component_list import Matcher
+    mt = Matcher([dict(name="Coolant pump", ident="PRP-CLG-MOT-CP-Coolant pump", model="DLA-12-20-A"),
+                  dict(name="Vehicle computer", ident="AVI-CMP-CPT-VCM-Vehicle computer", model=""),
+                  dict(name="Cabin light", ident="", model="")])
+    assert mt.match("Pump DLA12 (at frame 4)")[:2] == ("exact", [0])      # model code in the name; the location note ignored
+    assert mt.match("VCM")[:2] == ("exact", [1])                           # the ID's code
+    assert mt.match("cabin  LIGHT")[:2] == ("exact", [2])
+    assert mt.match("Cabin lights left")[0] == "near" and mt.match("Strobe")[0] == "none"

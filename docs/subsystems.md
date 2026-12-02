@@ -32,6 +32,23 @@ header text (case and spacing ignored; any order; all optional except Device):
   wire's `subsystem`, a component's sub-system is the one most of its wires carry, and the Wire ID rules are silent.
   In subsystem mode section title rows are only visual headers (kept for export).
 
+### Component list and your own components file (schemagen.yml `components:`)
+
+```yaml
+components:
+  list: ../equipment/Component list.xlsx   # a team's list, read as it is (never written)
+  skip: '(?i)fuel cell'                    # regex on 'tab | system | subsystem | name | ident': rows not read
+  mine: Component_zones.xlsx               # your own file (first tab): wins over the list and the Components tab
+```
+
+- The list: every tab; the header row (in the first 10) has a name column (`Component Name`, `Name`, `Device`); other columns by
+  header: System, Sub-system, an ID column (`... ID ...`), a model column (`Model`, `Product code`, `Part number`). Other columns are ignored.
+- A device without its own ID, system or sub-system is matched: the same name (or the name in the ID), the ID's code, a model code in
+  the device name. A match gives its ID and the System / Sub-system columns when they are codes (a name such as `Airframe` is left to
+  the ID). A near match (similar words) gives nothing; `component-unassigned` lists the candidates. Hubs match by the same name only.
+- Your own file has the Components tab's columns (`Component` or `Device`, `Zone`, an ID column, `System`, `Sub-system`); a zone
+  written `CPT - Cockpit` (a dropdown) reads as `CPT`.
+
 ### Wire sheet columns (optional)
 
 | column | field | effect |
@@ -124,7 +141,7 @@ Any `TBD` makes the ID provisional (rule `wire-id-provisional`). Links (`is_link
 
 | id | severity | fires when |
 |---|---|---|
-| `component-unassigned` | warning | subsystem mode: a component (not a splice or harness connector) has no system, sub-system or zone, or a zone code not in `zones:` (when `zones:` is set) |
+| `component-unassigned` | warning | subsystem mode: a component (not a splice or harness connector) has no system, sub-system or zone (a hub: no zone), or a zone code not in `zones:` (when `zones:` is set) |
 | `component-id-mismatch` | warning | a Components column disagrees with its ID part, or the ID is not of the form |
 | `owner-ambiguous` | warning | rule 7 above, or no candidate and no source upstream |
 | `zone-crossing` | warning | a wire row's ends are in two zones with no disconnect between them |

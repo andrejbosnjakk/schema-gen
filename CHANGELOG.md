@@ -12,6 +12,8 @@ A wiring diagram manual instead of a drawing per component (D120). Part A, the m
   splits a zone), every harness connector half the zone it faces (`disconnects:` or derived), every wire a Wire ID
   `{bundle}-{subsystem}-{number}-{gauge}` (`labels.scheme`, `labels.gauge_codes`; D122). Optional Subsystem and Bundle columns
   in the wire sheet override.
+- `components:` in schemagen.yml: a team's component list read as it is (`list`, `skip`), and your own file that wins (`mine`;
+  Component and Zone columns are enough, `CPT - Cockpit` reads as CPT). Near matches are reported with their candidates (D124).
 - New rules: `component-unassigned`, `component-id-mismatch`, `owner-ambiguous`, `zone-crossing`, `wire-id-provisional`,
   `wire-id-duplicate`, `printed-label-changed`, `disconnect-zone-mismatch`. `gauge-tbd` accepts mm² and named cable types.
 - `schemagen labels <project> --printed [LABEL ...]` marks Wire IDs as printed.

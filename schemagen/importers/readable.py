@@ -31,7 +31,7 @@ CAN_L = r"(CAN\d*|GCAN)[ _-]?L\b"
 SIDES = {"cockpit side": "near", "fuselage side": "near", "cabin side": "near", "nose side": "far", "tank side": "far",
          "wing side": "far", "back cabin side": "far", "side-wall sensor side": "far"}
 # Components tab columns (docs/subsystems.md) by normalised header text; an ID column is `id` or ends in ` id`
-COMP_COLS = {"device": "name", "name": "name", "component name": "name", "kind": "kind", "code": "code", "part": "part", "location": "zone",
+COMP_COLS = {"device": "name", "component": "name", "name": "name", "component name": "name", "kind": "kind", "code": "code", "part": "part", "location": "zone",
              "zone": "zone", "system": "system", "subsystem": "subsystem", "sub system": "subsystem", "ref": "ref"}
 OPT_COLS = {"subsystem": "subsystem", "sub system": "subsystem", "bundle": "bundle"}  # optional wire-sheet columns
 PREFIX = {"breaker": "CB-", "fuse": "FU-", "splice": "SP-", "bus": "BB-", "harness": "X-", "relay": "K-", "switch": "SW-", "device": ""}
@@ -165,18 +165,28 @@ def read(cfg: Any, src: dict[str, Any]) -> Tables:
         tab = str(opts.get("components", "Components"))
         comp_rows = [list(r) for r in wb[tab].iter_rows(values_only=True)] if tab in wb.sheetnames else []
     finally: wb.close()
+    copts = cfg.raw.get("components") or {}
+    mine = cfg.root / str(copts["mine"]) if copts.get("mine") else None   # your own components file (first tab): wins over the tab
+    mine_rows: list[list[Any]] = []
+    if mine is not None and mine.exists():
+        wb = load_workbook(mine, read_only=True, data_only=True)
+        try: mine_rows = [list(r) for r in wb.worksheets[0].iter_rows(values_only=True)]
+        finally: wb.close()
     sheet = f"{path.name} [{ws.title}]"
-    over = {norm_name(row["name"]): row for row in components_tab(comp_rows)}  # normalised name -> Components tab row
-    systems = any(o.get(k) for o in over.values() for k in ("system", "subsystem", "ident"))  # subsystem mode (docs/subsystems.md)
+    over = {norm_name(row["name"]): row for row in components_tab(comp_rows) + components_tab(mine_rows)}  # normalised name -> row
+    systems = bool(copts.get("list")) or any(o.get(k) for o in over.values() for k in ("system", "subsystem", "ident"))  # subsystem mode
+    if mine is not None and not mine.exists(): t_warn = [f"components.mine: {mine} not found"]
+    else: t_warn = []
     hr = next((i for i, r in enumerate(rows) if [_cell(v).lower() for v in r[:4]] == [h.lower() for h in HEAD[:4]]), None)
     if hr is None: raise SystemExit(f"{sheet}: no header row {HEAD[:4]}")
     col = {_cell(h).lower(): j for j, h in enumerate(rows[hr])}
     idx = [col.get(h.lower()) for h in HEAD]
     opt = {f: j for j, h in enumerate(rows[hr]) if (f := OPT_COLS.get(_head(h))) and j not in idx}
     t = Tables()
+    t.warnings += t_warn
     if not systems:
-        t.warnings.append(f"{path.name}: no '{tab}' tab with System / Sub-system columns: sub-systems come from the section title rows "
-                          "(docs/subsystems.md)")
+        t.warnings.append(f"{path.name}: no component list, '{tab}' tab or components file with System / Sub-system: sub-systems come "
+                          "from the section title rows (docs/subsystems.md)")
     raw_of: dict[str, str] = {}   # device name as written -> raw device string ("CODE name")
     used: Counter[str] = Counter()
 

@@ -496,19 +496,23 @@ def r_unassigned(ctx: Ctx) -> Iterator[tuple[str, list[str], str]]:
     zones = set((getattr(ctx.cfg, "zones", None) or {}) if ctx.cfg else {})
     for c in ctx.m.components:
         if c.kind in ("splice", "harness"): continue
-        miss = [f for f in ("system", "subsystem", "zone") if not getattr(c, f)]
+        need = ("zone",) if c.kind in wdm.HUB_KINDS else ("system", "subsystem", "zone")  # a hub never owns a wire: only its zone counts
+        miss = [f for f in need if not getattr(c, f)]
         bad = c.zone and zones and c.zone not in zones
         if miss or bad:
             what = (f"no {', '.join('sub-system' if f == 'subsystem' else f for f in miss)}" if miss else "") + \
                    (("; " if miss else "") + f"zone '{c.zone}' is not in zones: of schemagen.yml" if bad else "")
-            yield f"{c.name or c.id}: {what}", [f"component:{c.id}"], "fill System, Sub-system and Zone (or the ID) in the Components tab"
+            near = (c.extra.get("component_list") or {}).get("candidates") or []
+            if near: what += "; the component list has similar rows: " + "; ".join(near)
+            yield f"{c.name or c.id}: {what}", [f"component:{c.id}"], \
+                "a question for the component list's owners; meanwhile your own components file can give the ID or System, Sub-system and Zone"
 
 
 @rule("component-id-mismatch", "warning", "Component columns disagree with its ID")
 def r_id_mismatch(ctx: Ctx) -> Iterator[tuple[str, list[str], str]]:
     for c in ctx.m.components:
         for msg in wdm.mismatches(c, ctx.cfg):
-            yield f"{c.name or c.id}: {msg}", [f"component:{c.id}"], "correct the column or the ID in the Components tab (the column is used)"
+            yield f"{c.name or c.id}: {msg}", [f"component:{c.id}"], "a question for the list's owners: the column is used until it or the ID is corrected"
 
 
 @rule("owner-ambiguous", "warning", "Not clear which sub-system a wire belongs to")

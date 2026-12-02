@@ -56,7 +56,7 @@ def fill_components(m: Model, cfg: Any) -> None:
     sysd = systems(cfg)
     for c in m.components:
         c.system, c.subsystem, c.ref = blank(c.system), blank(c.subsystem), blank(c.ref)
-        c.zone = blank(c.zone)
+        c.zone = re.sub(r"^([A-Za-z0-9]+)\s+-\s+.*$", r"\1", blank(c.zone))  # "CPT - Cockpit" (a dropdown value) is CPT
         c.system = to_code(c.system, {k: v["name"] for k, v in sysd.items()})
         subs = sysd.get(c.system, {}).get("subsystems") or {k: n for v in sysd.values() for k, n in v["subsystems"].items()}
         c.subsystem = to_code(c.subsystem, subs)
