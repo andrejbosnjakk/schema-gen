@@ -210,6 +210,21 @@ sub("Fire detection")
 head("Fire detector")
 w("Fire detector loop", "Fire detector", "pin 1", "EFIS", "J2, pin 10", "signal", 0.01, 22, 1.8)  # planted: through the firewall, no connector
 
+# ---------------------------------------------------------------- 1.3b: a bus strip on the panel (breakers clipped on with bus-strip links)
+sub("Panel lighting")
+head("Panel bus strip")
+w("Panel strip feed", MAIN, "stud", "Panel bus strip", "feed stud", "14 V", 1.5, 18, 0.4)  # the strip has no sub-system of its own: the main bus's
+w("Panel light breaker link", "Panel bus strip", "feed stud", "Breaker 'PANEL LT' 3 A", "line side", "14 V", 1.0, "bus strip", 0.05)
+w("Spare breaker link", "Panel bus strip", "feed stud", "Breaker 'SPARE' 5 A", "line side", "14 V", 0, "bus strip", 0.05)  # a spare: no load
+head("Panel light")
+w("Panel light supply", "Breaker 'PANEL LT' 3 A", "load side", "Panel light", "pin 1", "14 V", 1.0, 22, 0.5)
+w("Panel light return", "Panel light", "pin 2", GB, "stud", "GND", 1.0, 22, 0.6)
+
+# ---------------------------------------------------------------- 1.3b: a pass-through (D128): no connector, a declared feed-through between two zones
+sub("Stall warning")
+head("Stall warning switch")
+w("Stall warning", "Stall warning switch", "pin 1", "EFIS", "J2, pin 11", "signal", 0.01, 22, 2.2)  # through the wing root pass-through WRT
+
 # ---------------------------------------------------------------- Components tab (docs/subsystems.md): system, sub-system, zone per device
 # (device, component ID, explicit System, Sub-system, Zone columns); most rows give only the ID, which fills the rest
 DST = "EPS-DST-CPT"
@@ -262,6 +277,11 @@ COMPONENTS: list[tuple[str, str, str, str, str]] = [
     ("ELT antenna", "EMG-ELT-TAL-ELTA-ELT antenna", "", "", ""),
     ("ELT remote switch", "EMG-ELT-CPT-ELTS-ELT remote switch", "", "", ""),
     ("Fire detector", "EMG-FIR-MOT-FD-Fire detector", "", "", ""),
+    ("Panel bus strip", "", "", "", "CPT"),  # hubs with a zone only: their sub-system is derived (the power distribution they are in)
+    ("Breaker 'PANEL LT' 3 A", "", "", "", "CPT"),
+    ("Breaker 'SPARE' 5 A", "", "", "", "CPT"),
+    ("Panel light", "LGT-INT-CPT-PL-Panel light", "", "", ""),
+    ("Stall warning switch", "AVI-DSP-WNG-SWS-Stall warning switch", "", "", ""),
 ]
 
 

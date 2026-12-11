@@ -244,11 +244,11 @@ def _bartaps(it: Item, B: _B) -> tuple[float, float]:
     pitch = max([5.0, *(float(t.get("pitch", 5)) for t in B.taps)])     # a terminal strip with two-line flags has 10 mm between its taps
     y0 = hdr + 5
     for i, (t, r) in enumerate(hd): B.text(t, half, 3.75 + 5 * i, "centre", r)
-    yb = y0 + pitch * (rows - 1) + 2.5
+    yb = max([y0 + pitch * (rows - 1), *(y0 + float(t["dy"]) for t in B.taps if "dy" in t)]) + 2.5    # dy: a tap's own height below the first (power sheets)
     B.line(half, y0 - 2.5, half, yb, K if k == "bus" else N)
     for s, ts in sd.items():
         for i, t in enumerate(ts):
-            y = y0 + pitch * i
+            y = y0 + (float(t["dy"]) if "dy" in t else pitch * i)
             B.line(half, y, 0 if s == "L" else W, y); B.circle(half, y, 0.9, N, "black")
             B.text(t.get("text", ""), half + 1.5 if s == "L" else half - 1.5, y - 2.5, "left" if s == "L" else "right", "pin", model=t["model"])
             B.anchor(t["id"], 0 if s == "L" else W, y, s, t["model"])
@@ -309,7 +309,8 @@ def _breaker(it: Item, B: _B, sides: dict[str, str]) -> tuple[float, float]:
     fuse = it["symbol"] == "fuse"
     title, code = _head(it)
     extra = (_rating(it), it["attrs"].get("panel") or "", *(it["attrs"].get("open") or []))
-    rows = [(title, "name"), *[(t, "part") for t in (code,) if t], *[(t, "pin") for t in extra if t]]
+    names = wrap_all(title, 45.0, SIZE, True) or [title]                  # a long name on more lines
+    rows = [*((t, "name") for t in names), *[(t, "part") for t in (code,) if t], *[(t, "pin") for t in extra if t]]
     W = _inline_w(rows)
     c = W / 2
     two = _two(it, sides)

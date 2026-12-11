@@ -90,8 +90,8 @@ def unit(gauge: str) -> str:
 
 
 def label_text(w: dict[str, Any]) -> str:
-    """`L05  22 AWG  RD`: label, then gauge with its unit, then colour code."""
-    return " ".join(x for x in (w.get("label", ""), unit(w.get("gauge", "")), w.get("colour", "")) if x)
+    """`L05  22 AWG  RD`: label, then gauge with its unit, then colour code; `through FWF` on a wire through a pass-through (D128)."""
+    return " ".join(x for x in (w.get("label", ""), unit(w.get("gauge", "")), w.get("colour", ""), f"through {w['through']}" if w.get("through") else "") if x)
 
 
 def _boxes(sh: dict[str, Any]) -> list[tuple[float, float, float, float, str]]:

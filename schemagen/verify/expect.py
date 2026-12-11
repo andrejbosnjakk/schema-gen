@@ -76,14 +76,18 @@ class Expected:
             comps = [ctx.comp_by_id[i] for i in ids]
         else: return None
         start = {net.node(i, e) for c in comps for i, e in net.by_dev[c.raw]}
-        nodes, todo = set(start), deque(start)
+        nodes, todo, walked = set(start), deque(start), set(start)
         while todo:   # a run goes through splices and harness pins until it lands on anything else
             n = todo.popleft()
             for j, k in net.at[n]:
                 far = net.node(j, 3 - k)
                 if far not in nodes:
                     nodes.add(far)
-                    if net.role(conds[j].end(3 - k).device) in ("splice", "harness"): todo.append(far)
+                    if net.role(conds[j].end(3 - k).device) in ("splice", "harness"): todo.append(far); walked.add(far)
+        for n in walked:   # a breaker or fuse a drawn wire reaches is drawn with both sides (D126)
+            for j, k in net.at[n]:
+                d = conds[j].end(3 - k).device
+                if net.role(d) == "breaker": nodes.update(net.node(i, e) for i, e in net.by_dev[d])
         return {i for i in range(len(conds)) if net.node(i, 1) in nodes or net.node(i, 2) in nodes}
 
     def reach(self, c: Cond, end: int) -> set[str]:

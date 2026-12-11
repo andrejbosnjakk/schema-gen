@@ -154,6 +154,9 @@ def place(page: Elem, size: str = "A3", fside: dict[str, str] | None = None, spr
     (pairs of wires in one channel that need a dogleg: should be 0). spread 1: use the sheet, rows stretched up to 2x and channels widened (2: channels only).
     reserve: height kept free at the foot of the area (for the wire table)."""
     if page.get("hub"): return H.place(page, size, reserve)
+    if page.get("root"):
+        from .power import place_rows
+        return place_rows(page, size, reserve)     # a power distribution sheet (D126)
     col, lvl, flip = columns(page)
     items = {i["id"]: i for i in page["items"]}
     owner = {p["anchor"]: i["id"] for i in items.values() for b in i["blocks"] for p in b["pins"]}
@@ -412,7 +415,7 @@ def place(page: Elem, size: str = "A3", fside: dict[str, str] | None = None, spr
         else:
             wires.append(dict(id=el["id"], model=el["model"], label=el["label"], gauge=el["gauge"], colour=el["colour"], hex=el["hex"], weight=el["weight"],
                               points=p, a=key_at(owner[el["a"]], el["a"], el["id"]), b=key_at(owner[el["b"]], el["b"], el["id"]), pair=el["pair"],
-                              shield=el["shield"], fault=el["fault"]))
+                              shield=el["shield"], fault=el["fault"], **({"through": el["through"]} if el.get("through") else {})))
     sh: dict[str, Any] = dict(symbols=syms, wires=wires, texts=texts, flags=flags)
     sh["texts"] = texts + R.labels(sh)
     for w in wires: w.pop("silent", None)

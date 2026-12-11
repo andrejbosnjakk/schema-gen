@@ -28,7 +28,7 @@ two-seat electric aircraft; every name, value and part here is made up.
 | sensors | throttle position, motor and coolant temperature, outside air temperature |
 | CAN | one bus, EFIS to motor controller and BMS through the firewall, terminated at the panel and in the motor bay; its segments belong to three sub-systems (AVI-DSP, PRP-MCU, EPS-BMS) |
 
-Counts: 134 conductors, 77 components (36 devices, sources and controllers, 18 breakers, 1 fuse, 8 switches, 1 relay, 4 buses,
+Counts: 139 conductors, 81 components (37 devices, sources and controllers, 20 breakers, 1 fuse, 8 switches, 1 relay, 5 buses,
 9 splices, 3 harness connectors).
 
 ## The three deliberate mistakes
@@ -56,5 +56,8 @@ Each new rule of docs/subsystems.md fires on its case below and nowhere else (`t
 | `wire-id-provisional` | `W128`: the ELT remote wire's gauge is `TBD` | `gauge-tbd`, `gauge-change` at X-TL pin 4 |
 | `wire-id-duplicate` | the trim position wire is labelled `w124`, which prints as `W124`, the trim servo supply's label | |
 | `printed-label-changed` | the ledger says `W051` was printed as `CPT1-DSP-W051-20`; since the instrument panel became bundle `CPT2` it is `CPT2-DSP-W051-20` | |
+
+| power distribution (D126) | the panel bus strip on the main bus (`W135`), linked to its `PANEL LT` breaker and a `SPARE` breaker with no load (`W136`, `W137`, gauge `bus strip`); the panel light behind `PANEL LT` (`W138`) is LGT-INT | the feeders, strip links and bus-to-breaker wires all belong to EPS-DST, the bus's sub-system |
+| pass-through (D128) | `W140`: the stall warning switch in the wing is wired straight to the EFIS through `WRT`, the wing root grommet declared in `pass_throughs:` | no `zone-crossing`; bundle `WRT`; the drawing marks the crossing |
 
 The ELT antenna coax (`W131`) is `RG-400`, a named cable type: `labels.gauge_codes` turns it into `RG400` in its Wire ID.

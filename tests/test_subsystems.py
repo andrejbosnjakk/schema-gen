@@ -69,7 +69,12 @@ def test_owners(ac):
     own = {c.id: c.owner for c in ac.model.conductors}
     assert own["W051"] == "AVI-DSP"   # EFIS supply: a controller hub owns its own supply when nothing else is served
     assert own["W058"] == "AVI-COM"   # transponder supply
-    assert own["W003"] == "EPS-PWR"   # DC-DC output to the firewall: the source
+    assert own["W003"] == own["W008"] == own["W014"] == "EPS-DST"   # feeds from a source to a bus and a contactor's coil feed: the bus's (D126)
+    assert own["W001"] == own["W011"] == "EPS-PWR"   # the converter's HV input and the battery's own return stay the source's
+    assert own["W024"] == "EPS-DST" and own["W025"] == "LGT-EXT"   # a breaker's line side is the bus's, its load side the load's
+    assert own["W135"] == own["W136"] == own["W137"] == "EPS-DST" and own["W138"] == "LGT-INT"   # the panel strip: feed, links, load
+    power = {c.id: c.power for c in ac.model.components if c.power}
+    assert power["BB-PANEL-BUS-STRIP"] == power["CB-SPARE"] == ["EPS-DST"] and "BB-GROUND-BUS" not in power
     assert own["W125"] == "FLT-TRM" and own["W130"] == "EMG-ELT"  # legs to the shared tail ground splice: the device at the leg
     assert own["W079"] == "PRP-THR"   # throttle sensor supply from the motor controller (a controller by its card): the sensor
     can = {c.owner for c in ac.model.conductors if c.kind == "CAN"}
@@ -83,7 +88,7 @@ def test_bundles_and_disconnect_zones(ac):
     assert halves[("X-FW", "motor side")] == "MOT" and halves[("X-WR", "wing side")] == "WNG" and halves[("X-TL", "tail side")] == "TAL"
     b = {c.id: c.bundle_id for c in m.conductors}
     assert b["W051"] == "CPT2" and b["W045"] == "CPT1" and b["W124"] == "TAL1" and b["W094"] == ""  # instrument panel split from the cockpit
-    assert {x.id for x in m.bundles} == {"CPT1", "CPT2", "MOT1", "TAL1", "WNG1"}
+    assert {x.id for x in m.bundles} == {"CPT1", "CPT2", "MOT1", "TAL1", "WNG1", "WRT"}   # WRT: the wing root pass-through (D128)
     tal = next(x for x in m.bundles if x.id == "TAL1")
     assert tal.zone == "TAL" and "connector:X-TL/tail side" in tal.ends
     assert {c.id: c.wire_id for c in m.conductors}["W131"] == "TAL1-ELT-W131-RG400"  # a named cable type
@@ -156,7 +161,7 @@ def _team_list(tmp_path):
         ws.append(["System", "Sub-system", "Component Name", "Team ID (internal)", "Model ID", "Location"])
     for dev, ident, sy, sub, _ in rows:
         name = {"EFIS": "Electronic flight display", "Cabin fan": "Cabin ventilation fan unit"}.get(dev, dev)
-        tabs[ident.startswith("AVI")].append([sy, sub, name, None if dev == "Cabin fan" else ident, None, "Plane"])
+        tabs[(ident or "").startswith("AVI")].append([sy, sub, name, None if dev == "Cabin fan" else ident, None, "Plane"])
     tabs[0].append(["FCS", "Stack", "Fuel cell stack", "FCS-STK-MOT-FC-Stack", None, "Plane"])
     team.save(d / "team.xlsx")
     cfg = (d / "schemagen.yml").read_text(encoding="utf-8")
@@ -176,13 +181,18 @@ def test_team_component_list(ac, tmp_path):
     full = lambda M: {c.id: (c.owner, c.bundle_id, c.wire_id) for c in M.conductors}  # noqa: E731
     a, b = full(ac.model), full(L.model)
     diff = {k for k in a if a[k] != b[k]}
-    assert diff and all(a[k][0] == "CAB-CMF" and b[k][0] in ("", "CAB-CMF") for k in diff)  # only the fan's wires lose or share an owner
+    fan_wires = {k for k in diff if a[k][0] == "CAB-CMF" and b[k][0] in ("", "CAB-CMF")}  # only the fan's wires lose or share an owner
+    assert fan_wires and diff - fan_wires == {"W136", "W137"}  # and the panel strip's links lose their bundle: a team list gives a zone only by ID
+    assert all(a[k][0] == b[k][0] and not b[k][1] for k in ("W136", "W137"))
     f = found(L)
-    assert f["component-unassigned"] - found(ac)["component-unassigned"] == {f"component:{x}" for x in fan}
+    strip = {"component:BB-PANEL-BUS-STRIP", "component:CB-PANEL-LT", "component:CB-SPARE"}  # zone-only rows: no ID for the team list to carry
+    assert f["component-unassigned"] - found(ac)["component-unassigned"] == {f"component:{x}" for x in fan} | strip
     msg = next(i.message for i in run_rules(L.model, L.cfg) if i.rule == "component-unassigned" and f"component:{next(iter(fan))}" in i.objects)
     assert "Cabin ventilation fan unit" in msg
     from openpyxl import Workbook
-    mine = Workbook(); mine.active.append(["Device", "ID"]); mine.active.append(["Cabin fan", "CAB-CMF-CPT-FAN-Cabin fan"]); mine.save(d / "mine.xlsx")
+    mine = Workbook(); mine.active.append(["Device", "ID", "Zone"]); mine.active.append(["Cabin fan", "CAB-CMF-CPT-FAN-Cabin fan", None])
+    for dev in ("Panel bus strip", "Breaker 'PANEL LT' 3 A", "Breaker 'SPARE' 5 A"): mine.active.append([dev, None, "CPT"])
+    mine.save(d / "mine.xlsx")
     (d / "schemagen.yml").write_text((d / "schemagen.yml").read_text(encoding="utf-8").replace("skip: 'Fuel cell'", "skip: 'Fuel cell', mine: mine.xlsx"),
                                      encoding="utf-8")
     L2 = load(d)
@@ -198,3 +208,77 @@ def test_list_matcher():
     assert mt.match("VCM")[:2] == ("exact", [1])                           # the ID's code
     assert mt.match("cabin  LIGHT")[:2] == ("exact", [2])
     assert mt.match("Cabin lights left")[0] == "near" and mt.match("Strobe")[0] == "none"
+
+
+def test_distribution_sheets():
+    """D126: the bus sheets of EPS-DST fit A3 and draw the panel strip's breakers, the spare one included; elsewhere a breaker's line
+    side is a flag to its bus's sub-system."""
+    from schemagen.app.server import State
+    from schemagen.drawing import layout as L, power as P
+    from schemagen.drawing.scope import scene
+    from schemagen.drawing.style import areas
+    st = State(AIRCRAFT)
+    sc = scene(st, "subsystem:EPS-DST")
+    assert P.applies(st, sc)
+    _, _, aw, ah = areas("A3")["area"]
+    pages = P.pages(st, sc)
+    for pg in pages:
+        r = L.place(pg, "A3")
+        if pg.get("root"): assert r["w"] <= aw and r["h"] <= ah, pg["root"]
+    strip = [pg for pg in pages if pg.get("root") == "component:BB-PANEL-BUS-STRIP"]
+    ids = {it["id"] for pg in strip for it in pg["items"]}
+    assert {"component:CB-PANEL-LT", "component:CB-SPARE"} <= ids
+    assert any(f["id"].endswith("W138") and f["kind"] == "off_sheet" for pg in strip for f in pg["flags"])
+    lt = scene(st, "subsystem:LGT-INT")
+    line = [f for f in lt["flags"] if f["at"].startswith("pin:CB-PANEL-LT/") and "W136" in f["id"]]
+    assert line and line[0]["drawing"] == "EPS-DST"   # the bus's sub-system drawing
+
+
+def test_power_sheet_draws_a_loop_wire_once():
+    """A second wire between the bus and a part already drawn (a loop) is one wire on the sheet, not two."""
+    import copy
+    from collections import Counter
+    from schemagen.app.server import State
+    from schemagen.drawing import layout as L, power as P
+    from schemagen.drawing.scope import scene
+    st = State(AIRCRAFT)
+    pg = copy.deepcopy(next(p for p in P.pages(st, scene(st, "subsystem:EPS-DST")) if p.get("root")))
+    owner = {p["anchor"]: it["id"] for it in pg["items"] for b in it["blocks"] for p in b["pins"]}
+    w = next(w for w in pg["wires"] if pg["root"] in (owner[w["a"]], owner[w["b"]]) and owner[w["a"]] != owner[w["b"]])
+    pg["wires"].append(dict(w, id="WLOOP", model="conductor:WLOOP", label="WLOOP"))
+    ids = Counter(x["id"] for x in L.place(pg, "A3")["wires"])
+    assert ids["WLOOP"] == 1 and max(ids.values()) == 1, ids
+
+
+def test_pass_throughs(ac, tmp_path):
+    """D128: a wire between the two zones of a pass-through is no zone crossing and lies in the pass-through's bundle; an open one
+    (no wall) is not marked on the drawing; the half of a disconnect whose wires lead into zones a pass-through joins is no mismatch."""
+    from schemagen.core.context import Ctx
+    w = next(c for c in ac.model.conductors if c.id == "W140")
+    assert w.bundle_id == "WRT" and w.wire_id.startswith("WRT-") and "conductor:W140" not in found(ac)["zone-crossing"]
+    assert wdm.derive(Ctx(ac.model, ac.cfg)).through == {[c.id for c in ac.model.conductors].index("W140"): "WRT"}
+    d = tmp_path / "ac"; shutil.copytree(AIRCRAFT, d)
+    y = d / "schemagen.yml"
+    y.write_text(y.read_text(encoding="utf-8").replace("pass_throughs:", "pass_throughs:\n  FW: {name: Firewall, zones: [MOT, CPT], open: true}"),
+                 encoding="utf-8")
+    L = load(d)
+    f = found(L)
+    assert not f["zone-crossing"] and not f["disconnect-zone-mismatch"]
+    assert {c.bundle_id for c in L.model.conductors if c.id in ("W094", "W095", "W134")} == {"FW"}
+    assert set(wdm.derive(Ctx(L.model, L.cfg)).through.values()) == {"WRT"}    # open: nothing to mark on a wire
+
+
+def test_zone_pages():
+    """1.3b goal 3: the zone map links every pair of zones a disconnect or pass-through joins; the disconnect table has a row per
+    harness connector and the pass-through its wire; the crossings page lists the zone findings that are left."""
+    from schemagen.app.server import State
+    from schemagen.drawing import zonemap as Z
+    st = State(AIRCRAFT)
+    assert [(lk["zones"], lk["disconnects"], [p for p, _, _ in lk["passes"]]) for lk in Z.links(st)] == \
+        [(("CPT", "MOT"), ["X-FW"], []), (("CPT", "WNG"), ["X-WR"], ["WRT"]), (("CPT", "TAL"), ["X-TL"], [])]
+    assert {d["id"]: d["halves"][1][1] for d in Z.disconnects(st)} == {"X-FW": "MOT", "X-TL": "TAL", "X-WR": "WNG"}
+    assert [(p["id"], p["wires"]) for p in Z.passes(st)] == [("WRT", ["W140"])]
+    assert len(Z.crossings(st)) == 4                         # W094, W095, W134 and the X-FW motor side
+    info = dict(title="", scope="book", revision="", date="", drawn_by="", source="")
+    pages = Z.zone_map(st, info) + Z.disconnect_pages(st, info) + Z.crossing_pages(st, info)
+    assert len(pages) == 4

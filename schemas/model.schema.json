@@ -141,6 +141,13 @@
      "title": "Part",
      "type": "string"
     },
+    "power": {
+     "items": {
+      "type": "string"
+     },
+     "title": "Power",
+     "type": "array"
+    },
     "raw": {
      "title": "Raw",
      "type": "string"

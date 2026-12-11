@@ -60,6 +60,13 @@ def export_overview(st: Any, out: Path, progress: Callable[[int, int, str], None
     return ["overview.pdf"]
 
 
+def _zone_front(st: Any, info: dict[str, Any]) -> list[tuple[str, list[Any]]]:
+    """The manual's zone pages before the drawings, as (bookmark, sheets); none when the project has no zones."""
+    from ..drawing import zonemap
+    if not zonemap.zones(st): return []
+    return [("Zone map", zonemap.zone_map(st, info)), ("Disconnects", zonemap.disconnect_pages(st, info))]
+
+
 class Cancelled(BaseException):
     """Raised inside an export job's thread to stop it (not an Exception: a drawing's `except Exception` must not swallow it)."""
 
@@ -69,7 +76,7 @@ def manual_scopes(st: Any) -> list[str]:
     from ..drawing.scope import HUBS, UNASSIGNED
     wired = {t.device for cd in st.m.conductors for t in (cd.from_, cd.to)}
     cs = [c for c in st.m.components if c.raw in wired and c.kind not in ("splice", "harness")]
-    keys = sorted({c.key for c in cs if c.key}, key=_natural)
+    keys = sorted({c.key for c in cs if c.key} | {k for c in cs for k in c.power}, key=_natural)
     return [f"subsystem:{k}" for k in keys] + ([f"subsystem:{UNASSIGNED}"] if any(not c.key and c.kind not in HUBS for c in cs) else [])
 
 
@@ -110,8 +117,10 @@ def export_all(st: Any, out: Path, progress: Callable[[int, int, str], None] = l
             order = [(t, i, k) for i, (t, k) in sorted(count.items(), key=lambda x: _natural(x[0]) if x[0] != "unassigned" else ["~"])] if by_key                 else toc.order([(t, i, k) for i, (t, k) in count.items()])  # noqa: E501
             book = Book(stage / book_name, symbol_sheet()["drawing"].get("title", ""), meta(st.cfg)["date"])
             book.add(symbol_sheet())
-            pages = toc.sheets(order, info, 3 + len(toc.split(order)) + 1)
+            front = _zone_front(st, info) if by_key else []   # the manual: zone map and disconnect table after the contents (1.3b)
+            pages = toc.sheets(order, info, 3 + len(toc.split(order)) + sum(len(z) for _, z in front) + 1)
             book.add(dict(version=1, drawing=info, sheets=pages))   # type: ignore[arg-type,typeddict-item]
+            for title, z in front: book.add(dict(version=1, drawing=info, sheets=z), title)  # type: ignore[arg-type,typeddict-item]
             kind = {sc.partition(":")[2]: sc.partition(":")[0] for sc in cs}
             actual: dict[str, tuple[str, int]] = {}
             done = 0
@@ -129,6 +138,9 @@ def export_all(st: Any, out: Path, progress: Callable[[int, int, str], None] = l
                     failed.append(cid)
             if actual == count or attempt: break
             count = actual
+        if by_key and done and _zone_front(st, info):
+            from ..drawing import zonemap
+            book.add(dict(version=1, drawing=info, sheets=zonemap.crossing_pages(st, info)), "Zone crossings to resolve")  # type: ignore[arg-type,typeddict-item]
         progress(2 * len(cs), 2 * len(cs), "overview")
         if done:
             from ..drawing.overview import draw as overview

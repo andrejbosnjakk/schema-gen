@@ -12,7 +12,7 @@ colours: {HV: OG}
 systems:
   EPS: {name: Electrical power, subsystems: {PWR: Power generation and storage, DST: Power distribution, BMS: Battery management}}
   AVI: {name: Avionics, subsystems: {DSP: Flight display, COM: Communication and navigation}}
-  LGT: {name: Lighting, subsystems: {EXT: Exterior lights}}
+  LGT: {name: Lighting, subsystems: {EXT: Exterior lights, INT: Interior lights}}
   PRP: {name: Propulsion, subsystems: {MCU: Motor control, THR: Throttle, CLG: Cooling}}
   CAB: {name: Cabin, subsystems: {CMF: Cabin comfort}}
   FLT: {name: Flight controls, subsystems: {TRM: Trim}}
@@ -24,6 +24,8 @@ zones:
   TAL: {name: Tail}
 disconnects:
   X-TL: {cockpit side: CPT, tail side: TAL}
+pass_throughs:   # a named feed-through between two zones with no connector (D128); open: true for zones with no wall between them
+  WRT: {name: Wing root grommet, zones: [CPT, WNG]}
 bundles:
   CPT: [{id: CPT2, devices: 'EFIS|Com |Transponder|GPS|OAT'}, {id: CPT1}]   # the instrument panel bundle, then the rest of the cockpit
 ownership:

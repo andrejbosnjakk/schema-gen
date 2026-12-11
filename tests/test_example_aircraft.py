@@ -31,7 +31,7 @@ def test_size_and_kinds(loaded):
     m = loaded.model
     assert 110 <= len(m.conductors) <= 140
     kinds = Counter(c.kind for c in m.components)
-    assert kinds["harness"] == 3 and kinds["bus"] == 4 and kinds["breaker"] >= 15
+    assert kinds["harness"] == 3 and kinds["bus"] == 5 and kinds["breaker"] >= 15
     assert {"switch", "relay", "fuse", "splice", "device"} <= set(kinds)
     assert not loaded.warnings
 

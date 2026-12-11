@@ -65,6 +65,9 @@ zones:                         # zone codes (unknown codes are reported); name a
   CPT: {name: Cockpit}
 disconnects:                   # optional: the zone each half of a harness connector faces (else derived)
   X-TL: {cockpit side: CPT, tail side: TAL}     # by half name, or near: / far:
+pass_throughs:                 # optional: named feed-throughs between two zones with no connector (D128)
+  FWF: {name: Front firewall pass-through, zones: [NOS, CPT]}
+  MBC: {name: Middle to back cabin, zones: [HYC, BHC], open: true}   # open: no wall between the zones
 bundles:                       # optional: split a zone into bundles; first entry whose regex matches an end device wins
   CPT: [{id: CPT2, devices: 'panel|EFIS'}, {id: CPT1}]   # an entry without devices: the default (else <zone>1)
 ownership:
@@ -100,15 +103,25 @@ terminals, a switch or relay through its contacts (part data, else to every othe
 It stops at buses, controllers, terminators and every other terminal. The **candidates** of a conductor are the non-hub
 components where the runs through it land, on both sides.
 
+**Power distribution** (D126). From every bus (not a ground bus) a walk goes upstream through breakers and fuses (load to line
+side only), relay contacts and switches, and stops at the next bus or non-hub device: the sources it reaches and the buses next to
+it. A bus takes the sub-system of its own component, else of its sources (when it has several, those that feed only this bus); a
+bus with neither takes the one of the nearest bus that has one (two different at the same distance: none). The wires on those
+paths are the **distribution** of that sub-system: source to bus, bus to the downstream bus (strip links included), bus to each
+breaker or fuse on it. The coil feed of a relay or contactor on a distribution path (from the coil to the nearest distribution
+node of the same sub-system, or to a ground bus) is distribution too. Every bus, breaker, fuse, relay and switch on those paths
+has the sub-system in its resolved `power` field.
+
 **Owner** (first that applies):
 1. the wire sheet's Subsystem column;
 2. fallback mode: the section title (1.2);
+2a. a distribution wire: the sub-system of its bus;
 3. CAN (function class CAN): the bus start is the terminator direction.py starts from. The owner is the nearest non-hub
    node (fewest conductors) on the side away from the start; a terminator lead at the far end takes the nearest node on
    the other side. Ties: the node whose stub comes first in the wire list. A controller counts as a node here (it is
    what the stub serves). Without two terminations: the nearest node on either side, ties are ambiguous;
 4. no candidate: the controllers where the runs land (a controller's own supply and ground); none either: follow the
-   hubs upstream (through breakers and buses) to sources (feeders from a source to a bus, bus-to-strip links);
+   hubs upstream (through breakers and buses) to sources;
 5. power and returns (not signal): drop sources when a load or a returning device is left;
 6. keep the nearest candidates (fewest conductors from this one: a leg from a device to a shared splice is that
    device's); all in one sub-system: that one;
@@ -119,11 +132,15 @@ reachable through splices have; a tie leaves it blank); else the component's zon
 
 **Half zones**: `disconnects:` if set; else the zone most components wired to that half have (walked through splices,
 not through other harness connectors). A configured zone that disagrees with the derived one, components on one half in
-several zones, or no zone at all: rule `disconnect-zone-mismatch`.
+several zones, or no zone at all: rule `disconnect-zone-mismatch`. Two zones a pass-through joins count as one here: a half
+set to HYC whose wires lead on into BHC through the open MBC is no mismatch.
 
 **Bundle** of a wire row (= conductor): the Bundle column; else, when the zones of its two ends (blank ones ignored)
 are one zone Z, the first `bundles: Z` entry whose `devices` regex matches the id or name of a component reached from
-the wire through splices, else `Z1`. Two different zones: no bundle, rule `zone-crossing`. No zone: no bundle.
+the wire through splices, else `Z1`. Two different zones that a pass-through joins: the wire passes through it (there is no disconnect between its ends, or
+they would be in one zone) and lies in the bundle named after the pass-through (`FWF`; an open one too: one bundle for the wires
+across it, whichever zone they start in). A pass-through that is not open is marked on the wire in the drawings. Two different
+zones and no pass-through: no bundle, rule `zone-crossing`. No zone: no bundle.
 
 **Wire ID**: `labels.scheme` formatted with
 - `{number}`: the Label cell (blank: `TBD`);
@@ -144,7 +161,7 @@ Any `TBD` makes the ID provisional (rule `wire-id-provisional`). Links (`is_link
 | `component-unassigned` | warning | subsystem mode: a component (not a splice or harness connector) has no system, sub-system or zone (a hub: no zone), or a zone code not in `zones:` (when `zones:` is set) |
 | `component-id-mismatch` | warning | a Components column disagrees with its ID part, or the ID is not of the form |
 | `owner-ambiguous` | warning | rule 7 above, or no candidate and no source upstream |
-| `zone-crossing` | warning | a wire row's ends are in two zones with no disconnect between them |
+| `zone-crossing` | warning | a wire row's ends are in two zones with no disconnect and no pass-through between them |
 | `wire-id-provisional` | info | a Wire ID has a `TBD` part (the message names the parts) |
 | `wire-id-duplicate` | error | two wire rows share a complete (non-provisional) Wire ID |
 | `printed-label-changed` | error | a ledger entry marked printed records a Wire ID that differs from the current one |

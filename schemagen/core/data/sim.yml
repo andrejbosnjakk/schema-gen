@@ -21,7 +21,7 @@ gmin_S: 1.0e-12                  # leak to ground for floating nodes (numerical)
 # conductors. All assumed. Override or extend in schemagen.yml: sim: {sources: {"^GEN": {kind: dcdc, v_out: 14.2}}}
 infer: false
 # names that are never an inferred source although they say "battery" (they are loads or sensors)
-not_sources: '(?i)\b(management|monitor|charger|sensor|temperature|contactor|switch)\b|\bBMS\b'
+not_sources: '(?i)\b(management|monitor|charger|sensor|temperature|contactor|switch|led|lamp|light|indicator)\b|\bBMS\b'
 sources: {"^BAT": {kind: battery, r_int: 0.01}, "^DCDC": {kind: dcdc, r_out: 0.01},
           '(?i)\bbattery\b': {kind: battery, r_int: 0.01}, '(?i)\b(dc ?[/-]? ?dc|converter)\b': {kind: dcdc, r_out: 0.01}}
 # the app's simulation (infer on): a device without part data and without a current value on its conductors draws this

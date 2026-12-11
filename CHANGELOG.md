@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.3.0-dev (branch dev/1.3): sub-systems, disconnects and bundle labels
+## 1.3.0-beta1 (pre-release, branch dev/1.3): sub-systems, disconnects and bundle labels
 
 A wiring diagram manual instead of a drawing per component (D120). Part A, the model:
 
@@ -21,10 +21,24 @@ A wiring diagram manual instead of a drawing per component (D120). Part A, the m
   bookmark per sub-system. Off-sheet flags lead to the far end's sub-system drawing; the wire tables give the printed Wire ID.
 - Zone boundaries in the manual: a dashed line through every disconnect between two zones, with the zone codes at the top; parts
   drawn on the wrong side are named in the sheet's notes (D125).
+- Shift-click on the map follows a chain: each pick may be wired to any earlier one (battery, its breaker, the contactor behind it),
+  and `selection:` with several picks draws the wiring between them; removing a link drops the picks that hung on it (D127).
+- Power distribution (1.3b, D126): source feeders, bus and strip links, bus-to-breaker wires and the coil feeds of the relays on
+  them belong to the sub-system of the bus they feed; that sub-system's drawing is a one-line diagram, a sheet per bus with its
+  feed on the left and a row per breaker ending in a flag to the load's sub-system. Elsewhere a breaker is drawn with both sides,
+  its line side a flag to the bus's sheet. A long breaker name goes on to a second line. `sim.not_sources` also excludes
+  lamps, LEDs, lights and indicators ("battery fault LED" is not a battery).
+- Pass-throughs (D128): `pass_throughs:` names feed-throughs between two zones with no connector (a firewall grommet), `open: true`
+  for zones with no wall between them. Wires through one are no zone crossing and lie in its bundle; the drawings mark a closed one
+  on the wire.
+- Zone pages in the manual (1.3b): a zone map after the contents (the zones in plan view, nose left, each pair joined by a disconnect
+  or a pass-through numbered and named in a table; `zones: xy` places them), the disconnect table (zone of each half, pins used and
+  spare, bundles on each side, sub-systems through it) with the pass-throughs and their wires, and "Zone crossings to resolve" at
+  the end.
 - `schemagen labels <project> --printed [LABEL ...]` marks Wire IDs as printed.
 - One run walk for drawings and ownership (`Net.runs`). Model schema 0.6.
 - The example aircraft has a Components tab, four zones, a third disconnect (tail), a cockpit split into two bundles and a
-  planted case for each new rule (examples/aircraft/README.md); 134 wires.
+  planted case for each new rule (examples/aircraft/README.md); 139 wires.
 
 ## 1.2.0-rc1 (pre-release, branch dev/1.2-overview)
 

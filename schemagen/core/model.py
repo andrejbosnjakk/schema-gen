@@ -153,6 +153,7 @@ class Component(Base):
     subsystem: str = ""  # sub-system code
     ref: str = ""        # short code from the component ID ("EFIS")
     ident: str = ""      # the component ID as written (SYS-SUB-ZONE-CODE-Name)
+    power: list[str] = Field(default_factory=list)  # resolved: hubs, the sub-systems whose power distribution they are in
     extra: dict[str, Any] = Field(default_factory=dict)
 
     @property

@@ -70,14 +70,18 @@ def expected(st: Any, sc: Scene) -> set[Entry]:
     else:
         S, _ = members(st, sc["scope"])
         start = {net.node(i, e) for c in S for i, e in net.by_dev[c.raw]}
-        nodes, todo = set(start), deque(start)
+        nodes, todo, walked = set(start), deque(start), set(start)
         while todo:
             n: NodeKey = todo.popleft()
             for j, k in net.at[n]:
                 far = net.node(j, 3 - k)
                 if far not in nodes:
                     nodes.add(far)
-                    if net.role(conds[j].end(3 - k).device) in ("splice", "harness"): todo.append(far)
+                    if net.role(conds[j].end(3 - k).device) in ("splice", "harness"): todo.append(far); walked.add(far)
+        for n in walked:  # a breaker or fuse a drawn wire reaches is drawn with both sides (D126)
+            for j, k in net.at[n]:
+                d = conds[j].end(3 - k).device
+                if net.role(d) == "breaker": nodes.update(net.node(i, e) for i, e in net.by_dev[d])
     out: set[Entry] = set()
     for i, c in enumerate(conds):
         if net.node(i, 1) in nodes or net.node(i, 2) in nodes:

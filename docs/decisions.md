@@ -908,3 +908,33 @@ may show again next launch. Replay from the help menu works at any time and reco
   (or whose box crosses the line) is named in the sheet's notes.
 - Why: the owner wants zones split by dashed lines with the disconnects as brackets; this shows it on the existing layout at once. A
   layout banded by zone is the next step if the misplaced parts are too many (first measurement: 15 of 41 lined sheets on the real project).
+
+## D126. Power distribution belongs to the sub-system of the bus it feeds, and is drawn as a one-line diagram
+- Choice: wires from a source through breakers, contactors and master switching to a bus, bus-to-bus and bus-to-strip links, the
+  conductor from a bus to each breaker or fuse on it, and the coil feeds of the relays on those paths belong to the bus's sub-system
+  (its own, else its sources', else the nearest keyed bus's; supersedes D121's "feeders take the sub-system of the sources"). That
+  sub-system's drawing is one sheet per bus: what feeds it on rows to the left, a row per breaker to the right ending in a flag to
+  the load's sub-system; a bus link is a flag pair naming the other bus and its sheet; then a sheet per relay's coil circuit and one
+  for the returns. A sheet that does not fit A3 goes on to the next by branches, nearest the bus first. Everywhere else a breaker or
+  fuse is drawn with both terminals: the load side wired, the line side a flag to its bus's sheet.
+- Why: an expert reviews a manual by following power from the source; the strip links and source feeders were owner-ambiguous
+  (41 on the real project before this rule) and the generic layered layout spread a bus over sheets far wider than A3.
+
+## D127. Shift-click follows a chain: each pick is wired to one already picked
+- Choice: after the first shift-click, a component may be added when it is wired to any pick so far (its `peers`), not only to the
+  first; the map outlines what every pick is wired to. `selection:A,B,C` with several picks draws the wiring between the picks: each
+  pick's runs that reach another pick (A to B and B to C for a chain; A to B and A to C as before when both hang on A). Shift-clicking
+  a pick again removes it and every pick that was only joined to the first through it; the first one again starts over. The title
+  stays `A to B, C`.
+- Why: the owner picked the 24 V battery, then its breaker, and could not go on to the contactor behind the breaker, so the breaker
+  looked wired to nothing. Power and signal paths are chains; the drawing of a pick has to be able to reach the end of one.
+  Extends D117 (the first pick is still the one the sheet is about and the only one drawn in full when picked alone).
+
+## D128. Pass-throughs: named feed-throughs between two zones, with no connector
+- Choice: `pass_throughs: {ID: {name, zones: [A, B], open}}` in schemagen.yml. A wire whose ends are in A and B passes through it:
+  no `zone-crossing`, bundle = the pass-through's ID (open or not), and a pass-through that is not open is marked on the wire in
+  the drawings. For `disconnect-zone-mismatch` two zones a pass-through joins count as one: a half whose wires lead on through
+  it into the next zone is no mismatch. Zones joined by nothing stay findings.
+- Why: the owner (09-12) declared the firewall grommets and the tail run as pass-throughs and the middle and back cabin as one
+  open space; on the real project they cover all 51 raw zone crossings. One bundle per pass-through, rather than the start
+  zone's, keeps a wire's bundle independent of which end the sheet lists first.

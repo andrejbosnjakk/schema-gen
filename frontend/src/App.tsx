@@ -154,14 +154,18 @@ export function App() {
     if (pick) { setPick(false); setSrcAt(n); return; }
     setCard({ type: "component", id: n.id }); act("card-open");
   }, [pick]);
-  /** Shift-click: the first component is the one drawn; the next ones must be wired to it and narrow the drawing to its wires to them (D117).
-   *  Shift-clicking the first one again starts over. Sources added in the app are not in the wire sheet, so they cannot be drawn. */
+  /** Shift-click: the first component is the one drawn; each next one must be wired to one already picked, so a pick can follow a chain
+   *  (battery, its breaker, the contactor behind it) to its end (D117, D127). Shift-clicking a pick again removes it and the picks only it
+   *  connected; the first one again starts over. Sources added in the app are not in the wire sheet, so they cannot be drawn. */
   const togglePicked = useCallback((n: Node) => {
     if (pick || wsRef.current?.sources.some((s) => s.id === n.id)) return;
     if (!picked.length || picked[0] === n.id) { setPicked(picked.length ? [] : [n.id]); return; }
-    if (picked.includes(n.id)) { setPicked(picked.filter((x) => x !== n.id)); return; }
-    const first = wsRef.current?.components.find((c) => c.id === picked[0]);
-    if (!first?.peers?.includes(n.id)) { toast({ tone: "info", text: `${n.name} is not wired to ${first?.name ?? picked[0]}.` }); return; }
+    const comps = wsRef.current?.components ?? [];
+    if (picked.includes(n.id)) { setPicked(chained(picked.filter((x) => x !== n.id), comps)); return; }
+    if (!picked.some((p) => wired(p, n.id, comps))) {
+      const to = picked.length === 1 ? comps.find((c) => c.id === picked[0])?.name ?? picked[0] : "the selection";
+      toast({ tone: "info", text: `${n.name} is not wired to ${to}.` }); return;
+    }
     setPicked([...picked, n.id]);
   }, [pick, picked, toast]);
   const openDiagram = (scope: string) => { setCard(null); setDiagram(scope); };
@@ -253,7 +257,7 @@ export function App() {
           <button className="btn" data-tour="add-source" aria-pressed={pick} onClick={() => setPick((p) => !p)}><Glyph name="plus" />Source</button></div>}
         {picked.length > 0 && !pick && !busy && <div className="sel-bar anim-pop" role="status">
           <span>{(() => { const nm = ws?.components.find((c) => c.id === picked[0])?.name ?? picked[0];
-            return picked.length === 1 ? `${nm}: all wires · shift-click a highlighted component to narrow` : `${nm} to ${picked.length - 1} ${picked.length === 2 ? "component" : "components"}`; })()}</span>
+            return picked.length === 1 ? `${nm}: all wires · shift-click a highlighted component to narrow; keep going along the chain` : `${nm} to ${picked.length - 1} ${picked.length === 2 ? "component" : "components"}`; })()}</span>
           <button className="btn btn-primary btn-sm" onClick={() => openDiagram(picked.length === 1 ? `component:${picked[0]}` : `selection:${picked.join(",")}`)}>Wiring diagram</button>
           <button className="btn btn-sm" onClick={() => setPicked([])}>Clear</button></div>}
         {pick && <div className="pick-hint anim-pop" role="status"><Glyph name="plus" size={14} />Click a bus or component to attach the source<span className="kbd">Esc</span></div>}
@@ -266,6 +270,20 @@ export function App() {
     {srcAt && ws && <SourceDialog at={srcAt} volt={classVoltage(ws, srcAt.id)} onClose={() => setSrcAt(null)} onSaved={sourceAdded} onError={fail} />}
     {filePicker}{overlays}
   </div>;
+}
+
+/** Whether a and b are wired to each other (either one's peers name the other). */
+function wired(a: string, b: string, comps: Node[]): boolean {
+  const pa = comps.find((c) => c.id === a)?.peers ?? [], pb = comps.find((c) => c.id === b)?.peers ?? [];
+  return pa.includes(b) || pb.includes(a);
+}
+
+/** The picks still joined to the first one through other picks, in click order (removing a link of a chain drops what hung on it, D127). */
+function chained(ids: string[], comps: Node[]): string[] {
+  if (!ids.length) return ids;
+  const keep = new Set([ids[0]]);
+  for (let grown = true; grown;) { grown = false; for (const x of ids) if (!keep.has(x) && [...keep].some((k) => wired(k, x, comps))) { keep.add(x); grown = true; } }
+  return ids.filter((x) => keep.has(x));
 }
 
 function Start({ session, onExample, onRecent, onRemove, onPick }: { session: Session; onExample: () => void; onRecent: (p: string) => void; onRemove: (p: string) => void; onPick: () => void }) {

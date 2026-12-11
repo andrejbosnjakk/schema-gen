@@ -171,7 +171,7 @@ function Flow({ ws, focus, selWire, picked, onPick, onCard, onWire, onLink, onCl
   const nodes = useMemo(() => {
     const zs: RFNode[] = zones.map((z) => ({ id: `zone:${z.id}`, type: "zone", position: { x: z.x, y: z.y }, data: { name: z.name, w: z.w, h: z.h },
       width: z.w, height: z.h, draggable: false, selectable: false, focusable: false, zIndex: -1, className: "zone-node" }));
-    const peers = new Set(picked.length ? ws.components.find((x) => x.id === picked[0])?.peers ?? [] : []);  // what shift-click may add to the first pick
+    const peers = new Set(ws.components.filter((x) => picked.includes(x.id)).flatMap((x) => x.peers ?? []));  // what shift-click may add: wired to any pick (D127)
     const cs = cards.map((c) => { const sm = sim.cards.get(c.id);
       const sel = picked.includes(c.id), hint = !sel && peers.has(c.id), dim = picked.length > 0 && !sel && !hint;
       return hlNodes.has(c.id) || pulse.has(c.id) || sel || hint || dim || sm ? { ...c, data: { ...c.data, hl: hlNodes.has(c.id), pulse: pulse.has(c.id), sel, hint, dim, sim: sm } } : c; });
@@ -188,11 +188,12 @@ function Flow({ ws, focus, selWire, picked, onPick, onCard, onWire, onLink, onCl
 
   const edges = useMemo<RFEdge<EdgeData>[]>(() => ws.edges.filter((e) => comp.has(e.a) && comp.has(e.b)).map((e) => {
     const main = e.cls.find((c) => c !== "GND") ?? e.cls[0] ?? "";
-    const first = picked[0], mine = !!first && (e.a === first || e.b === first);   // while picking: the first pick's own lines, the rest faded
+    const first = picked[0], ps = new Set(picked), touch = ps.has(e.a) || ps.has(e.b);  // while picking: one pick, its own lines; several, the lines between picks
+    const mine = !!first && (picked.length === 1 ? touch : ps.has(e.a) && ps.has(e.b));
     const on = e.id === hlEdge || near.has(e.id), any = !!hlEdge || near.size > 0 || !!first;
     const st = e.wires.map((w) => sim.wires.get(w)), bad = st.includes("error") ? "error" : st.includes("warn") ? "warn" : undefined;
     return { id: e.id, source: e.a, target: e.b, type: "bundle", focusable: false, selectable: false,
-      data: { label: e.label, n: e.wires.length, colour: drawn(ws.palette[main] ?? "", "--canvas", theme), ground: main === "GND", t: labels.get(e.id) ?? null, hl: on, sel: mine && !on, dim: any && !on && !mine, sim: bad, pick: pickEdge } };
+      data: { label: e.label, n: e.wires.length, colour: drawn(ws.palette[main] ?? "", "--canvas", theme), ground: main === "GND", t: labels.get(e.id) ?? null, hl: on, sel: mine && !on, dim: any && !on && !mine && !touch, sim: bad, pick: pickEdge } };
   }), [ws, comp, labels, hlEdge, near, theme, sim, pickEdge, picked]);
 
   const onChange = useCallback((ch: NodeChange<RFNode<CardData>>[]) => onCardsChange(ch.filter((c) => !("id" in c) || !String(c.id).startsWith("zone:"))), [onCardsChange]);

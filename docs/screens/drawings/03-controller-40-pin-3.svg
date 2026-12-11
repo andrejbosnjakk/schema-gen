@@ -17,149 +17,154 @@
 <text x="319.5" y="280.35" font-size="3.436" text-anchor="start" data-model="">schemagen</text>
 <text x="343.5" y="276.25" font-size="3.436" text-anchor="start" fill="#6b6b6b" data-model="">SOURCE</text>
 <text x="343.5" y="280.35" font-size="3.436" text-anchor="start" data-model="">drawing_fixture</text>
-<g data-model=""><line x1="15" y1="19.5" x2="405" y2="19.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="24" x2="405" y2="24" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="25" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="28.5" x2="405" y2="28.5" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="29.5" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="33" x2="405" y2="33" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="34" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="37.5" x2="405" y2="37.5" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="38.5" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="42" x2="405" y2="42" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="43" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="46.5" x2="405" y2="46.5" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="47.5" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="51" x2="405" y2="51" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="52" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="55.5" x2="405" y2="55.5" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="56.5" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="60" x2="405" y2="60" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="61" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="64.5" x2="405" y2="64.5" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="65.5" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="69" x2="405" y2="69" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="70" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="73.5" x2="405" y2="73.5" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="74.5" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="78" x2="405" y2="78" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="79" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="82.5" x2="405" y2="82.5" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="83.5" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="87" x2="405" y2="87" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="88" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="91.5" x2="405" y2="91.5" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="92.5" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="96" x2="405" y2="96" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="97" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="100.5" x2="405" y2="100.5" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="101.5" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="105" x2="405" y2="105" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="106" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="109.5" x2="405" y2="109.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="114" x2="405" y2="114" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="115" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="118.5" x2="405" y2="118.5" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="119.5" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="123" x2="405" y2="123" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="124" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="127.5" x2="405" y2="127.5" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="128.5" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="132" x2="405" y2="132" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="133" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="136.5" x2="405" y2="136.5" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="137.5" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="141" x2="405" y2="141" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="142" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="145.5" x2="405" y2="145.5" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="146.5" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="150" x2="405" y2="150" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="151" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="154.5" x2="405" y2="154.5" fill="none" stroke="#000" stroke-width="0.18"/></g>
+<g data-model=""><line x1="15" y1="19.5" x2="405" y2="19.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="24" x2="405" y2="24" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="25" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="28.5" x2="405" y2="28.5" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="29.5" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="33" x2="405" y2="33" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="34" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="37.5" x2="405" y2="37.5" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="38.5" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="42" x2="405" y2="42" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="43" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="46.5" x2="405" y2="46.5" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="47.5" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="51" x2="405" y2="51" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="52" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="55.5" x2="405" y2="55.5" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="56.5" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="60" x2="405" y2="60" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="61" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="64.5" x2="405" y2="64.5" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="65.5" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="69" x2="405" y2="69" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="70" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="73.5" x2="405" y2="73.5" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="74.5" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="78" x2="405" y2="78" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="79" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="82.5" x2="405" y2="82.5" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="83.5" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="87" x2="405" y2="87" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="88" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="91.5" x2="405" y2="91.5" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="92.5" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="96" x2="405" y2="96" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="97" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="100.5" x2="405" y2="100.5" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="101.5" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="105" x2="405" y2="105" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="106" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="109.5" x2="405" y2="109.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="114" x2="405" y2="114" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="115" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="118.5" x2="405" y2="118.5" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="119.5" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="123" x2="405" y2="123" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="124" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="127.5" x2="405" y2="127.5" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="128.5" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="132" x2="405" y2="132" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="133" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="136.5" x2="405" y2="136.5" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="137.5" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="141" x2="405" y2="141" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="142" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="145.5" x2="405" y2="145.5" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="146.5" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="150" x2="405" y2="150" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="151" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="154.5" x2="405" y2="154.5" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="155.5" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="159" x2="405" y2="159" fill="none" stroke="#000" stroke-width="0.18"/></g>
 <text x="23" y="18.5" font-size="3.436" text-anchor="start" fill="#6b6b6b" data-model="">LABEL</text>
-<text x="46.25" y="18.5" font-size="3.436" text-anchor="start" fill="#6b6b6b" data-model="">WIRE</text>
-<text x="98.25" y="18.5" font-size="3.436" text-anchor="start" fill="#6b6b6b" data-model="">FROM</text>
-<text x="193.448" y="18.5" font-size="3.436" text-anchor="start" fill="#6b6b6b" data-model="">TO</text>
-<text x="299.224" y="18.5" font-size="3.436" text-anchor="start" fill="#6b6b6b" data-model="">SEE</text>
+<text x="46.85" y="18.5" font-size="3.436" text-anchor="start" fill="#6b6b6b" data-model="">WIRE</text>
+<text x="98.85" y="18.5" font-size="3.436" text-anchor="start" fill="#6b6b6b" data-model="">FROM</text>
+<text x="193.862" y="18.5" font-size="3.436" text-anchor="start" fill="#6b6b6b" data-model="">TO</text>
+<text x="299.431" y="18.5" font-size="3.436" text-anchor="start" fill="#6b6b6b" data-model="">SEE</text>
 <text x="23" y="23" font-size="3.436" text-anchor="start" font-weight="600" data-model="">Sheet 1</text>
 <text x="23" y="27.5" font-size="3.436" text-anchor="start" data-model="">GND-FCU-1</text>
-<text x="46.25" y="27.5" font-size="3.436" text-anchor="start" data-model="">20 AWG black</text>
-<text x="98.25" y="27.5" font-size="3.436" text-anchor="start" data-model="">FCU flight control unit, J1, pin 2 (GND)</text>
-<text x="193.448" y="27.5" font-size="3.436" text-anchor="start" data-model="">GNDB ground bus</text>
-<text x="299.224" y="27.5" font-size="3.436" text-anchor="start" data-model="">(drawing FCU, sheet 2)</text>
+<text x="46.85" y="27.5" font-size="3.436" text-anchor="start" data-model="">20 AWG black</text>
+<text x="98.85" y="27.5" font-size="3.436" text-anchor="start" data-model="">FCU flight control unit, J1, pin 2 (GND)</text>
+<text x="193.862" y="27.5" font-size="3.436" text-anchor="start" data-model="">GNDB ground bus</text>
+<text x="299.431" y="27.5" font-size="3.436" text-anchor="start" data-model="">(drawing FCU, sheet 2)</text>
 <text x="23" y="32" font-size="3.436" text-anchor="start" data-model="">PWR-FCU-1</text>
-<text x="46.25" y="32" font-size="3.436" text-anchor="start" data-model="">20 AWG red</text>
-<text x="98.25" y="32" font-size="3.436" text-anchor="start" data-model="">FCU flight control unit, J1, pin 1 (VBAT)</text>
-<text x="193.448" y="32" font-size="3.436" text-anchor="start" data-model="">CB-FCU 5 A, LOAD, terminal</text>
-<text x="299.224" y="32" font-size="3.436" text-anchor="start" data-model="">(drawing CB-FCU)</text>
+<text x="46.85" y="32" font-size="3.436" text-anchor="start" data-model="">20 AWG red</text>
+<text x="98.85" y="32" font-size="3.436" text-anchor="start" data-model="">FCU flight control unit, J1, pin 1 (VBAT)</text>
+<text x="193.862" y="32" font-size="3.436" text-anchor="start" data-model="">CB-FCU 5 A, LOAD, terminal</text>
+<text x="299.431" y="32" font-size="3.436" text-anchor="start" data-model="">(drawing CB-FCU)</text>
 <text x="23" y="36.5" font-size="3.436" text-anchor="start" data-model="">SIG-01-E</text>
-<text x="46.25" y="36.5" font-size="3.436" text-anchor="start" data-model="">22 AWG blue</text>
-<text x="98.25" y="36.5" font-size="3.436" text-anchor="start" data-model="">Harness connector X-25, Engine half, pin 1</text>
-<text x="193.448" y="36.5" font-size="3.436" text-anchor="start" data-model="">SNS-A sensor A, P1, pin 1</text>
-<text x="299.224" y="36.5" font-size="3.436" text-anchor="start" data-model="">(drawing SNS-A)</text>
+<text x="46.85" y="36.5" font-size="3.436" text-anchor="start" data-model="">22 AWG blue</text>
+<text x="98.85" y="36.5" font-size="3.436" text-anchor="start" data-model="">Harness connector X-25, Engine half, pin 1</text>
+<text x="193.862" y="36.5" font-size="3.436" text-anchor="start" data-model="">SNS-A sensor A, P1, pin 1</text>
+<text x="299.431" y="36.5" font-size="3.436" text-anchor="start" data-model="">(drawing SNS-A)</text>
 <text x="23" y="41" font-size="3.436" text-anchor="start" data-model="">SIG-01-F</text>
-<text x="46.25" y="41" font-size="3.436" text-anchor="start" data-model="">22 AWG blue</text>
-<text x="98.25" y="41" font-size="3.436" text-anchor="start" data-model="">FCU flight control unit, J1, pin 5 (IO1)</text>
-<text x="193.448" y="41" font-size="3.436" text-anchor="start" data-model="">Harness connector X-25, Cabin half, pin 1</text>
+<text x="46.85" y="41" font-size="3.436" text-anchor="start" data-model="">22 AWG blue</text>
+<text x="98.85" y="41" font-size="3.436" text-anchor="start" data-model="">FCU flight control unit, J1, pin 5 (IO1)</text>
+<text x="193.862" y="41" font-size="3.436" text-anchor="start" data-model="">Harness connector X-25, Cabin half, pin 1</text>
 <text x="23" y="45.5" font-size="3.436" text-anchor="start" data-model="">SIG-02-E</text>
-<text x="46.25" y="45.5" font-size="3.436" text-anchor="start" data-model="">22 AWG blue</text>
-<text x="98.25" y="45.5" font-size="3.436" text-anchor="start" data-model="">Harness connector X-25, Engine half, pin 2</text>
-<text x="193.448" y="45.5" font-size="3.436" text-anchor="start" data-model="">SNS-A sensor A, P1, pin 2</text>
-<text x="299.224" y="45.5" font-size="3.436" text-anchor="start" data-model="">(drawing SNS-A)</text>
+<text x="46.85" y="45.5" font-size="3.436" text-anchor="start" data-model="">22 AWG blue</text>
+<text x="98.85" y="45.5" font-size="3.436" text-anchor="start" data-model="">Harness connector X-25, Engine half, pin 2</text>
+<text x="193.862" y="45.5" font-size="3.436" text-anchor="start" data-model="">SNS-A sensor A, P1, pin 2</text>
+<text x="299.431" y="45.5" font-size="3.436" text-anchor="start" data-model="">(drawing SNS-A)</text>
 <text x="23" y="50" font-size="3.436" text-anchor="start" data-model="">SIG-02-F</text>
-<text x="46.25" y="50" font-size="3.436" text-anchor="start" data-model="">22 AWG blue</text>
-<text x="98.25" y="50" font-size="3.436" text-anchor="start" data-model="">FCU flight control unit, J1, pin 6 (IO2)</text>
-<text x="193.448" y="50" font-size="3.436" text-anchor="start" data-model="">Harness connector X-25, Cabin half, pin 2</text>
+<text x="46.85" y="50" font-size="3.436" text-anchor="start" data-model="">22 AWG blue</text>
+<text x="98.85" y="50" font-size="3.436" text-anchor="start" data-model="">FCU flight control unit, J1, pin 6 (IO2)</text>
+<text x="193.862" y="50" font-size="3.436" text-anchor="start" data-model="">Harness connector X-25, Cabin half, pin 2</text>
 <text x="23" y="54.5" font-size="3.436" text-anchor="start" data-model="">SIG-03-E</text>
-<text x="46.25" y="54.5" font-size="3.436" text-anchor="start" data-model="">22 AWG blue</text>
-<text x="98.25" y="54.5" font-size="3.436" text-anchor="start" data-model="">Harness connector X-25, Engine half, pin 3</text>
-<text x="193.448" y="54.5" font-size="3.436" text-anchor="start" data-model="">SNS-A sensor A, P1, pin 3</text>
-<text x="299.224" y="54.5" font-size="3.436" text-anchor="start" data-model="">(drawing SNS-A)</text>
+<text x="46.85" y="54.5" font-size="3.436" text-anchor="start" data-model="">22 AWG blue</text>
+<text x="98.85" y="54.5" font-size="3.436" text-anchor="start" data-model="">Harness connector X-25, Engine half, pin 3</text>
+<text x="193.862" y="54.5" font-size="3.436" text-anchor="start" data-model="">SNS-A sensor A, P1, pin 3</text>
+<text x="299.431" y="54.5" font-size="3.436" text-anchor="start" data-model="">(drawing SNS-A)</text>
 <text x="23" y="59" font-size="3.436" text-anchor="start" data-model="">SIG-03-F</text>
-<text x="46.25" y="59" font-size="3.436" text-anchor="start" data-model="">22 AWG blue</text>
-<text x="98.25" y="59" font-size="3.436" text-anchor="start" data-model="">FCU flight control unit, J1, pin 7 (IO3)</text>
-<text x="193.448" y="59" font-size="3.436" text-anchor="start" data-model="">Harness connector X-25, Cabin half, pin 3</text>
+<text x="46.85" y="59" font-size="3.436" text-anchor="start" data-model="">22 AWG blue</text>
+<text x="98.85" y="59" font-size="3.436" text-anchor="start" data-model="">FCU flight control unit, J1, pin 7 (IO3)</text>
+<text x="193.862" y="59" font-size="3.436" text-anchor="start" data-model="">Harness connector X-25, Cabin half, pin 3</text>
 <text x="23" y="63.5" font-size="3.436" text-anchor="start" data-model="">SIG-04-E</text>
-<text x="46.25" y="63.5" font-size="3.436" text-anchor="start" data-model="">22 AWG blue</text>
-<text x="98.25" y="63.5" font-size="3.436" text-anchor="start" data-model="">Harness connector X-25, Engine half, pin 4</text>
-<text x="193.448" y="63.5" font-size="3.436" text-anchor="start" data-model="">SNS-A sensor A, P1, pin 4</text>
-<text x="299.224" y="63.5" font-size="3.436" text-anchor="start" data-model="">(drawing SNS-A)</text>
+<text x="46.85" y="63.5" font-size="3.436" text-anchor="start" data-model="">22 AWG blue</text>
+<text x="98.85" y="63.5" font-size="3.436" text-anchor="start" data-model="">Harness connector X-25, Engine half, pin 4</text>
+<text x="193.862" y="63.5" font-size="3.436" text-anchor="start" data-model="">SNS-A sensor A, P1, pin 4</text>
+<text x="299.431" y="63.5" font-size="3.436" text-anchor="start" data-model="">(drawing SNS-A)</text>
 <text x="23" y="68" font-size="3.436" text-anchor="start" data-model="">SIG-04-F</text>
-<text x="46.25" y="68" font-size="3.436" text-anchor="start" data-model="">22 AWG blue</text>
-<text x="98.25" y="68" font-size="3.436" text-anchor="start" data-model="">FCU flight control unit, J1, pin 8 (IO4)</text>
-<text x="193.448" y="68" font-size="3.436" text-anchor="start" data-model="">Harness connector X-25, Cabin half, pin 4</text>
+<text x="46.85" y="68" font-size="3.436" text-anchor="start" data-model="">22 AWG blue</text>
+<text x="98.85" y="68" font-size="3.436" text-anchor="start" data-model="">FCU flight control unit, J1, pin 8 (IO4)</text>
+<text x="193.862" y="68" font-size="3.436" text-anchor="start" data-model="">Harness connector X-25, Cabin half, pin 4</text>
 <text x="23" y="72.5" font-size="3.436" text-anchor="start" data-model="">SIG-05-E</text>
-<text x="46.25" y="72.5" font-size="3.436" text-anchor="start" data-model="">22 AWG blue</text>
-<text x="98.25" y="72.5" font-size="3.436" text-anchor="start" data-model="">Harness connector X-25, Engine half, pin 5</text>
-<text x="193.448" y="72.5" font-size="3.436" text-anchor="start" data-model="">SNS-A sensor A, P1, pin 5</text>
-<text x="299.224" y="72.5" font-size="3.436" text-anchor="start" data-model="">(drawing SNS-A)</text>
+<text x="46.85" y="72.5" font-size="3.436" text-anchor="start" data-model="">22 AWG blue</text>
+<text x="98.85" y="72.5" font-size="3.436" text-anchor="start" data-model="">Harness connector X-25, Engine half, pin 5</text>
+<text x="193.862" y="72.5" font-size="3.436" text-anchor="start" data-model="">SNS-A sensor A, P1, pin 5</text>
+<text x="299.431" y="72.5" font-size="3.436" text-anchor="start" data-model="">(drawing SNS-A)</text>
 <text x="23" y="77" font-size="3.436" text-anchor="start" data-model="">SIG-05-F</text>
-<text x="46.25" y="77" font-size="3.436" text-anchor="start" data-model="">22 AWG blue</text>
-<text x="98.25" y="77" font-size="3.436" text-anchor="start" data-model="">FCU flight control unit, J1, pin 9 (IO5)</text>
-<text x="193.448" y="77" font-size="3.436" text-anchor="start" data-model="">Harness connector X-25, Cabin half, pin 5</text>
+<text x="46.85" y="77" font-size="3.436" text-anchor="start" data-model="">22 AWG blue</text>
+<text x="98.85" y="77" font-size="3.436" text-anchor="start" data-model="">FCU flight control unit, J1, pin 9 (IO5)</text>
+<text x="193.862" y="77" font-size="3.436" text-anchor="start" data-model="">Harness connector X-25, Cabin half, pin 5</text>
 <text x="23" y="81.5" font-size="3.436" text-anchor="start" data-model="">SIG-06-F</text>
-<text x="46.25" y="81.5" font-size="3.436" text-anchor="start" data-model="">22 AWG blue</text>
-<text x="98.25" y="81.5" font-size="3.436" text-anchor="start" data-model="">FCU flight control unit, J1, pin 10 (IO6)</text>
-<text x="193.448" y="81.5" font-size="3.436" text-anchor="start" data-model="">Harness connector X-25, Cabin half, pin 6</text>
-<text x="299.224" y="81.5" font-size="3.436" text-anchor="start" data-model="">(drawing FCU, sheet 2)</text>
+<text x="46.85" y="81.5" font-size="3.436" text-anchor="start" data-model="">22 AWG blue</text>
+<text x="98.85" y="81.5" font-size="3.436" text-anchor="start" data-model="">FCU flight control unit, J1, pin 10 (IO6)</text>
+<text x="193.862" y="81.5" font-size="3.436" text-anchor="start" data-model="">Harness connector X-25, Cabin half, pin 6</text>
+<text x="299.431" y="81.5" font-size="3.436" text-anchor="start" data-model="">(drawing FCU, sheet 2)</text>
 <text x="23" y="86" font-size="3.436" text-anchor="start" data-model="">SIG-07-F</text>
-<text x="46.25" y="86" font-size="3.436" text-anchor="start" data-model="">22 AWG blue</text>
-<text x="98.25" y="86" font-size="3.436" text-anchor="start" data-model="">FCU flight control unit, J1, pin 11 (IO7)</text>
-<text x="193.448" y="86" font-size="3.436" text-anchor="start" data-model="">Harness connector X-25, Cabin half, pin 7</text>
-<text x="299.224" y="86" font-size="3.436" text-anchor="start" data-model="">(drawing FCU, sheet 2)</text>
+<text x="46.85" y="86" font-size="3.436" text-anchor="start" data-model="">22 AWG blue</text>
+<text x="98.85" y="86" font-size="3.436" text-anchor="start" data-model="">FCU flight control unit, J1, pin 11 (IO7)</text>
+<text x="193.862" y="86" font-size="3.436" text-anchor="start" data-model="">Harness connector X-25, Cabin half, pin 7</text>
+<text x="299.431" y="86" font-size="3.436" text-anchor="start" data-model="">(drawing FCU, sheet 2)</text>
 <text x="23" y="90.5" font-size="3.436" text-anchor="start" data-model="">SIG-08-F</text>
-<text x="46.25" y="90.5" font-size="3.436" text-anchor="start" data-model="">22 AWG blue</text>
-<text x="98.25" y="90.5" font-size="3.436" text-anchor="start" data-model="">FCU flight control unit, J1, pin 12 (IO8)</text>
-<text x="193.448" y="90.5" font-size="3.436" text-anchor="start" data-model="">Harness connector X-25, Cabin half, pin 8</text>
-<text x="299.224" y="90.5" font-size="3.436" text-anchor="start" data-model="">(drawing FCU, sheet 2)</text>
+<text x="46.85" y="90.5" font-size="3.436" text-anchor="start" data-model="">22 AWG blue</text>
+<text x="98.85" y="90.5" font-size="3.436" text-anchor="start" data-model="">FCU flight control unit, J1, pin 12 (IO8)</text>
+<text x="193.862" y="90.5" font-size="3.436" text-anchor="start" data-model="">Harness connector X-25, Cabin half, pin 8</text>
+<text x="299.431" y="90.5" font-size="3.436" text-anchor="start" data-model="">(drawing FCU, sheet 2)</text>
 <text x="23" y="95" font-size="3.436" text-anchor="start" data-model="">SIG-09-F</text>
-<text x="46.25" y="95" font-size="3.436" text-anchor="start" data-model="">22 AWG blue</text>
-<text x="98.25" y="95" font-size="3.436" text-anchor="start" data-model="">FCU flight control unit, J1, pin 13 (IO9)</text>
-<text x="193.448" y="95" font-size="3.436" text-anchor="start" data-model="">Harness connector X-25, Cabin half, pin 9</text>
-<text x="299.224" y="95" font-size="3.436" text-anchor="start" data-model="">(drawing FCU, sheet 2)</text>
+<text x="46.85" y="95" font-size="3.436" text-anchor="start" data-model="">22 AWG blue</text>
+<text x="98.85" y="95" font-size="3.436" text-anchor="start" data-model="">FCU flight control unit, J1, pin 13 (IO9)</text>
+<text x="193.862" y="95" font-size="3.436" text-anchor="start" data-model="">Harness connector X-25, Cabin half, pin 9</text>
+<text x="299.431" y="95" font-size="3.436" text-anchor="start" data-model="">(drawing FCU, sheet 2)</text>
 <text x="23" y="99.5" font-size="3.436" text-anchor="start" data-model="">SIG-10-F</text>
-<text x="46.25" y="99.5" font-size="3.436" text-anchor="start" data-model="">22 AWG blue</text>
-<text x="98.25" y="99.5" font-size="3.436" text-anchor="start" data-model="">FCU flight control unit, J1, pin 14 (IO10)</text>
-<text x="193.448" y="99.5" font-size="3.436" text-anchor="start" data-model="">Harness connector X-25, Cabin half, pin 10</text>
-<text x="299.224" y="99.5" font-size="3.436" text-anchor="start" data-model="">(drawing FCU, sheet 2)</text>
+<text x="46.85" y="99.5" font-size="3.436" text-anchor="start" data-model="">22 AWG blue</text>
+<text x="98.85" y="99.5" font-size="3.436" text-anchor="start" data-model="">FCU flight control unit, J1, pin 14 (IO10)</text>
+<text x="193.862" y="99.5" font-size="3.436" text-anchor="start" data-model="">Harness connector X-25, Cabin half, pin 10</text>
+<text x="299.431" y="99.5" font-size="3.436" text-anchor="start" data-model="">(drawing FCU, sheet 2)</text>
 <text x="23" y="104" font-size="3.436" text-anchor="start" data-model="">SIG-11-F</text>
-<text x="46.25" y="104" font-size="3.436" text-anchor="start" data-model="">22 AWG blue</text>
-<text x="98.25" y="104" font-size="3.436" text-anchor="start" data-model="">FCU flight control unit, J1, pin 15 (IO11)</text>
-<text x="193.448" y="104" font-size="3.436" text-anchor="start" data-model="">Harness connector X-25, Cabin half, pin 11</text>
-<text x="299.224" y="104" font-size="3.436" text-anchor="start" data-model="">(drawing FCU, sheet 2)</text>
+<text x="46.85" y="104" font-size="3.436" text-anchor="start" data-model="">22 AWG blue</text>
+<text x="98.85" y="104" font-size="3.436" text-anchor="start" data-model="">FCU flight control unit, J1, pin 15 (IO11)</text>
+<text x="193.862" y="104" font-size="3.436" text-anchor="start" data-model="">Harness connector X-25, Cabin half, pin 11</text>
+<text x="299.431" y="104" font-size="3.436" text-anchor="start" data-model="">(drawing FCU, sheet 2)</text>
 <text x="23" y="108.5" font-size="3.436" text-anchor="start" data-model="">SIG-12-F</text>
-<text x="46.25" y="108.5" font-size="3.436" text-anchor="start" data-model="">22 AWG blue</text>
-<text x="98.25" y="108.5" font-size="3.436" text-anchor="start" data-model="">FCU flight control unit, J1, pin 16 (IO12)</text>
-<text x="193.448" y="108.5" font-size="3.436" text-anchor="start" data-model="">Harness connector X-25, Cabin half, pin 12</text>
-<text x="299.224" y="108.5" font-size="3.436" text-anchor="start" data-model="">(drawing FCU, sheet 2)</text>
+<text x="46.85" y="108.5" font-size="3.436" text-anchor="start" data-model="">22 AWG blue</text>
+<text x="98.85" y="108.5" font-size="3.436" text-anchor="start" data-model="">FCU flight control unit, J1, pin 16 (IO12)</text>
+<text x="193.862" y="108.5" font-size="3.436" text-anchor="start" data-model="">Harness connector X-25, Cabin half, pin 12</text>
+<text x="299.431" y="108.5" font-size="3.436" text-anchor="start" data-model="">(drawing FCU, sheet 2)</text>
 <text x="23" y="113" font-size="3.436" text-anchor="start" font-weight="600" data-model="">Sheet 2</text>
 <text x="23" y="117.5" font-size="3.436" text-anchor="start" data-model="">GND-ACU-1</text>
-<text x="46.25" y="117.5" font-size="3.436" text-anchor="start" data-model="">20 AWG black</text>
-<text x="98.25" y="117.5" font-size="3.436" text-anchor="start" data-model="">ground bus GNDB</text>
-<text x="193.448" y="117.5" font-size="3.436" text-anchor="start" data-model="">ACU aux control unit, J1, pin 14</text>
-<text x="299.224" y="117.5" font-size="3.436" text-anchor="start" data-model="">(drawing ACU)</text>
+<text x="46.85" y="117.5" font-size="3.436" text-anchor="start" data-model="">20 AWG black</text>
+<text x="98.85" y="117.5" font-size="3.436" text-anchor="start" data-model="">ground bus GNDB</text>
+<text x="193.862" y="117.5" font-size="3.436" text-anchor="start" data-model="">ACU aux control unit, J1, pin 14</text>
+<text x="299.431" y="117.5" font-size="3.436" text-anchor="start" data-model="">(drawing ACU)</text>
 <text x="23" y="122" font-size="3.436" text-anchor="start" data-model="">GND-BAT-1</text>
-<text x="46.25" y="122" font-size="3.436" text-anchor="start" data-model="">8 AWG black</text>
-<text x="98.25" y="122" font-size="3.436" text-anchor="start" data-model="">ground bus GNDB</text>
-<text x="193.448" y="122" font-size="3.436" text-anchor="start" data-model="">BAT battery 14 V, −, terminal</text>
-<text x="299.224" y="122" font-size="3.436" text-anchor="start" data-model="">(drawing BAT)</text>
-<text x="23" y="126.5" font-size="3.436" text-anchor="start" data-model="">SIG-06-E</text>
-<text x="46.25" y="126.5" font-size="3.436" text-anchor="start" data-model="">22 AWG blue</text>
-<text x="98.25" y="126.5" font-size="3.436" text-anchor="start" data-model="">Harness connector X-25, Engine half, pin 6</text>
-<text x="193.448" y="126.5" font-size="3.436" text-anchor="start" data-model="">SNS-B sensor B, P1, pin 1</text>
-<text x="299.224" y="126.5" font-size="3.436" text-anchor="start" data-model="">(drawing SNS-B)</text>
-<text x="23" y="131" font-size="3.436" text-anchor="start" data-model="">SIG-07-E</text>
-<text x="46.25" y="131" font-size="3.436" text-anchor="start" data-model="">22 AWG blue</text>
-<text x="98.25" y="131" font-size="3.436" text-anchor="start" data-model="">Harness connector X-25, Engine half, pin 7</text>
-<text x="193.448" y="131" font-size="3.436" text-anchor="start" data-model="">SNS-B sensor B, P1, pin 2</text>
-<text x="299.224" y="131" font-size="3.436" text-anchor="start" data-model="">(drawing SNS-B)</text>
-<text x="23" y="135.5" font-size="3.436" text-anchor="start" data-model="">SIG-08-E</text>
-<text x="46.25" y="135.5" font-size="3.436" text-anchor="start" data-model="">22 AWG blue</text>
-<text x="98.25" y="135.5" font-size="3.436" text-anchor="start" data-model="">Harness connector X-25, Engine half, pin 8</text>
-<text x="193.448" y="135.5" font-size="3.436" text-anchor="start" data-model="">SNS-B sensor B, P1, pin 3</text>
-<text x="299.224" y="135.5" font-size="3.436" text-anchor="start" data-model="">(drawing SNS-B)</text>
-<text x="23" y="140" font-size="3.436" text-anchor="start" data-model="">SIG-09-E</text>
-<text x="46.25" y="140" font-size="3.436" text-anchor="start" data-model="">22 AWG blue</text>
-<text x="98.25" y="140" font-size="3.436" text-anchor="start" data-model="">Harness connector X-25, Engine half, pin 9</text>
-<text x="193.448" y="140" font-size="3.436" text-anchor="start" data-model="">SNS-B sensor B, P1, pin 4</text>
-<text x="299.224" y="140" font-size="3.436" text-anchor="start" data-model="">(drawing SNS-B)</text>
-<text x="23" y="144.5" font-size="3.436" text-anchor="start" data-model="">SIG-10-E</text>
-<text x="46.25" y="144.5" font-size="3.436" text-anchor="start" data-model="">22 AWG blue</text>
-<text x="98.25" y="144.5" font-size="3.436" text-anchor="start" data-model="">Harness connector X-25, Engine half, pin 10</text>
-<text x="193.448" y="144.5" font-size="3.436" text-anchor="start" data-model="">SNS-B sensor B, P1, pin 5</text>
-<text x="299.224" y="144.5" font-size="3.436" text-anchor="start" data-model="">(drawing SNS-B)</text>
-<text x="23" y="149" font-size="3.436" text-anchor="start" data-model="">SIG-11-E</text>
-<text x="46.25" y="149" font-size="3.436" text-anchor="start" data-model="">22 AWG blue</text>
-<text x="98.25" y="149" font-size="3.436" text-anchor="start" data-model="">Harness connector X-25, Engine half, pin 11</text>
-<text x="193.448" y="149" font-size="3.436" text-anchor="start" data-model="">SNS-C sensor C, P1, pin 1</text>
-<text x="299.224" y="149" font-size="3.436" text-anchor="start" data-model="">(drawing SNS-C)</text>
-<text x="23" y="153.5" font-size="3.436" text-anchor="start" data-model="">SIG-12-E</text>
-<text x="46.25" y="153.5" font-size="3.436" text-anchor="start" data-model="">22 AWG blue</text>
-<text x="98.25" y="153.5" font-size="3.436" text-anchor="start" data-model="">Harness connector X-25, Engine half, pin 12</text>
-<text x="193.448" y="153.5" font-size="3.436" text-anchor="start" data-model="">SNS-C sensor C, P1, pin 2</text>
-<text x="299.224" y="153.5" font-size="3.436" text-anchor="start" data-model="">(drawing SNS-C)</text>
+<text x="46.85" y="122" font-size="3.436" text-anchor="start" data-model="">8 AWG black</text>
+<text x="98.85" y="122" font-size="3.436" text-anchor="start" data-model="">ground bus GNDB</text>
+<text x="193.862" y="122" font-size="3.436" text-anchor="start" data-model="">BAT battery 14 V, −, terminal</text>
+<text x="299.431" y="122" font-size="3.436" text-anchor="start" data-model="">(drawing BAT)</text>
+<text x="23" y="126.5" font-size="3.436" text-anchor="start" data-model="">PWR-FCU-0</text>
+<text x="46.85" y="126.5" font-size="3.436" text-anchor="start" data-model="">20 AWG red</text>
+<text x="98.85" y="126.5" font-size="3.436" text-anchor="start" data-model="">CB-FCU 5 A, LINE</text>
+<text x="193.862" y="126.5" font-size="3.436" text-anchor="start" data-model="">BB1 14 V bus bar</text>
+<text x="299.431" y="126.5" font-size="3.436" text-anchor="start" data-model="">(drawing BB1)</text>
+<text x="23" y="131" font-size="3.436" text-anchor="start" data-model="">SIG-06-E</text>
+<text x="46.85" y="131" font-size="3.436" text-anchor="start" data-model="">22 AWG blue</text>
+<text x="98.85" y="131" font-size="3.436" text-anchor="start" data-model="">Harness connector X-25, Engine half, pin 6</text>
+<text x="193.862" y="131" font-size="3.436" text-anchor="start" data-model="">SNS-B sensor B, P1, pin 1</text>
+<text x="299.431" y="131" font-size="3.436" text-anchor="start" data-model="">(drawing SNS-B)</text>
+<text x="23" y="135.5" font-size="3.436" text-anchor="start" data-model="">SIG-07-E</text>
+<text x="46.85" y="135.5" font-size="3.436" text-anchor="start" data-model="">22 AWG blue</text>
+<text x="98.85" y="135.5" font-size="3.436" text-anchor="start" data-model="">Harness connector X-25, Engine half, pin 7</text>
+<text x="193.862" y="135.5" font-size="3.436" text-anchor="start" data-model="">SNS-B sensor B, P1, pin 2</text>
+<text x="299.431" y="135.5" font-size="3.436" text-anchor="start" data-model="">(drawing SNS-B)</text>
+<text x="23" y="140" font-size="3.436" text-anchor="start" data-model="">SIG-08-E</text>
+<text x="46.85" y="140" font-size="3.436" text-anchor="start" data-model="">22 AWG blue</text>
+<text x="98.85" y="140" font-size="3.436" text-anchor="start" data-model="">Harness connector X-25, Engine half, pin 8</text>
+<text x="193.862" y="140" font-size="3.436" text-anchor="start" data-model="">SNS-B sensor B, P1, pin 3</text>
+<text x="299.431" y="140" font-size="3.436" text-anchor="start" data-model="">(drawing SNS-B)</text>
+<text x="23" y="144.5" font-size="3.436" text-anchor="start" data-model="">SIG-09-E</text>
+<text x="46.85" y="144.5" font-size="3.436" text-anchor="start" data-model="">22 AWG blue</text>
+<text x="98.85" y="144.5" font-size="3.436" text-anchor="start" data-model="">Harness connector X-25, Engine half, pin 9</text>
+<text x="193.862" y="144.5" font-size="3.436" text-anchor="start" data-model="">SNS-B sensor B, P1, pin 4</text>
+<text x="299.431" y="144.5" font-size="3.436" text-anchor="start" data-model="">(drawing SNS-B)</text>
+<text x="23" y="149" font-size="3.436" text-anchor="start" data-model="">SIG-10-E</text>
+<text x="46.85" y="149" font-size="3.436" text-anchor="start" data-model="">22 AWG blue</text>
+<text x="98.85" y="149" font-size="3.436" text-anchor="start" data-model="">Harness connector X-25, Engine half, pin 10</text>
+<text x="193.862" y="149" font-size="3.436" text-anchor="start" data-model="">SNS-B sensor B, P1, pin 5</text>
+<text x="299.431" y="149" font-size="3.436" text-anchor="start" data-model="">(drawing SNS-B)</text>
+<text x="23" y="153.5" font-size="3.436" text-anchor="start" data-model="">SIG-11-E</text>
+<text x="46.85" y="153.5" font-size="3.436" text-anchor="start" data-model="">22 AWG blue</text>
+<text x="98.85" y="153.5" font-size="3.436" text-anchor="start" data-model="">Harness connector X-25, Engine half, pin 11</text>
+<text x="193.862" y="153.5" font-size="3.436" text-anchor="start" data-model="">SNS-C sensor C, P1, pin 1</text>
+<text x="299.431" y="153.5" font-size="3.436" text-anchor="start" data-model="">(drawing SNS-C)</text>
+<text x="23" y="158" font-size="3.436" text-anchor="start" data-model="">SIG-12-E</text>
+<text x="46.85" y="158" font-size="3.436" text-anchor="start" data-model="">22 AWG blue</text>
+<text x="98.85" y="158" font-size="3.436" text-anchor="start" data-model="">Harness connector X-25, Engine half, pin 12</text>
+<text x="193.862" y="158" font-size="3.436" text-anchor="start" data-model="">SNS-C sensor C, P1, pin 2</text>
+<text x="299.431" y="158" font-size="3.436" text-anchor="start" data-model="">(drawing SNS-C)</text>
 <text x="146.5" y="253.75" font-size="3.436" text-anchor="start" fill="#6b6b6b" data-model="">NOTES</text>
 <text x="146.5" y="258.75" font-size="3.436" text-anchor="start" data-model="">Wire table of sheet 1, 2.</text>
 </svg>

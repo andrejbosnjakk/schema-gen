@@ -56,6 +56,23 @@ test("after the first shift-click, components wired to it are highlighted and ot
   await expect(node(page, "CB-GPS")).not.toHaveClass(/\bdim\b/);
 });
 
+test("shift-click follows a chain: a pick may be wired to any earlier pick; removing a link drops what hung on it (D127)", async ({ page }) => {
+  await open(page);
+  await node(page, "TRANSPONDER").click({ modifiers: ["Shift"] });
+  await expect(node(page, "BB-ESSENTIAL-BUS")).toHaveClass(/\bdim\b/);                     // the bus is not wired to the transponder itself
+  await node(page, "CB-XPDR").click({ modifiers: ["Shift"] });
+  await expect(node(page, "BB-ESSENTIAL-BUS")).toHaveClass(/\bhint\b/);                    // but to its breaker: now it may be added
+  await node(page, "BB-ESSENTIAL-BUS").click({ modifiers: ["Shift"] });
+  await expect(node(page, "BB-ESSENTIAL-BUS")).toHaveClass(/\bsel\b/);
+  await expect(page.locator(".sel-bar")).toContainText("to 2 components");
+  await node(page, "CB-GPS").click({ modifiers: ["Shift"] });                  // another breaker on the bus: the chain goes on
+  await expect(page.locator(".sel-bar")).toContainText("to 3 components");
+  await node(page, "CB-XPDR").click({ modifiers: ["Shift"] });                 // the link goes: the bus and the GPS breaker hung on it
+  await expect(page.locator(".sel-bar")).toContainText("all wires");
+  await expect(node(page, "BB-ESSENTIAL-BUS")).not.toHaveClass(/\bsel\b/);
+  await expect(node(page, "CB-GPS")).not.toHaveClass(/\bsel\b/);
+});
+
 test("Escape clears the selection, so does a click on the empty map", async ({ page }) => {
   await open(page);
   await pickTwo(page);

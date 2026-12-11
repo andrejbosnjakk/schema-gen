@@ -7,8 +7,10 @@ diagram, finds mistakes, and answers "does it work with the power on?" without a
 
 ## Status
 
-- **1.2** (pre-release `1.2.0-dev`, branch `dev/1.2`) is the current line. It contains everything of 1.0 and 1.1: the
-  app, and wiring drawings made by schemagen's own drawing engine. The drawings are a review draft, not a wiring set.
+- **1.3** (pre-release `1.3.0-beta1`, branch `dev/1.3`) is the current line: everything of 1.2, plus sub-systems, zones,
+  bundles and Wire IDs, and a wiring manual by sub-system with power distribution sheets and zone pages (CHANGELOG.md).
+- **1.2** (pre-release `1.2.0-dev`, branch `dev/1.2`) contains everything of 1.0 and 1.1: the app, and wiring drawings made
+  by schemagen's own drawing engine. The drawings are a review draft, not a wiring set.
 - The Python distribution is `schema-gen`; the import package and the command are `schemagen`.
 
 ## What the app does today

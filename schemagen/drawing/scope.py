@@ -64,7 +64,7 @@ def parse(text: str) -> Scope:
 
 def members(st: Any, sc: Scope) -> tuple[list[Component], list[Component]]:
     """The scope's components (drawn in full) and the components its runs must reach: for a connection the other end, for a selection of
-    several components the ones after the first (the drawing is the first one's wiring to them, D117); else none."""
+    several components the ones after the first (the drawing is the wiring between the picks, D117, D127); else none."""
     ctx, k, ids = st.ctx, sc["kind"], sc["ids"]
 
     def comp(i: str) -> Component:
@@ -77,7 +77,8 @@ def members(st: Any, sc: Scope) -> tuple[list[Component], list[Component]]:
         wired = {t.device for cd in st.m.conductors for t in (cd.from_, cd.to)}
         want = ids[0]
         out = [c for c in st.m.components if c.kind not in ("splice", "harness") and c.raw in wired
-               and (c.key == want or (want == UNASSIGNED and not c.key and c.kind not in HUBS) or (c.subsystem and c.subsystem == want and "-" not in want))]
+               and (c.key == want or want in c.power or (want == UNASSIGNED and not c.key and c.kind not in HUBS)
+                    or (c.subsystem and c.subsystem == want and "-" not in want))]
         if not out: raise ValueError(f"no component in subsystem {want!r}")
         return out, []
     if k == "subsystem":  # fallback (1.2): a component belongs to the subsystem most of its conductors belong to (ties: the first name)
@@ -128,13 +129,22 @@ def scene(st: Any, scope: str | Scope) -> Scene:
     ctx, net, conds = st.ctx, st.ctx.net, st.m.conductors
     full = set() if to else {c.raw for c in S}
     tos = {c.raw for c in to}
+    chain = sc["kind"] == "selection" and bool(to)  # D127: every pick's runs to the other picks, so a chain of picks is drawn end to end
+    picks = {c.raw for c in [*S, *to]}
     drawn: set[int] = set()
     nodes: set[NodeKey] = set()
-    for c in S:
+    power = sc["ids"][0] if sc["kind"] == "subsystem" else ""
+    for c in [*S, *to] if chain else S:
+        aim = picks - {c.raw} if chain else tos
         for i, e in net.by_dev[c.raw]:
+            if power and power in c.power and conds[i].owner != power: nodes.add(net.node(i, e)); continue  # a distribution sheet: what a hub feeds is a flag
             for r in walk(net, i, e):
-                if to and not any(conds[j].end(3 - k).device in tos for j, k in r): continue  # a connection or selection: runs that reach `to`
+                if to and not any(conds[j].end(3 - k).device in aim for j, k in r): continue  # a connection or selection: runs that reach `to`
                 nodes.add(net.node(i, e)); drawn.update(j for j, _ in r); nodes.update(net.node(j, 3 - k) for j, k in r)
+    for j in sorted(drawn):  # a breaker or fuse is drawn with both sides: what is not drawn on its other side is a flag
+        for e in (1, 2):
+            t = conds[j].end(e)
+            if net.role(t.device) == "breaker": nodes.update(net.node(k, f) for k, f in net.by_dev[t.device])
     flags: dict[int, int] = {}  # conductor -> its end on a drawn node
     for j in range(len(conds)):
         if j in drawn: continue
@@ -150,9 +160,13 @@ def scene(st: Any, scope: str | Scope) -> Scene:
     wsev = severities(st)[1] if hasattr(st, "issues") else {}
     overlay = (getattr(st, "overlay", None) or {}).get("items", {})
     wires = [_wire(st, conds[j], wsev, overlay) for j in drawn]
+    from ..core.wdm import derive
+    thru = {conds[i].id: k for i, k in derive(ctx).through.items()}
+    for sw in wires:
+        if sw["id"] in thru: sw["through"] = thru[sw["id"]]  # type: ignore[typeddict-unknown-key]  # a pass-through it crosses (D128): named in its label
     fl0 = [_flag(st, j, e) for j, e in flags.items()]
     if sc["kind"] == "subsystem" and any(c.key for c in st.m.components):  # a flag leads to the far end's sub-system drawing (the manual)
-        key = {c.id: c.key or (UNASSIGNED if c.kind not in HUBS | {"splice", "harness"} else "") for c in st.m.components}
+        key = {c.id: c.key or (c.power[0] if c.power else UNASSIGNED if c.kind not in HUBS | {"splice", "harness"} else "") for c in st.m.components}
         for f in fl0: f["drawing"] = key.get(f["drawing"], "")
     fl = _collapse(st, flags, fl0, {j: net.node(j, e) for j, e in flags.items()}, in_scope)
     if sc["kind"] == "subsystem" and any(c.key for c in st.m.components):
@@ -161,7 +175,7 @@ def scene(st: Any, scope: str | Scope) -> Scene:
             w = wid.get(x["model"].removeprefix("conductor:"))
             if w: x["wire_id"] = w  # type: ignore[typeddict-unknown-key,misc]  # the printed Wire ID, for the manual's tables
         for f in fl:
-            if f.get("covers"): f["drawing"] = key.get(f["drawing"], f["drawing"] if f["drawing"] in {c.key for c in st.m.components} else "")
+            if f.get("covers"): f["drawing"] = key.get(f["drawing"], f["drawing"] if f["drawing"] in {k for c in st.m.components for k in (c.key, *c.power)} else "")
     return Scene(version=VERSION, scope=sc, title=_title(st, sc, S, to), project=st.cfg.root.name,
                  items=sorted(items, key=lambda x: (x["column"], _natural(x["code"]))),
                  wires=sorted(wires, key=lambda w: _natural(w["id"])), flags=sorted(fl, key=lambda f: _natural(f["id"])))

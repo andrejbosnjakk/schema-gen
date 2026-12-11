@@ -8,6 +8,7 @@ from typing import Any
 from . import hub as H
 from . import index as I
 from . import layout as L
+from . import power as P
 from . import symbols as S
 from . import table as T
 from . import zones as Z
@@ -23,7 +24,8 @@ def draw(st: Any, scope: Any, size: str = "A3", meta: dict[str, str] | None = No
     I.annotate(sc, where or (lambda d, c, r: []))
     meta = dict(meta or {})
     flat = where or (lambda d, c, r: [])
-    if H.is_hub(sc): pages = H.pages(sc, size, flat)
+    if P.applies(st, sc): pages = P.pages(st, sc, size)     # a power distribution: a bus per sheet (D126)
+    elif H.is_hub(sc): pages = H.pages(sc, size, flat)
     elif sc["scope"]["kind"] in ("component", "harness"): pages = L.one_page(sc, size) or H.pages(sc, size, flat)      # a net of wires on one sheet, else a strip
     else: pages = L.paginate(sc, size)  # type: ignore[arg-type]
     info: dict[str, str] = dict(title=sc["title"], scope=sc["scope"]["text"], project=sc["project"], revision=meta.get("revision", ""), date=meta.get("date", ""),

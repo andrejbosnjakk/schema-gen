@@ -535,7 +535,7 @@ def r_zone_crossing(ctx: Ctx) -> Iterator[tuple[str, list[str], str]]:
     d = wdm.derive(ctx)
     for c, x, (za, zb) in zip(ctx.m.conductors, d.crossing, d.zones):
         if x: yield f"{c.label} runs from zone {za} to zone {zb} with no disconnect between them", [f"conductor:{c.id}"], \
-            "route it through a disconnect (a harness connector between the zones), or correct a zone"
+            "route it through a disconnect (a harness connector between the zones), declare a pass-through (pass_throughs:), or correct a zone"
 
 
 @rule("wire-id-provisional", "info", "Wire ID not complete yet")
