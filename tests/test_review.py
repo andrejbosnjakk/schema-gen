@@ -108,3 +108,25 @@ def test_close_session_and_recent(empty, home, tmp_path):  # noqa: F811
     assert empty.post("/api/recent/remove", json={"path": str(folder)}).json() == {"ok": True}
     assert empty.get("/api/session").json()["recent"] == [] and folder.is_dir()
     err(empty.post("/api/recent/remove", json={}), "bad-request")
+
+
+def test_manual_of_an_imported_sheet(empty, tmp_path):  # noqa: F811
+    """A sheet without a Components tab gives no component a sub-system (its wires take theirs from the section titles): the manual then has a
+    chapter per sub-system of the wires, as the drawings place them, not one 'unassigned' chapter that draws nothing; a title with a slash
+    is one drawing file."""
+    from schemagen.app.diagrams import manual_scopes
+    from schemagen.app.server import State
+    from schemagen.drawing.engine import stem
+    wb = load_workbook(AIRCRAFT / "wires.xlsx")
+    del wb["Components"]
+    wb["Wires"]["A6"] = "Power generation / storage"
+    wb.save(tmp_path / "wires.xlsx")
+    empty.post("/api/import", files={"file": ("wires.xlsx", (tmp_path / "wires.xlsx").read_bytes())})
+    st = State(Path(empty.get("/api/session").json()["recent"][0]["path"]))
+    assert not any(c.key for c in st.m.components) and all(cd.subsystem for cd in st.m.conductors)
+    scopes = manual_scopes(st)
+    assert "subsystem:Power generation / storage" in scopes and "subsystem:unassigned" not in scopes
+    r = run_export(empty, wait=600, kind="manual")
+    assert r.status_code == 200 and "wiring-manual.pdf" in r.json()["files"], r.text
+    assert {f"drawings/{stem(sc)}.pdf" for sc in scopes} <= set(r.json()["files"])  # every chapter drawn
+    assert "drawings/subsystem-Power generation - storage.pdf" in r.json()["files"]

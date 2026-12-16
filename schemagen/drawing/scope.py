@@ -73,6 +73,16 @@ def adopted(st: Any) -> dict[str, str]:
     return out
 
 
+def by_wires(st: Any) -> dict[str, str]:
+    """1.2 fallback when no component has a sub-system key (an imported sheet without a component list): a component belongs to the
+    sub-system most of its conductors belong to (ties: the first name); {component raw: sub-system}."""
+    subs: dict[str, Counter[str]] = defaultdict(Counter)
+    for cd in st.m.conductors:
+        if cd.subsystem:
+            for e in (1, 2): subs[cd.end(e).device][cd.subsystem] += 1
+    return {raw: max(sorted(n), key=lambda s: n[s]) for raw, n in subs.items()}
+
+
 def members(st: Any, sc: Scope) -> tuple[list[Component], list[Component]]:
     """The scope's components (drawn in full) and the components its runs must reach: for a connection the other end, for a selection of
     several components the ones after the first (the drawing is the wiring between the picks, D117, D127); else none."""
@@ -92,13 +102,9 @@ def members(st: Any, sc: Scope) -> tuple[list[Component], list[Component]]:
                     or (c.subsystem and c.subsystem == want and "-" not in want))]
         if not out: raise ValueError(f"no component in subsystem {want!r}")
         return out, []
-    if k == "subsystem":  # fallback (1.2): a component belongs to the subsystem most of its conductors belong to (ties: the first name)
-        subs: dict[str, Counter[str]] = defaultdict(Counter)
-        for cd in st.m.conductors:
-            if cd.subsystem:
-                for e in (1, 2): subs[cd.end(e).device][cd.subsystem] += 1
-        out = [c for c in st.m.components if c.kind not in ("splice", "harness") and c.raw in subs
-               and max(sorted(subs[c.raw]), key=lambda s: subs[c.raw][s]) == ids[0]]
+    if k == "subsystem":  # fallback (1.2): by_wires
+        bw = by_wires(st)
+        out = [c for c in st.m.components if c.kind not in ("splice", "harness") and bw.get(c.raw) == ids[0]]
         if not out: raise ValueError(f"no component in subsystem {ids[0]!r}")
         return out, []
     out = [comp(i) for i in ids]
