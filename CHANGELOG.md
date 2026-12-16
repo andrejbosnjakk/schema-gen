@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.3.0-rc1 (release candidate, branch dev/1.3): a simpler app
+
+- Colour the map by sub-system or by zone (Colour: Sub-system | Zone, remembered per project): one hue per system, its sub-systems
+  as steps of it, a categorical colour per zone; no sub-system or zone: grey and dashed. Key opens the colour key with counts;
+  a row highlights its parts. The card shows the part's sub-system and zone. During a simulation only the stripe stays.
+- Simulate asks first: a pre-flight finds the sources it may use (batteries with part data, sources added with + Source, DC/DC
+  converters whose input is powered). With none: "Nothing can power this system yet", one sentence why, and Add a source, Use the
+  batteries in the sheet (results marked assumed) or Cancel. Red is only for real faults; unpowered parts are grey and dashed,
+  grouped by cause ("14 parts unpowered: the AVIONICS switch is open"). The summary lists the switch and relay positions; each
+  can be flipped.
+- Cards are read-only (D131): the footer names the rows to edit in your wire sheet. `POST /api/component/{id}` and
+  `POST /api/wire/{id}` are gone.
+- Export menu in the order of use with one plain line each, starting with the wiring manual and its review edition. A component
+  card opens its chapter of the manual at its sheet. The first open of a project shows one line on how to start; the shift-click
+  tip comes once; the tour is five steps.
+
 ## 1.3.0-beta2 (pre-release, branch dev/1.3): the review edition of the wiring manual
 
 - `schemagen draw <project> --manual --edition review` writes `wiring-manual-review.pdf`: cover with the source file's hash and

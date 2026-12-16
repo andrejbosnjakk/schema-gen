@@ -28,11 +28,11 @@ Any non-2xx answer has this body, and the server never crashes or returns a bare
 | GET | `/api/session` | | `{project: ProjectInfo \| null, recent: [{name, path, opened}], tour_done, theme}` (recent entries whose folder no longer exists are left out) |
 | POST | `/api/close` | | `{ok: true}`: closes the open project; `/api/session` then has `project: null` (start screen) |
 | POST | `/api/recent/remove` | `{path}` | `{ok: true}`: forgets one recent entry (the folder is not deleted) |
-| POST | `/api/settings` | `{tour_done?, theme?: "light"\|"dark"}` | `{ok: true}` (stored in the user settings file, not the project) |
+| POST | `/api/settings` | `{tour_done?, theme?: "light"\|"dark", shift_hint?}` (shift_hint: the shift-click tip was shown; `/api/session` returns it) | `{ok: true}` (stored in the user settings file, not the project) |
 | POST | `/api/open` | `{path}` or `{example: true}` | `Workspace` |
 | POST | `/api/import` | multipart, field `file` (.xlsx or .csv) | `Workspace` |
 | GET | `/api/workspace` | | `Workspace` of the open project (error `no-project` if none) |
-| POST | `/api/view` | `{colour?: "subsystem"\|"zone", hint?: boolean}` | `View`: the open project's map view, kept per project folder in the user settings file (not the project) |
+| POST | `/api/view` | `{colour?: "subsystem"\|"zone", hint?: boolean}` | `View`: the open project's map view, kept per project folder in the user settings file (not the project); `hint: true` once the first-open line was shown |
 
 - `{example: true}` copies the shipped example (`examples/aircraft`) to the user's projects folder
   (`%LOCALAPPDATA%\schemagen\projects\Example aircraft`) the first time and opens that copy, since the install folder is
@@ -84,6 +84,7 @@ Read-only since 1.3e (D131): a card shows a component or wire and names its rows
 |---|---|---|
 | GET | `/api/card/component/{id}` | `{id, name, kind, location, rating_A, connectors: [{id, pins: [{pin, pin_name, wire, wire_label, wire_name, name, other, gauge}]}], issues: Issue[], sim?: OverlayItem}` |
 | GET | `/api/card/wire/{id}` | `{id, label, name, from, to, gauge, voltage, current, length, colour, hex, harness, protection, status, notes, issues: Issue[], sim?: OverlayItem}` |
+| GET | `/api/chapter/{id}` | `{scope, title, sheet, sheets}`: the wiring manual's chapter (`subsystem:KEY`) that draws the component and its first sheet there; `not-found` when none does. `/api/diagram` shows any `subsystem:` scope, whatever its size |
 | POST | `/api/positions` | body `{positions: {id: [x, y]}}` → `{ok}`; stored in `<project>/layout.json` (view state, not wire data) |
 
 Pin rows: `pin` is the pin number, or the sheet's text when there is none ("red lead", "line stud"); `pin_name` the pin's name from part
@@ -188,7 +189,7 @@ the project folder and survives reloads) and used by `/api/simulate`. It appears
 
 | method | path | body | returns |
 |---|---|---|---|
-| POST | `/api/export` | `{kind: "diagram", scope}`, or `{kind: "drawings"\|"overview"\|"pinout"\|"faults"\|"wirelist"}` (`overview` writes `overview.pdf`, three pages; `drawings` writes it too) | 202 `ExportStatus` of the new job (a bad request is refused at once; `busy` 409 while another export runs) |
+| POST | `/api/export` | `{kind: "diagram", scope}`, or `{kind: "manual"\|"review"\|"drawings"\|"overview"\|"pinout"\|"faults"\|"wirelist"}` (`manual` writes `wiring-manual.pdf`, `review` `wiring-manual-review.pdf`; `overview` writes `overview.pdf`, three pages; `drawings` writes it too) | 202 `ExportStatus` of the new job (a bad request is refused at once; `busy` 409 while another export runs) |
 | GET | `/api/export/{job}` | | `ExportStatus` |
 | POST | `/api/export/{job}/cancel` | | `ExportStatus`: the job stops within a moment and writes nothing |
 | POST | `/api/reveal` | `{path}` | `{ok}`: opens the folder in the file manager |

@@ -17,7 +17,7 @@ function Places({ ws, id }: { ws: Workspace; id: string }) {
   const one = (by: "subsystem" | "zone", label: string) => {
     const c = categories(ws.categories, by).of(n);
     return <span className="card-place" data-by={by}><span className={`cat-chip${c ? "" : " none"}`} style={c ? { "--cat-c": stripe(c) } as React.CSSProperties : undefined} aria-hidden="true" />
-      <span className="faint">{label}</span>{c ? <>{c.name} <span className="faint">{c.key}</span></> : <span className="faint">none</span>}</span>;
+      <span className="faint">{label}</span>{c ? <>{c.name}{c.key !== c.name && <> <span className="faint">{c.key}</span></>}</> : <span className="faint">none</span>}</span>;
   };
   return <p className="card-places">{one("subsystem", "Sub-system")}{one("zone", "Zone")}</p>;
 }
