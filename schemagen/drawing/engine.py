@@ -2,6 +2,7 @@
 -> sheet furniture) and `export(geometry, path)` writes it as SVG (one file per sheet when there are several) or PDF."""
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Any
 
@@ -74,7 +75,7 @@ def draw(st: Any, scope: Any, size: str = "A3", meta: dict[str, str] | None = No
 
 def stem(scope: str) -> str:
     """The file name (without extension) of the drawing of `scope`: `component:ECU` -> `component-ECU`."""
-    return scope.replace(":", "-").replace("~", "_").replace(",", "+")
+    return re.sub(r'[\\/*?"<>|]', "-", scope.replace(":", "-").replace("~", "_").replace(",", "+"))  # a sub-system name may hold any of these
 
 
 def meta(source: Any) -> dict[str, str]:

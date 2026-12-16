@@ -75,10 +75,14 @@ class Cancelled(BaseException):
 
 
 def manual_scopes(st: Any) -> list[str]:
-    """The wiring manual's drawings (D120): one per sub-system key with wired components, then `subsystem:unassigned` when equipment has none."""
-    from ..drawing.scope import HUBS, UNASSIGNED
+    """The wiring manual's drawings (D120): one per sub-system key with wired components, then `subsystem:unassigned` when equipment has none.
+    With no key at all (an imported sheet without a component list) one per sub-system of the wires, as members() draws them."""
+    from ..drawing.scope import HUBS, UNASSIGNED, by_wires
     wired = {t.device for cd in st.m.conductors for t in (cd.from_, cd.to)}
     cs = [c for c in st.m.components if c.raw in wired and c.kind not in ("splice", "harness")]
+    if not any(c.key for c in st.m.components):
+        bw = by_wires(st)
+        return [f"subsystem:{k}" for k in sorted({bw[c.raw] for c in cs if c.raw in bw}, key=_natural)]
     keys = sorted({c.key for c in cs if c.key} | {k for c in cs for k in c.power}, key=_natural)
     return [f"subsystem:{k}" for k in keys] + ([f"subsystem:{UNASSIGNED}"] if any(not c.key and c.kind not in HUBS for c in cs) else [])
 
@@ -86,12 +90,12 @@ def manual_scopes(st: Any) -> list[str]:
 def chapter(st: Any, cid: str) -> dict[str, Any] | None:
     """The wiring manual's chapter that draws component `cid` and its first sheet there: {scope, title, sheet, sheets}; None when no
     chapter does. Each chapter's drawing is kept until the project changes."""
-    from ..drawing.scope import UNASSIGNED
+    from ..drawing.scope import UNASSIGNED, by_wires
     from .workspace import category
     c = st.ctx.comp_by_id.get(cid)
     if c is None: return None
     scopes = manual_scopes(st)
-    key = category(st).get(c.raw, "")
+    key = category(st).get(c.raw, "") if any(x.key for x in st.m.components) else by_wires(st).get(c.raw, "")
     scope = f"subsystem:{key or UNASSIGNED}"
     if scope not in scopes: return None
     memo: tuple[Any, dict[str, tuple[str, list[str]]]] | None = getattr(st, "_chapters", None)
