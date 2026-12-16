@@ -2,7 +2,7 @@
 // the wire sheet to edit; only a source added in the app can be removed here.
 import { useEffect, useState } from "react";
 import { DrawingRows } from "./drawing";
-import type { Drawing } from "./types";
+import type { Chapter, Drawing } from "./types";
 import { canRetry, del, get, say } from "./api";
 import { SkeletonRows } from "./panels";
 import { KindIcon } from "./theme";
@@ -58,7 +58,7 @@ function Issues({ list }: { list: Issue[] }) {
 
 interface Props {
   target: CardTarget; ws: Workspace; stale: boolean; assumed?: boolean; onClose: () => void; onSwitch: (t: CardTarget) => void;
-  onSaved: (w: Workspace, what: string) => void; onError: (e: unknown, retry?: () => void) => void; onDiagram: (scope: string) => void;
+  onSaved: (w: Workspace, what: string) => void; onError: (e: unknown, retry?: () => void) => void; onDiagram: (scope: string, sheet?: number) => void;
 }
 
 export function CardDialog(p: Props) {
@@ -92,9 +92,11 @@ function ComponentView(p: Props) {
   const { target, ws, stale, onSwitch, onDiagram } = p;
   const [c, err, reload] = useCard<ComponentCard>(`/api/card/component/${encodeURIComponent(target.id)}`);
   const [d] = useCard<Drawing>(`/api/drawing/${encodeURIComponent(target.id)}`);   // its wiring, drawn: replaces the pin table
+  const [ch] = useCard<Chapter>(`/api/chapter/${encodeURIComponent(target.id)}`);   // the manual's chapter that draws it (none: no link)
   const rows = c ? c.connectors.flatMap((k) => k.pins.map((x) => x.wire_label)) : [];
   return <Shell title={c ? c.name || c.id : titleSkel} footer={c && <><SheetRows labels={rows} /><span className="spacer" />
-    {d && <button className="btn" onClick={() => onDiagram(`component:${target.id}`)}>Wiring diagram</button>}</>}>
+    {ch && <button className="btn" onClick={() => onDiagram(ch.scope, ch.sheet)} title={`${ch.title}, sheet ${ch.sheet} of ${ch.sheets}`}>Open its chapter in the manual (sheet {ch.sheet})</button>}
+    {d && <button className="btn" onClick={() => onDiagram(`component:${target.id}`)} title="This component and everything wired to it">Wiring diagram</button>}</>}>
     {err ? <Failed err={err} retry={reload} /> : !c ? <div className="card-skel" aria-busy="true"><SkeletonRows n={3} /><SkeletonRows n={5} /></div> : <>
       <p className="card-kind"><span className="kind-chip"><KindIcon kind={c.kind} size={14} />{c.kind}</span>
         <span className="faint">{c.id}</span></p>

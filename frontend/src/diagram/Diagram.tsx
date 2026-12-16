@@ -229,7 +229,7 @@ function Flow({ colourBy, mark, ws, focus, selWire, picked, onPick, onCard, onWi
  *  highlights that row's components, a second click clears. Parts with no category are the last row (grey, dashed). */
 export function CatLegend({ ws, by, mark, onMark }: { ws: Workspace; by: ColourBy; mark: string | null; onMark: (key: string | null, ids: string[]) => void }) {
   const { rows, of } = useMemo(() => categories(ws.categories, by), [ws.categories, by]);
-  const [open, setOpen] = useState(true), [shown, setShown] = useState<string | null>(null);   // the system whose sub-systems are listed
+  const [open, setOpen] = useState(false), [shown, setShown] = useState<string | null>(null);   // closed: a chip that covers no card; shown: the system whose sub-systems are listed
   const ids = useMemo(() => {
     const m = new Map<string, string[]>(), add = (k: string, id: string) => { const l = m.get(k); if (l) l.push(id); else m.set(k, [id]); };
     for (const n of ws.components) { const c = of(n); if (!c) { add("", n.id); continue; } add(c.key, n.id); if (c.system) add(c.system, n.id); }
@@ -247,11 +247,12 @@ export function CatLegend({ ws, by, mark, onMark }: { ws: Workspace; by: ColourB
         aria-label={`${shown === key ? "Hide" : "Show"} the sub-systems of ${name}`} title={shown === key ? "Hide its sub-systems" : "Show its sub-systems"}><Glyph name={shown === key ? "up" : "down"} size={14} /></button>}</li>;
   };
   const title = by === "zone" ? "Zones" : "Sub-systems";
-  return <section className="cat-legend" aria-label={title} data-tour="cat-legend">
-    <button className="cat-head" aria-expanded={open} onClick={() => setOpen(!open)} title={open ? "Hide the colour key" : "Show the colour key"}>
-      <strong>{title}</strong><Glyph name={open ? "down" : "up"} size={14} /></button>
-    {open && <ul>{rows.filter((c) => !c.system || c.system === shown).map((c) => row(c, c.key, c.name, !!c.system))}{row(null, "", by === "zone" ? "No zone" : "No sub-system", false)}</ul>}
-  </section>;
+  return <div className="cat-key">
+    <button className="btn seg-key" aria-expanded={open} onClick={() => setOpen(!open)} title={open ? "Hide the colour key" : `Show the colour key: which ${title.toLowerCase()} the colours stand for, with counts`}>
+      Key<Glyph name={open ? "up" : "down"} size={14} /></button>
+    {open && <section className="cat-legend anim-pop" aria-label={title} data-tour="cat-legend"><p className="cat-head"><strong>{title}</strong></p>
+      <ul>{rows.filter((c) => !c.system || c.system === shown).map((c) => row(c, c.key, c.name, !!c.system))}{row(null, "", by === "zone" ? "No zone" : "No sub-system", false)}</ul></section>}
+  </div>;
 }
 
 /** The wire colours in use, for the drawer header. */

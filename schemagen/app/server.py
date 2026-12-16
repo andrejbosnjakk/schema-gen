@@ -359,12 +359,13 @@ def create_app(project: str | Path | None = None, background: bool = False) -> F
         recent = [r for r in s["recent"] if isinstance(r, dict) and Path(str(r.get("path", ""))).joinpath("schemagen.yml").is_file()]
         st = S.st
         return dict(project=info(st) if st and st.ready.is_set() and not st.failure else None, recent=recent, tour_done=bool(s["tour_done"]),
-                    theme=s["theme"] if s["theme"] in ("light", "dark") else "light")
+                    theme=s["theme"] if s["theme"] in ("light", "dark") else "light", shift_hint=bool(s["shift_hint"]))
 
     @app.post("/api/settings")
     def settings(body: dict[str, Any] = Body(...)) -> dict[str, Any]:  # noqa: B008
-        b = _keys(body, {"tour_done", "theme"})
-        if "tour_done" in b and not isinstance(b["tour_done"], bool): raise AppError("bad-request", "tour_done must be true or false.")
+        b = _keys(body, {"tour_done", "theme", "shift_hint"})
+        for k in ("tour_done", "shift_hint"):
+            if k in b and not isinstance(b[k], bool): raise AppError("bad-request", f"{k} must be true or false.")
         if "theme" in b and b["theme"] not in ("light", "dark"): raise AppError("bad-request", "theme must be light or dark.")
         userdata.save_settings(**b)
         return dict(ok=True)
@@ -439,6 +440,16 @@ def create_app(project: str | Path | None = None, background: bool = False) -> F
         from . import diagrams as dg
         return dg.sheets(cur(), scope)
 
+    @app.get("/api/chapter/{cid:path}")
+    def chapter(cid: str) -> dict[str, Any]:
+        """The wiring manual's chapter that draws the component, and its sheet there (the card's "Open its chapter in the manual")."""
+        from . import diagrams as dg
+        st = cur()
+        if cid not in st.ctx.comp_by_id: raise AppError("not-found", f"There is no component {cid}.")
+        out = dg.chapter(st, cid)
+        if out is None: raise AppError("not-found", f"No chapter of the wiring manual draws {cid}.")
+        return out
+
     @app.get("/api/drawing/{cid:path}")
     def drawing_(cid: str, to: str = "") -> dict[str, Any]:
         from .drawing import drawing
@@ -511,8 +522,8 @@ def create_app(project: str | Path | None = None, background: bool = False) -> F
         st = cur()
         b = _keys(body, {"kind", "scope"})
         kind, out = b.get("kind"), st.cfg.out
-        if kind not in ("diagram", "drawings", "overview", "pinout", "faults", "wirelist"):
-            raise AppError("bad-request", "kind must be diagram, drawings, overview, pinout, faults or wirelist.")
+        if kind not in ("manual", "review", "diagram", "drawings", "overview", "pinout", "faults", "wirelist"):
+            raise AppError("bad-request", "kind must be manual, review, diagram, drawings, overview, pinout, faults or wirelist.")
         if kind == "diagram" and not isinstance(b.get("scope"), str): raise AppError("bad-request", "Give the scope of the diagram, such as component:ECU.")
         if any(j.state == "running" for j in jobs.values()): raise AppError("busy", "An export is already running. Wait for it or cancel it.")
         from . import diagrams as dg
@@ -665,8 +676,10 @@ def create_app(project: str | Path | None = None, background: bool = False) -> F
 
 def _export_work(st: State, kind: str, scope: str | None, out: Path, job: Any) -> tuple[list[str], list[str]]:
     """What an export job does (docs/api.md, Export): the files written (relative to `out`) and the components that could not be drawn."""
-    if kind in ("diagram", "drawings", "overview"):
+    if kind in ("manual", "review", "diagram", "drawings", "overview"):
         from . import diagrams as dg
+        if kind == "manual": return dg.export_manual(st, out, job.progress)
+        if kind == "review": return [dg.export_review(st, out, job.progress)[0].name], []
         if kind == "drawings": return dg.export_all(st, out, job.progress)
         if kind == "overview": return dg.export_overview(st, out, job.progress), []
         job.progress(0, 1, str(scope))

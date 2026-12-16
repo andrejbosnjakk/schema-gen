@@ -91,7 +91,7 @@ export function Wires({ wires, legend, open, loading, sel, reveal, onToggle, onP
     <section ref={box} className={`wires${open ? " open anim-drawer" : ""}`} aria-label="Wires" style={open ? { height: h } : undefined}>
       {open && <div className="drawer-grip" role="separator" aria-orientation="horizontal" aria-label="Resize the wire list" aria-valuemin={112} aria-valuenow={h} aria-valuemax={Math.round(innerHeight * 0.6)} tabIndex={0} {...grip} />}
       <header className="drawer-head">
-        <button className="drawer-handle" onClick={onToggle} aria-expanded={open} data-tour="wires">
+        <button className="drawer-handle" onClick={onToggle} aria-expanded={open} data-tour="wires" title={open ? "Hide the wire list" : "Show the wire list: every row of your sheet"}>
           <Glyph name={open ? "down" : "up"} /><span className="drawer-title">Wires</span><span className="count">{count}</span>
         </button>
         {legend}

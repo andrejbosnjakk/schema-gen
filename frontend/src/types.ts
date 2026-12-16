@@ -3,7 +3,7 @@
 export type Sev = "" | "error" | "warning" | "info";
 export interface ProjectInfo { name: string; root: string; version: string; warnings: string[] }
 export interface Recent { name: string; path: string; opened: string }
-export interface Session { project: ProjectInfo | null; recent: Recent[]; tour_done: boolean; theme: "light" | "dark" }
+export interface Session { project: ProjectInfo | null; recent: Recent[]; tour_done: boolean; theme: "light" | "dark"; shift_hint?: boolean }   // shift_hint: the tip was shown
 
 export interface Node { id: string; name: string; kind: string; zone: string; subsystem: string; sub: string; pins: number; rank: number; sev: Sev; peers?: string[] }
 export interface Edge { id: string; a: string; b: string; wires: string[]; cls: string[]; label: string }
@@ -35,6 +35,7 @@ export interface Overlay {
   items: Record<string, OverlayItem>; assumptions: string[];
 }
 export interface ExportStatus { job: string; state: "running" | "done" | "failed" | "cancelled"; n: number; N: number; current: string; failed: string[]; folder?: string; files?: string[]; error?: string }   // /api/export and /api/export/{job}
+export interface Chapter { scope: string; title: string; sheet: number; sheets: number }   // /api/chapter: the manual's chapter that draws a component
 export interface DiagramSheets { title: string; scope: string; sheets: string[] }   // /api/diagram: one SVG per sheet
 
 export interface Pin { pin: string; wire: string; wire_label: string; name: string; other: string; gauge: string; pin_name?: string; wire_name?: string }

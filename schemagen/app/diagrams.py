@@ -2,6 +2,7 @@
 (a PDF per component plus one book with the symbol sheet first)."""
 from __future__ import annotations
 
+import json
 import shutil
 import tempfile
 import threading
@@ -31,10 +32,12 @@ def geometry(st: Any, scope: str) -> Any:
 
 def sheets(st: Any, scope: str) -> dict[str, Any]:
     """`{title, scope, sheets: [svg, ...]}` for the viewer. A scope of more than VIEW_MAX components is not drawn here (it runs minutes inside one
-    request, and every sheet's SVG would be held at once): it is saved as PDF, which is a background job."""
+    request, and every sheet's SVG would be held at once): it is saved as PDF, which is a background job. A chapter of the wiring manual (a
+    sub-system) is always shown: its card links to it, and one draws in about a second."""
     try: n = len(members(st, parse(scope))[0])
     except ValueError as e: raise AppError("bad-request", f"{str(e).rstrip('.').capitalize()}.") from None
-    if n > VIEW_MAX: raise AppError("bad-request", f"That is {n} components, too many to show at once. Save it as PDF: the export runs in the background.")
+    if n > VIEW_MAX and not scope.startswith("subsystem:"):
+        raise AppError("bad-request", f"That is {n} components, too many to show at once. Save it as PDF: the export runs in the background.")
     g = geometry(st, scope)
     return dict(title=g["drawing"]["title"], scope=g["drawing"]["scope"], sheets=[svg(g, i) for i in range(len(g["sheets"]))])
 
@@ -78,6 +81,27 @@ def manual_scopes(st: Any) -> list[str]:
     cs = [c for c in st.m.components if c.raw in wired and c.kind not in ("splice", "harness")]
     keys = sorted({c.key for c in cs if c.key} | {k for c in cs for k in c.power}, key=_natural)
     return [f"subsystem:{k}" for k in keys] + ([f"subsystem:{UNASSIGNED}"] if any(not c.key and c.kind not in HUBS for c in cs) else [])
+
+
+def chapter(st: Any, cid: str) -> dict[str, Any] | None:
+    """The wiring manual's chapter that draws component `cid` and its first sheet there: {scope, title, sheet, sheets}; None when no
+    chapter does. Each chapter's drawing is kept until the project changes."""
+    from ..drawing.scope import UNASSIGNED
+    from .workspace import category
+    c = st.ctx.comp_by_id.get(cid)
+    if c is None: return None
+    scopes = manual_scopes(st)
+    key = category(st).get(c.raw, "")
+    scope = f"subsystem:{key or UNASSIGNED}"
+    if scope not in scopes: return None
+    memo: tuple[Any, dict[str, tuple[str, list[str]]]] | None = getattr(st, "_chapters", None)
+    if memo is None or memo[0] is not st.m: memo = st._chapters = (st.m, {})
+    if scope not in memo[1]:
+        g = geometry(st, scope)
+        memo[1][scope] = (g["drawing"]["title"], [json.dumps(sh["symbols"]) for sh in g["sheets"]])
+    title, sheets = memo[1][scope]
+    n = next((i for i, s in enumerate(sheets) if f'"component:{cid}"' in s), None)
+    return None if n is None else dict(scope=scope, title=title, sheet=n + 1, sheets=len(sheets))
 
 
 def export_manual(st: Any, out: Path, progress: Callable[[int, int, str], None] = lambda n, N, cur: None) -> tuple[list[str], list[str]]:

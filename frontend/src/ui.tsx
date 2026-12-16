@@ -21,8 +21,8 @@ export function Glyph({ name, size = 16 }: { name: keyof typeof G | string; size
 }
 
 /** A button that opens a small menu; closes on a pick, Escape or a click elsewhere. */
-export function MenuButton({ label, icon, items, tour, align = "right", iconOnly }: {
-  label: string; icon?: string; items: { label: string; hint?: string; run: () => void; disabled?: boolean; title?: string }[]; tour?: string; align?: "left" | "right"; iconOnly?: boolean }) {
+export function MenuButton({ label, icon, items, tour, align = "right", iconOnly, tip }: {
+  label: string; icon?: string; items: { label: string; hint?: string; run: () => void; disabled?: boolean; title?: string }[]; tour?: string; align?: "left" | "right"; iconOnly?: boolean; tip?: string }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null), id = useId();
   useEffect(() => {
@@ -42,7 +42,7 @@ export function MenuButton({ label, icon, items, tour, align = "right", iconOnly
   return (
     <div className="menu-wrap" ref={box}>
       <button className={iconOnly ? "btn btn-ghost btn-icon" : "btn"} aria-haspopup="menu" aria-expanded={open} aria-controls={id} data-tour={tour}
-              onClick={() => setOpen((o) => !o)} aria-label={iconOnly ? label : undefined} title={iconOnly ? label : undefined}>
+              onClick={() => setOpen((o) => !o)} aria-label={iconOnly ? label : undefined} title={tip ?? (iconOnly ? label : undefined)}>
         {icon && <Glyph name={icon} />}{!iconOnly && <>{label}<Glyph name="down" size={14} /></>}
       </button>
       {open && <div className={`menu anim-pop ${align}`} role="menu" id={id} aria-label={label}>

@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any
 
 REPO = Path(__file__).resolve().parents[2]
-DEFAULTS: dict[str, Any] = {"tour_done": False, "theme": "light", "recent": []}
+DEFAULTS: dict[str, Any] = {"tour_done": False, "theme": "light", "recent": [], "shift_hint": False}   # shift_hint: the shift-click tip was shown
 
 
 def home() -> Path:

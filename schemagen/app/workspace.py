@@ -108,7 +108,7 @@ def wire_cls(c: Any) -> str:
 
 def workspace(st: Any) -> dict[str, Any]:
     """Everything the main screen needs (cached until the next reload)."""
-    if st._ws is not None: return dict(st._ws, positions=positions(st))
+    if st._ws is not None: return dict(st._ws, positions=positions(st), view=view(st))
     m, ctx = st.m, st.ctx
     rk = {c.id: rank(st, c) for c in m.components}
     csev, wsev = severities(st)

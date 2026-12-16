@@ -38,9 +38,9 @@ function Stage({ html }: { html: string }) {
   </div>;
 }
 
-export function DiagramViewer({ scope, onClose, onSave }: { scope: string; onClose: () => void; onSave: () => void }) {
+export function DiagramViewer({ scope, sheet = 1, onClose, onSave }: { scope: string; sheet?: number; onClose: () => void; onSave: () => void }) {
   const [d, err, reload] = useCard<DiagramSheets>(`/api/diagram?scope=${encodeURIComponent(scope)}`);
-  const [n, setN] = useState(0);
+  const [n, setN] = useState(sheet - 1);
   const last = d ? d.sheets.length - 1 : 0;
   return <Dialog className="viewer-dialog" tour="viewer" onClose={onClose}
     title={d ? d.title : <span className="skeleton" style={{ width: 200, height: 16, display: "inline-block", verticalAlign: "middle" }} />}

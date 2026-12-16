@@ -33,7 +33,7 @@ export function App() {
   const [mark, setMark] = useState<{ key: string; ids: string[] } | null>(null);   // a legend row's components, highlighted on the map
   const [card, setCard] = useState<CardTarget | null>(null);
   const [picked, setPicked] = useState<string[]>([]);              // components shift-clicked on the map, in click order
-  const [diagram, setDiagram] = useState<string | null>(null);      // the scope the wiring diagram viewer shows
+  const [diagram, setDiagram] = useState<{ scope: string; sheet: number } | null>(null);   // the scope the wiring diagram viewer shows, from its sheet
   const [simulating, setSimulating] = useState(false);
   const [sim, setSim] = useState<{ o: Overlay; stale: boolean } | null>(null);   // the simulation drawn on the diagram; stale after any edit
   const [need, setNeed] = useState<NeedSource | null>(null);      // the pre-flight found no usable source: ask before simulating
@@ -54,7 +54,11 @@ export function App() {
 
   const applyTheme = (t: Theme) => { setTheme(t); document.documentElement.dataset.theme = t; };
   const clearSel = () => { setSelWire(null); setSelIssue(null); setFocus(null); setPicked([]); setMark(null); };
-  const show = (w: Workspace) => { setWs(w); clearSel(); setToasts([]); setIssuesOpen(true); setWiresOpen(true); setSim(null); setCard(null); setDiagram(null); setPick(false); setSrcAt(null); setNeed(null); simOpt.current = {}; };
+  const [firstLine, setFirstLine] = useState(false);              // the one line shown the first time a project opens (view.hint)
+  const show = (w: Workspace) => {
+    setFirstLine(!w.view.hint);
+    if (!w.view.hint) post("/api/view", { hint: true }).catch(() => { /* shown again next time */ });
+    setWs(w); clearSel(); setToasts([]); setIssuesOpen(true); setWiresOpen(true); setSim(null); setCard(null); setDiagram(null); setPick(false); setSrcAt(null); setNeed(null); simOpt.current = {}; };
   /** An edit came back as a Workspace: swap it in without touching the view, and the simulation no longer matches it. */
   const edited = useCallback((w: Workspace) => { setWs(w); setSim((s) => s && { ...s, stale: true }); }, []);
 
@@ -166,16 +170,22 @@ export function App() {
   const openWire = useCallback((id: string) => { setSelWire(id); setCard((c) => { if (!c) act("card-open"); return { type: "wire", id }; }); }, []);
   const showWire = (w: Wire) => { setSelIssue(null); setSelWire(w.id); setFocus({ ids: [w.a, w.b], wire: w.id, nonce: Date.now() }); };
   const pickWire = (w: Wire) => { showWire(w); act("wire-click"); };
+  const shiftTip = useRef(false);   // the shift-click tip comes once, with the first component card ever opened
   const openCard = useCallback((n: Node) => {
     if (pick) { setPick(false); setSrcAt(n); return; }
     setCard({ type: "component", id: n.id }); act("card-open");
-  }, [pick]);
+    if (!shiftTip.current && session && !session.shift_hint) {
+      shiftTip.current = true;
+      toast({ tone: "info", text: "Tip: Shift-click a part on the map to follow its circuit, then open the wiring diagram of what you picked." });
+      post("/api/settings", { shift_hint: true }).catch(() => { /* shown again next time */ });
+    }
+  }, [pick, session, toast]);
   /** Shift-click: the first component is the one drawn; each next one must be wired to one already picked, so a pick can follow a chain
    *  (battery, its breaker, the contactor behind it) to its end (D117, D127). Shift-clicking a pick again removes it and the picks only it
    *  connected; the first one again starts over. Sources added in the app are not in the wire sheet, so they cannot be drawn. */
   const togglePicked = useCallback((n: Node) => {
     if (pick || wsRef.current?.sources.some((s) => s.id === n.id)) return;
-    if (!picked.length || picked[0] === n.id) { setPicked(picked.length ? [] : [n.id]); return; }
+    if (!picked.length || picked[0] === n.id) { setPicked(picked.length ? [] : [n.id]); if (!picked.length) act("shift-pick"); return; }
     const comps = wsRef.current?.components ?? [];
     if (picked.includes(n.id)) { setPicked(chained(picked.filter((x) => x !== n.id), comps)); return; }
     if (!picked.some((p) => wired(p, n.id, comps))) {
@@ -184,7 +194,7 @@ export function App() {
     }
     setPicked([...picked, n.id]);
   }, [pick, picked, toast]);
-  const openDiagram = (scope: string) => { setCard(null); setDiagram(scope); };
+  const openDiagram = (scope: string, sheet = 1) => { setCard(null); setDiagram({ scope, sheet }); };
   const closeCard = useCallback(() => { setCard(null); act("card-close"); }, []);
   const saved = useCallback((w: Workspace, what: string) => { edited(w); setCard(null); act("card-close"); toast({ tone: "ok", text: what.startsWith("Removed") ? `${what}.` : `Saved ${what}.` }); }, [edited, toast]);
   const sourceAdded = useCallback((w: Workspace) => { edited(w); setSrcAt(null); act("source-added"); }, [edited]);
@@ -247,46 +257,51 @@ export function App() {
     <header className="topbar">
       <div className="brand"><button className="btn btn-ghost btn-icon logo-btn" onClick={closeProject} aria-label="Back to the start screen" title="Back to the start screen"><Logo size={20} /></button><h1 className="project" title={ws?.project.root}>{ws ? ws.project.name : <span className="skeleton" style={{ width: 160, height: 14, display: "inline-block" }} />}</h1></div>
       <div className="actions">
-        <button className="btn" data-tour="import" onClick={() => picker.current?.click()}><Glyph name="upload" />Import</button>
-        <MenuButton label="Export" tour="export" items={[
-          { label: "Wire sheet", hint: "XLSX, your sheet written back", run: () => exportAs("wirelist", "Wire sheet") },
-          { label: "Wiring checklist", hint: "printable, per component", run: () => exportAs("pinout", "Wiring checklist") },
-          { label: "Fault sweep", hint: "HTML report", run: () => exportAs("faults", "Fault sweep") },
-          { label: "Wiring diagrams", hint: "PDF, every component", run: () => exportAs("drawings", "Wiring diagrams") },
-          { label: "Overview", hint: "PDF, 3 pages", run: () => exportAs("overview", "Overview") }]} />
-        <button className="btn btn-primary" data-tour="simulate" onClick={() => simulate()} disabled={!ws || simulating} aria-busy={simulating}>
+        <button className="btn" data-tour="import" onClick={() => picker.current?.click()} title="Import your wire sheet (.xlsx or .csv)"><Glyph name="upload" />Import</button>
+        <MenuButton label="Export" tour="export" tip="Save the wiring manual, the lists and the drawings as files" items={[
+          { label: "Wiring manual", hint: "PDF, by sub-system", run: () => exportAs("manual", "Wiring manual") },
+          { label: "Review edition", hint: "PDF with cover and open findings, to send for review", run: () => exportAs("review", "Review edition") },
+          { label: "Wire sheet", hint: "your sheet written back", run: () => exportAs("wirelist", "Wire sheet") },
+          { label: "Wiring checklist", hint: "print for reintegration: each wire under both ends", run: () => exportAs("pinout", "Wiring checklist") },
+          { label: "Overview", hint: "3-page PDF", run: () => exportAs("overview", "Overview") },
+          { label: "Fault sweep", hint: "what breaks if one part fails", run: () => exportAs("faults", "Fault sweep") },
+          { label: "Component diagrams", hint: "one PDF per component", run: () => exportAs("drawings", "Component diagrams") }]} />
+        <button className="btn btn-primary" data-tour="simulate" onClick={() => simulate()} disabled={!ws || simulating} aria-busy={simulating} title="Switch the power on and check every wire, breaker and bus">
           <Glyph name="play" />{simulating ? "Simulating…" : "Simulate"}</button>
         {sim && <SimSummary o={sim.o} stale={sim.stale} open={simOpen} onOpen={setSimOpen} onGroup={pickGroup} onFlip={flip} onClear={clearSim} />}
         <span className="sep" aria-hidden="true" />
         <button className="btn btn-ghost btn-icon" onClick={toggleTheme} aria-label={theme === "light" ? "Switch to dark theme" : "Switch to light theme"} title={theme === "light" ? "Dark theme" : "Light theme"}>
           <Glyph name={theme === "light" ? "moon" : "sun"} /></button>
-        <MenuButton label="Help" icon="help" iconOnly tour="help" items={[{ label: "Replay the tour", run: startTour }]} />
+        <MenuButton label="Help" icon="help" iconOnly tour="help" items={[{ label: "Replay the tour", hint: "five steps on the example aircraft", run: startTour }]} />
       </div>
     </header>
     <div className="body">
       {issuesOpen && <Issues issues={ws?.issues ?? null} loading={busy} sel={selIssue} onPick={pickIssue} onClose={() => setIssuesOpen(false)} />}
       <main className="canvas" aria-busy={busy}>
-        {!issuesOpen && counts && <button className="issues-chip" onClick={() => setIssuesOpen(true)} data-tour="issues">
+        {!issuesOpen && counts && <button className="issues-chip" onClick={() => setIssuesOpen(true)} data-tour="issues" title="Show what is wrong in your wire sheet">
           {counts.error > 0 && <span className="dot error" aria-hidden="true" />}Issues <span className="count">{counts.all}</span></button>}
         {ws && !busy ? <Diagram colourBy={ws.view.colour} mark={mark?.ids ?? null} ws={ws} focus={focus} selWire={selWire} picked={picked} onPick={togglePicked} onCard={openCard} onWire={(id) => { if (!pick) openWire(id); }} onLink={(a, b) => { if (!pick) { setCard({ type: "link", id: a, to: b }); act("card-open"); } }} onClear={clearSel} overlay={sim} picking={pick} /> : <DiagramSkeleton />}
         {ws && !busy && <div className="canvas-tools">
           <div className="seg" role="group" aria-label="Colour the map by" data-tour="colour-by"><span className="seg-label">Colour</span>
             {([["subsystem", "Sub-system"], ["zone", "Zone"]] as const).map(([k, l]) => <button key={k} className="seg-btn" aria-pressed={ws.view.colour === k} onClick={() => colourBy(k)}
               title={k === "zone" ? "Colour each part by the zone it is in" : "Colour each part by the sub-system it belongs to"}>{l}</button>)}</div>
+          <CatLegend ws={ws} by={ws.view.colour} mark={mark?.key ?? null} onMark={(key, ids) => { setMark(key === null ? null : { key, ids }); if (key !== null) act("legend-mark"); }} />
           <button className="btn" data-tour="add-source" aria-pressed={pick} onClick={() => setPick((p) => !p)} title="Add a power source for the simulation (not written to your sheet)"><Glyph name="plus" />Source</button></div>}
-        {ws && !busy && <CatLegend ws={ws} by={ws.view.colour} mark={mark?.key ?? null} onMark={(key, ids) => { setMark(key === null ? null : { key, ids }); if (key !== null) act("legend-mark"); }} />}
         {picked.length > 0 && !pick && !busy && <div className="sel-bar anim-pop" role="status">
           <span>{(() => { const nm = ws?.components.find((c) => c.id === picked[0])?.name ?? picked[0];
             return picked.length === 1 ? `${nm}: all wires · shift-click a highlighted component to narrow; keep going along the chain` : `${nm} to ${picked.length - 1} ${picked.length === 2 ? "component" : "components"}`; })()}</span>
           <button className="btn btn-primary btn-sm" onClick={() => openDiagram(picked.length === 1 ? `component:${picked[0]}` : `selection:${picked.join(",")}`)}>Wiring diagram</button>
-          <button className="btn btn-sm" onClick={() => setPicked([])}>Clear</button></div>}
+          <button className="btn btn-sm" onClick={() => setPicked([])} title="Clear the selection">Clear</button></div>}
+        {firstLine && ws && !busy && !pick && <div className="first-line anim-pop" role="note" aria-label="How to start">
+          <span>Colour by sub-system or zone · Click a part for its details · Shift-click to follow a circuit · Simulate to check power · Export the wiring manual</span>
+          <button className="btn btn-ghost btn-icon btn-sm" onClick={() => setFirstLine(false)} aria-label="Dismiss" title="Dismiss"><Glyph name="x" size={14} /></button></div>}
         {pick && <div className="pick-hint anim-pop" role="status"><Glyph name="plus" size={14} />Click a bus or component to attach the source<span className="kbd">Esc</span></div>}
       </main>
     </div>
     <Wires wires={ws?.conductors ?? null} legend={ws && !busy && <Legend palette={ws.palette} used={ws.edges.flatMap((e) => e.cls)} />} open={wiresOpen} loading={busy} sel={selWire} reveal={reveal} onPick={pickWire} onOpen={openWire}
            onToggle={() => setWiresOpen((o) => { if (!o) act("wires-open"); return !o; })} />
     {card && ws && <CardDialog target={card} ws={ws} stale={!!sim?.stale} assumed={!!sim?.o.assumed} onClose={closeCard} onSwitch={setCard} onSaved={saved} onError={fail} onDiagram={openDiagram} />}
-    {diagram && <DiagramViewer scope={diagram} onClose={() => setDiagram(null)} onSave={() => exportAs("diagram", "Wiring diagram", diagram)} />}
+    {diagram && <DiagramViewer scope={diagram.scope} sheet={diagram.sheet} onClose={() => setDiagram(null)} onSave={() => exportAs("diagram", "Wiring diagram", diagram.scope)} />}
     {need && <NeedSourceDialog n={need} onClose={() => { setNeed(null); act("simulate-cancel"); }} onAdd={() => addSourceFor(need)} onBatteries={() => { setNeed(null); simulate({ batteries: true }); }} />}
     {srcAt && ws && <SourceDialog at={srcAt} volt={classVoltage(ws, srcAt.id)} onClose={() => setSrcAt(null)} onSaved={sourceAdded} onError={fail} />}
     {filePicker}{overlays}

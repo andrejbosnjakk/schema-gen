@@ -17,7 +17,6 @@ test.beforeAll(async () => { srv = await startServer(8830); });
 test.afterAll(() => srv.stop());
 
 const tourDone = async (page: Page) => (await (await page.request.get(srv.url + "api/session")).json()).tour_done as boolean;
-const present = async (page: Page, name: string) => (await page.locator(`[data-tour=${name}]`).count()) > 0;
 const inViewport = async (page: Page) => {
   const b = (await pop(page).boundingBox())!, v = page.viewportSize()!;
   expect(b.x).toBeGreaterThanOrEqual(0); expect(b.y).toBeGreaterThanOrEqual(0);
@@ -28,42 +27,26 @@ const inViewport = async (page: Page) => {
 async function walk(page: Page, shot?: (n: number) => Promise<void>) {
   const seen: string[] = [];
   const at = async (t: string) => { await expect(title(page)).toHaveText(t); await page.waitForTimeout(500); await inViewport(page); seen.push(t); };
-  await at("Your whole system, one picture");
+  await at("Colour by sub-system or zone");
   if (shot) await shot(1);
-  const d = (await page.locator("[data-tour=diagram]").boundingBox())!;
-  await page.mouse.move(d.x + d.width / 2, d.y + d.height / 2);
-  await page.mouse.wheel(0, -300);
-  await at("Click a component");
+  await page.getByRole("group", { name: "Colour the map by" }).getByRole("button", { name: "Zone", exact: true }).click();
+  await at("Click a part for its details");
   if (shot) await shot(2);
   await page.locator('[data-tour-node="CB-XPDR"]').click();
   await at("Everything about one part");
   await page.locator(".scrim .dialog").getByRole("button", { name: "Close" }).click();
-  await at("What is wrong");
+  await at("Shift-click to follow a circuit");
+  await expect(page.locator(".scrim .dialog")).toHaveCount(0);
+  if (shot) await shot(3);
+  await page.locator('[data-tour-node="MAIN-BATTERY"]').click({ modifiers: ["Shift"] });
+  await at("Simulate to check power");
   if (shot) await shot(4);
-  await page.locator(".issue:not([disabled])").first().click();
-  await at("The sheet you know");
-  // the drawer is open with W045 marked, and no card is open; a row click selects and moves on
-  await expect(page.locator(".scrim .dialog")).toHaveCount(0);
-  await expect(page.locator("[role=row][data-id=W045]")).toHaveClass(/sel/);
-  await page.locator("[role=row][data-id]").nth(1).click();
-  await at("Does it work with power on?");
-  await expect(page.locator(".scrim .dialog")).toHaveCount(0);
-  if (shot) await shot(6);
   await page.locator("[data-tour=simulate]").click();
   await at("What the simulation shows");                 // the same step, now on the result; it waits for Next
-  await expect(count(page)).toHaveText(/^6 of /);
-  if (shot) await shot(7);
+  await expect(count(page)).toHaveText("4 of 5");
+  if (shot) await shot(5);
   await pop(page).getByRole("button", { name: "Next" }).click();
-  if (await present(page, "add-source")) { await at("Try a fix"); await page.locator("[data-tour=add-source]").click();
-    // the tour steps aside while the source is placed: pick the cabin bus, add a battery; the tour then asks to simulate again
-    await expect(page.locator(".driver-popover.sg-tour")).toBeHidden();
-    await page.locator('[data-tour-node="BB-CABIN-BUS"]').click();
-    await page.locator(".scrim .dialog").getByRole("button", { name: "Add source" }).click();
-    await at("Press Simulate again");
-    await page.locator("[data-tour=simulate]").click();
-    await at("The cabin bus has power");
-    await pop(page).getByRole("button", { name: "Next" }).click(); }
-  await at("Now your own wiring");
+  await at("Export the wiring manual");
   return seen;
 }
 
@@ -81,11 +64,10 @@ test("starts after the example opens; each step advances on the real action; Don
   await page.getByRole("button", { name: "Open the example project" }).click();
   await expect(page.locator(".node-card").first()).toBeVisible({ timeout: 20_000 });
   await expect(pop(page)).toBeVisible();
-  const total = (await present(page, "add-source")) ? 8 : 7;
-  await expect(count(page)).toHaveText(`1 of ${total}`);
+  await expect(count(page)).toHaveText("1 of 5");
   const seen = await walk(page);
-  console.log(`tour steps shown: ${seen.length} of 8${total < 8 ? " (Try a fix skipped: no add-source target)" : ""}`);
-  await expect(count(page)).toHaveText(`${total} of ${total}`);
+  expect(seen).toHaveLength(7);   // five steps; the card and the simulation result are second phases
+  await expect(count(page)).toHaveText("5 of 5");
   await pop(page).getByRole("button", { name: "Done" }).click();
   await expect(pop(page)).toHaveCount(0);
   await expect(page.locator(".driver-overlay")).toHaveCount(0);
@@ -98,11 +80,11 @@ test("Next moves on without the action, a card never opened is skipped, Skip end
   await expect(pop(page)).toHaveCount(0);
   await page.getByRole("button", { name: "Help" }).click();
   await page.getByRole("menuitem", { name: "Replay the tour" }).click();
-  await expect(title(page)).toHaveText("Your whole system, one picture");
+  await expect(title(page)).toHaveText("Colour by sub-system or zone");
   await pop(page).getByRole("button", { name: "Next" }).click();
-  await expect(title(page)).toHaveText("Click a component");
+  await expect(title(page)).toHaveText("Click a part for its details");
   await pop(page).getByRole("button", { name: "Next" }).click();
-  await expect(title(page)).toHaveText("What is wrong");
+  await expect(title(page)).toHaveText("Shift-click to follow a circuit");
   await pop(page).getByRole("button", { name: "Skip tour" }).click();
   await expect(pop(page)).toHaveCount(0);
   await expect(page.locator(".driver-overlay")).toHaveCount(0);
@@ -127,7 +109,7 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) for (const theme of ["light", 
     await openProject(page);
     await page.getByRole("button", { name: "Help" }).click();
     await page.getByRole("menuitem", { name: "Replay the tour" }).click();
-    const names: Record<number, string> = { 1: "1-diagram", 2: "2-component", 4: "4-issues", 6: "6-simulate", 7: "7-result" };
+    const names: Record<number, string> = { 1: "1-colour", 2: "2-component", 3: "3-shift-click", 4: "4-simulate", 5: "5-result" };
     await walk(page, async (n) => { await page.mouse.move(5, h - 5); await page.waitForTimeout(400); await page.screenshot({ path: path.join(OUT, `${names[n]}-${w}-${theme}.png`) }); });
     await pop(page).getByRole("button", { name: "Done" }).click();
   });

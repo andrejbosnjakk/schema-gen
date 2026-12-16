@@ -45,12 +45,12 @@ def err(r, code, status=None):
 def test_no_project_start(empty, home):
     assert empty.get("/api/health").json()["graphviz"].keys() >= {"found", "version", "message"}
     s = empty.get("/api/session").json()
-    assert s["project"] is None and s["recent"] == [] and s["tour_done"] is False and s["theme"] == "light"
+    assert s["project"] is None and s["recent"] == [] and s["tour_done"] is False and s["theme"] == "light" and s["shift_hint"] is False
     err(empty.get("/api/workspace"), "no-project")
-    assert empty.post("/api/settings", json={"tour_done": True, "theme": "dark"}).json() == {"ok": True}
+    assert empty.post("/api/settings", json={"tour_done": True, "theme": "dark", "shift_hint": True}).json() == {"ok": True}
     assert (home / "settings.json").is_file()
     s = empty.get("/api/session").json()
-    assert s["tour_done"] is True and s["theme"] == "dark"
+    assert s["tour_done"] is True and s["theme"] == "dark" and s["shift_hint"] is True   # the shift-click tip is shown once (1.3e)
 
 
 def test_open_example_copies_once(empty, home, monkeypatch):
@@ -76,7 +76,7 @@ def test_import_sheet_and_bad_files(empty):
 # ---------------------------------------------------------------- bad requests never crash
 @pytest.mark.parametrize("path,body", [
     ("/api/open", {"path": "C:/definitely/not/here"}), ("/api/open", {}), ("/api/open", {"x": 1}),
-    ("/api/settings", {"theme": "pink"}), ("/api/settings", {"nope": 1}), ("/api/settings", {"tour_done": "yes"}),
+    ("/api/settings", {"theme": "pink"}), ("/api/settings", {"nope": 1}), ("/api/settings", {"tour_done": "yes"}), ("/api/settings", {"shift_hint": 1}),
 ])
 def test_bad_session_requests(empty, path, body):
     r = empty.post(path, json=body)
@@ -139,6 +139,7 @@ def test_map_categories_and_view(ac, home):
     assert cat["systems"][0]["subs"][0] == {"key": "EPS-PWR", "name": "Power generation and storage"}
     assert [z["id"] for z in cat["zones"]] == ["CPT", "MOT", "WNG", "TAL"] and w["view"] == {"colour": "subsystem", "hint": False}
     assert c.post("/api/view", json={"colour": "zone"}).json() == {"colour": "zone", "hint": False}
+    assert c.get("/api/workspace").json()["view"]["colour"] == "zone"   # the cached workspace carries the view too (a reload)
     err(c.post("/api/view", json={"colour": "rainbow"}), "bad-request", 400)
     assert TestClient(create_app(d)).get("/api/workspace").json()["view"]["colour"] == "zone"   # a new session of the same project
     import json
@@ -204,6 +205,25 @@ def test_export_drawings(ac):
     assert r.status_code == 200, r.text
     files = r.json()["files"]
     assert "wiring-diagrams.pdf" in files and all((d / "out" / f).is_file() for f in files)
+
+
+def test_export_manual_and_review(ac):
+    """1.3e: the Export menu's first two items, the wiring manual and its review edition."""
+    c, d = ac
+    for kind, name in (("manual", "wiring-manual.pdf"), ("review", "wiring-manual-review.pdf")):
+        r = run_export(c, kind=kind)
+        assert r.status_code == 200, r.text
+        assert name in r.json()["files"] and (d / "out" / name).stat().st_size > 10_000
+
+
+def test_chapter_of_a_component(ac):
+    """The card's "Open its chapter in the manual (sheet n)": the sub-system drawing that shows it, opened in the viewer."""
+    c, _ = ac
+    ch = c.get("/api/chapter/CB-XPDR").json()
+    assert ch["scope"].startswith("subsystem:") and 1 <= ch["sheet"] <= ch["sheets"] and ch["title"]
+    v = c.get("/api/diagram", params={"scope": ch["scope"]}).json()
+    assert len(v["sheets"]) == ch["sheets"] and "XPDR" in v["sheets"][ch["sheet"] - 1]
+    err(c.get("/api/chapter/NOPE"), "not-found")
 
 
 # ---------------------------------------------------------------- speed
