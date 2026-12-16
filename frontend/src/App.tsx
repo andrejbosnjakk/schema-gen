@@ -2,14 +2,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { act, canRetry, get, post, say, upload } from "./api";
 import { CardDialog } from "./cards";
-import { Diagram, Legend, type Focus } from "./diagram/Diagram";
+import { CatLegend, Diagram, Legend, type Focus } from "./diagram/Diagram";
+import type { ColourBy } from "./diagram/category";
 import { Issues, SkeletonRows, Wires } from "./panels";
-import { SimSummary } from "./simulate";
+import { NeedSourceDialog, SimSummary } from "./simulate";
 import { classVoltage, SourceDialog } from "./source";
 import { Logo } from "./theme/icons";
 import { startTour, stopTour, Tour } from "./tour";
-import type { CardTarget, ExportResult, Health, Issue, Node, Overlay, Session, SimGroup, Wire, Workspace } from "./types";
-import { Glyph, MenuButton, Toasts, type Toast } from "./ui";
+import type { CardTarget, ExportStatus, Issue, NeedSource, Node, Overlay, Session, SimGroup, Wire, Workspace } from "./types";
+import { ExportProgress, Glyph, MenuButton, Toasts, type Toast } from "./ui";
+import { DiagramViewer } from "./viewer";
 
 type Theme = "light" | "dark";
 const SHEET = /\.(xlsx|csv)$/i;
@@ -22,18 +24,24 @@ export function App() {
   const [importing, setImporting] = useState<{ name: string; p: number } | null>(null);
   const [theme, setTheme] = useState<Theme>("light");
   const [toasts, setToasts] = useState<Toast[]>([]);
+  const [job, setJob] = useState<{ what: string; s: ExportStatus } | null>(null);   // the export running in the background
   const [issuesOpen, setIssuesOpen] = useState(true);
   const [wiresOpen, setWiresOpen] = useState(true);
   const [selWire, setSelWire] = useState<string | null>(null), [selIssue, setSelIssue] = useState<number | null>(null);
   const [reveal, setReveal] = useState<{ id: string; n: number } | null>(null);   // the Wires drawer scrolls to this wire
-  const [health, setHealth] = useState<Health | null>(null);
   const [focus, setFocus] = useState<Focus | null>(null);
+  const [mark, setMark] = useState<{ key: string; ids: string[] } | null>(null);   // a legend row's components, highlighted on the map
   const [card, setCard] = useState<CardTarget | null>(null);
+  const [picked, setPicked] = useState<string[]>([]);              // components shift-clicked on the map, in click order
+  const [diagram, setDiagram] = useState<{ scope: string; sheet: number } | null>(null);   // the scope the wiring diagram viewer shows, from its sheet
   const [simulating, setSimulating] = useState(false);
   const [sim, setSim] = useState<{ o: Overlay; stale: boolean } | null>(null);   // the simulation drawn on the diagram; stale after any edit
+  const [need, setNeed] = useState<NeedSource | null>(null);      // the pre-flight found no usable source: ask before simulating
+  const simOpt = useRef<{ batteries?: boolean; set?: Record<string, "on" | "off"> }>({});   // "Use the batteries in the sheet", the switches flipped
   const [simOpen, setSimOpen] = useState(true);                   // the summary panel: open after Simulate, a chip while a source is placed
   const [pick, setPick] = useState(false), [srcAt, setSrcAt] = useState<Node | null>(null);   // "+ Source": choosing the attach point, then the dialog
   const picker = useRef<HTMLInputElement>(null);
+  const wsRef = useRef(ws); wsRef.current = ws;
 
   const toast = useCallback((t: Omit<Toast, "id">) => {
     const id = Date.now() + Math.random();
@@ -45,8 +53,12 @@ export function App() {
     toast({ tone: "err", text: say(e), action: retry && canRetry(e) ? { label: "Retry", run: retry } : undefined }), [toast]);
 
   const applyTheme = (t: Theme) => { setTheme(t); document.documentElement.dataset.theme = t; };
-  const clearSel = () => { setSelWire(null); setSelIssue(null); setFocus(null); };
-  const show = (w: Workspace) => { setWs(w); clearSel(); setToasts([]); setIssuesOpen(true); setWiresOpen(true); setSim(null); setCard(null); setPick(false); setSrcAt(null); };
+  const clearSel = () => { setSelWire(null); setSelIssue(null); setFocus(null); setPicked([]); setMark(null); };
+  const [firstLine, setFirstLine] = useState(false);              // the one line shown the first time a project opens (view.hint)
+  const show = (w: Workspace) => {
+    setFirstLine(!w.view.hint);
+    if (!w.view.hint) post("/api/view", { hint: true }).catch(() => { /* shown again next time */ });
+    setWs(w); clearSel(); setToasts([]); setIssuesOpen(true); setWiresOpen(true); setSim(null); setCard(null); setDiagram(null); setPick(false); setSrcAt(null); setNeed(null); simOpt.current = {}; };
   /** An edit came back as a Workspace: swap it in without touching the view, and the simulation no longer matches it. */
   const edited = useCallback((w: Workspace) => { setWs(w); setSim((s) => s && { ...s, stale: true }); }, []);
 
@@ -58,7 +70,6 @@ export function App() {
     }, (e) => setFatal(say(e)));
   }, [fail]);
   useEffect(loadSession, [loadSession]);
-  useEffect(() => { get<Health>("/api/health").then(setHealth, () => { /* drawings stay enabled; the export reports its own error */ }); }, []);
 
   const open = useCallback((body: { path?: string; example?: boolean }) => {
     setBusy(true); setToasts([]);
@@ -94,25 +105,48 @@ export function App() {
   const closeProject = () => {
     stopTour();
     post("/api/close").then(() => get<Session>("/api/session")).then((s) => {
-      setSession(s); setWs(null); clearSel(); setToasts([]); setSim(null); setCard(null); setPick(false); setSrcAt(null);
+      setSession(s); setWs(null); clearSel(); setToasts([]); setSim(null); setCard(null); setDiagram(null); setPick(false); setSrcAt(null);
     }, (e) => fail(e, closeProject));
   };
   const removeRecent = (path: string) => {
     post("/api/recent/remove", { path }).then(() => setSession((s) => s && { ...s, recent: s.recent.filter((r) => r.path !== path) }), (e) => fail(e));
   };
 
+  /** Colour the map by sub-system or zone; remembered for this project. */
+  const colourBy = (c: ColourBy) => {
+    setMark(null); setWs((w) => w && { ...w, view: { ...w.view, colour: c } }); act("colour-" + c);
+    post("/api/view", { colour: c }).catch(() => { /* kept for this session */ });
+  };
   const toggleTheme = () => { const t = theme === "light" ? "dark" : "light"; applyTheme(t); post("/api/settings", { theme: t }).catch(() => { /* kept for this session */ }); };
 
-  const simulate = () => {
+  /** Simulate asks first: with nothing to power the system the server answers need_source and the dialog says why (no red map). */
+  const simulate = (opt: typeof simOpt.current = {}) => {
+    simOpt.current = { ...simOpt.current, ...opt };
     setSimulating(true);
-    post<Overlay>("/api/simulate").then((o) => { setSim({ o, stale: false }); setSimOpen(true); act("simulate-done"); },
-      (e) => fail(e, simulate)).finally(() => setSimulating(false));
+    post<Overlay | { need_source: NeedSource }>("/api/simulate", simOpt.current).then((o) => {
+      if ("need_source" in o) { setSim(null); setNeed(o.need_source); act("simulate-need"); return; }
+      setSim({ o, stale: false }); setSimOpen(true); act("simulate-done");
+    }, (e) => fail(e, () => simulate())).finally(() => setSimulating(false));
   };
+  const flip = (id: string, closed: boolean) => simulate({ set: { ...simOpt.current.set, [id]: closed ? "off" : "on" } });
+  /** "Add a source": + Source mode, with the sheet's batteries and the buses highlighted as the likely places. */
+  const addSourceFor = (n: NeedSource) => { setNeed(null); setMark({ key: "suggest", ids: n.suggest }); setPick(true); };
   const clearSim = () => { setSim(null); act("simulate-clear"); };
-  const exportAs = (kind: string, what: string) => {
-    toast({ tone: "info", text: `Exporting ${what.toLowerCase()}…` });
-    post<ExportResult>("/api/export", { kind }).then((r) => toast({ tone: "ok", text: `${what}: ${r.files.length} ${r.files.length === 1 ? "file" : "files"} saved.`,
-      action: { label: "Show folder", run: () => { post("/api/reveal", { path: r.folder }).catch((e) => fail(e)); } } }), (e) => fail(e, () => exportAs(kind, what)));
+  /** An export runs on the server as a job: start it, show its progress (the app stays usable), and say what it made when it is done. */
+  const exportAs = (kind: string, what: string, scope?: string) => {
+    post<ExportStatus>("/api/export", { kind, scope }).then(async (s0) => {
+      let s = s0;
+      while (s.state === "running") { setJob({ what, s }); await new Promise((r) => setTimeout(r, 500)); s = await get<ExportStatus>(`/api/export/${s.job}`); }
+      setJob(null);
+      if (s.state === "cancelled") toast({ tone: "info", text: `${what}: cancelled, nothing was saved.` });
+      else if (s.state === "failed") toast({ tone: "err", text: s.error || `${what} could not be saved.` });
+      else {
+        const files = s.files ?? [], show = () => { post("/api/reveal", { path: s.folder }).catch((e) => fail(e)); };
+        toast({ tone: "ok", text: `${what}: ${files.length} ${files.length === 1 ? "file" : "files"} saved.${s.failed.length ? ` ${s.failed.length} could not be drawn: ${s.failed.join(", ")}.` : ""}`,
+          action: { label: "Show folder", run: show } });
+        if (kind === "drawings") show();   // a long export: the folder opens by itself
+      }
+    }).catch((e) => { setJob(null); fail(e, () => exportAs(kind, what, scope)); });
   };
 
   /** Zoom to and pulse the objects a list of typed refs ("component:ID", "conductor:ID", "pin:ID/C/P") names. */
@@ -136,15 +170,36 @@ export function App() {
   const openWire = useCallback((id: string) => { setSelWire(id); setCard((c) => { if (!c) act("card-open"); return { type: "wire", id }; }); }, []);
   const showWire = (w: Wire) => { setSelIssue(null); setSelWire(w.id); setFocus({ ids: [w.a, w.b], wire: w.id, nonce: Date.now() }); };
   const pickWire = (w: Wire) => { showWire(w); act("wire-click"); };
+  const shiftTip = useRef(false);   // the shift-click tip comes once, with the first component card ever opened
   const openCard = useCallback((n: Node) => {
     if (pick) { setPick(false); setSrcAt(n); return; }
     setCard({ type: "component", id: n.id }); act("card-open");
-  }, [pick]);
+    if (!shiftTip.current && session && !session.shift_hint) {
+      shiftTip.current = true;
+      toast({ tone: "info", text: "Tip: Shift-click a part on the map to follow its circuit, then open the wiring diagram of what you picked." });
+      post("/api/settings", { shift_hint: true }).catch(() => { /* shown again next time */ });
+    }
+  }, [pick, session, toast]);
+  /** Shift-click: the first component is the one drawn; each next one must be wired to one already picked, so a pick can follow a chain
+   *  (battery, its breaker, the contactor behind it) to its end (D117, D127). Shift-clicking a pick again removes it and the picks only it
+   *  connected; the first one again starts over. Sources added in the app are not in the wire sheet, so they cannot be drawn. */
+  const togglePicked = useCallback((n: Node) => {
+    if (pick || wsRef.current?.sources.some((s) => s.id === n.id)) return;
+    if (!picked.length || picked[0] === n.id) { setPicked(picked.length ? [] : [n.id]); if (!picked.length) act("shift-pick"); return; }
+    const comps = wsRef.current?.components ?? [];
+    if (picked.includes(n.id)) { setPicked(chained(picked.filter((x) => x !== n.id), comps)); return; }
+    if (!picked.some((p) => wired(p, n.id, comps))) {
+      const to = picked.length === 1 ? comps.find((c) => c.id === picked[0])?.name ?? picked[0] : "the selection";
+      toast({ tone: "info", text: `${n.name} is not wired to ${to}.` }); return;
+    }
+    setPicked([...picked, n.id]);
+  }, [pick, picked, toast]);
+  const openDiagram = (scope: string, sheet = 1) => { setCard(null); setDiagram({ scope, sheet }); };
   const closeCard = useCallback(() => { setCard(null); act("card-close"); }, []);
   const saved = useCallback((w: Workspace, what: string) => { edited(w); setCard(null); act("card-close"); toast({ tone: "ok", text: what.startsWith("Removed") ? `${what}.` : `Saved ${what}.` }); }, [edited, toast]);
   const sourceAdded = useCallback((w: Workspace) => { edited(w); setSrcAt(null); act("source-added"); }, [edited]);
   const picking = pick || srcAt !== null;  // the tour steps aside while a source is being placed (docs/tour.md)
-  useEffect(() => { if (picking) setSimOpen(false); }, [picking]);
+  useEffect(() => { if (picking) setSimOpen(false); else setMark((m) => (m?.key === "suggest" ? null : m)); }, [picking]);
   useEffect(() => { act(picking ? "source-pick" : "source-pick-end"); }, [picking]);
   useEffect(() => {
     if (!pick) return;
@@ -164,7 +219,6 @@ export function App() {
     return () => document.removeEventListener("keydown", key);
   }, [busyKey]);  // eslint-disable-line react-hooks/exhaustive-deps
   // what the tour asks for (docs/tour.md): these send no action events, so the tour does not advance by itself
-  const wsRef = useRef(ws); wsRef.current = ws;
   useEffect(() => {
     const h = (e: Event) => {
       const { what, arg } = (e as CustomEvent<{ what: string; arg?: string }>).detail;
@@ -184,7 +238,9 @@ export function App() {
   const overlays = <>
     {dragging && <div className="drop-overlay" aria-hidden="true"><div className="drop-card anim-pop"><Glyph name="upload" size={24} /><strong>Drop to import the wire sheet</strong><span>.xlsx or .csv</span></div></div>}
     {importing && <ImportBar name={importing.name} p={importing.p} />}
-    <Toasts list={toasts} close={(id) => setToasts((l) => l.filter((t) => t.id !== id))} />
+    <Toasts list={toasts} close={(id) => setToasts((l) => l.filter((t) => t.id !== id))}>
+      {job && <ExportProgress what={job.what} s={job.s} cancel={() => { post(`/api/export/${job.s.job}/cancel`).catch((e) => fail(e)); }} />}
+    </Toasts>
     <Tour />
   </>;
 
@@ -196,53 +252,84 @@ export function App() {
     {filePicker}{overlays}
   </>;
 
-  const drawingsOff = health?.drawings?.available === false;
   const counts = ws ? { error: ws.issues.filter((i) => i.severity === "error").length, all: ws.issues.length } : null;
   return <div className="main">
     <header className="topbar">
       <div className="brand"><button className="btn btn-ghost btn-icon logo-btn" onClick={closeProject} aria-label="Back to the start screen" title="Back to the start screen"><Logo size={20} /></button><h1 className="project" title={ws?.project.root}>{ws ? ws.project.name : <span className="skeleton" style={{ width: 160, height: 14, display: "inline-block" }} />}</h1></div>
       <div className="actions">
-        <button className="btn" data-tour="import" onClick={() => picker.current?.click()}><Glyph name="upload" />Import</button>
-        <MenuButton label="Export" tour="export" items={[
-          { label: "Wire sheet", hint: "XLSX, your sheet written back", run: () => exportAs("wirelist", "Wire sheet") },
-          { label: "Wiring checklist", hint: "printable, per component", run: () => exportAs("pinout", "Wiring checklist") },
-          { label: "Fault sweep", hint: "HTML report", run: () => exportAs("faults", "Fault sweep") },
-          drawingsOff ? { label: "Harness drawings", hint: "needs Graphviz and WireViz", title: health?.drawings?.message, disabled: true, run: () => { /* not available */ } }
-            : { label: "Harness drawings", hint: "SVG", run: () => exportAs("drawings", "Harness drawings") }]} />
-        <button className="btn btn-primary" data-tour="simulate" onClick={simulate} disabled={!ws || simulating} aria-busy={simulating}>
+        <button className="btn" data-tour="import" onClick={() => picker.current?.click()} title="Import your wire sheet (.xlsx or .csv)"><Glyph name="upload" />Import</button>
+        <MenuButton label="Export" tour="export" tip="Save the wiring manual, the lists and the drawings as files" items={[
+          { label: "Wiring manual", hint: "PDF, by sub-system", run: () => exportAs("manual", "Wiring manual") },
+          { label: "Review edition", hint: "PDF with cover and open findings, to send for review", run: () => exportAs("review", "Review edition") },
+          { label: "Wire sheet", hint: "your sheet written back", run: () => exportAs("wirelist", "Wire sheet") },
+          { label: "Wiring checklist", hint: "print for reintegration: each wire under both ends", run: () => exportAs("pinout", "Wiring checklist") },
+          { label: "Overview", hint: "3-page PDF", run: () => exportAs("overview", "Overview") },
+          { label: "Fault sweep", hint: "what breaks if one part fails", run: () => exportAs("faults", "Fault sweep") },
+          { label: "Component diagrams", hint: "one PDF per component", run: () => exportAs("drawings", "Component diagrams") }]} />
+        <button className="btn btn-primary" data-tour="simulate" onClick={() => simulate()} disabled={!ws || simulating} aria-busy={simulating} title="Switch the power on and check every wire, breaker and bus">
           <Glyph name="play" />{simulating ? "Simulating…" : "Simulate"}</button>
-        {sim && <SimSummary o={sim.o} stale={sim.stale} open={simOpen} onOpen={setSimOpen} onGroup={pickGroup} onClear={clearSim} />}
+        {sim && <SimSummary o={sim.o} stale={sim.stale} open={simOpen} onOpen={setSimOpen} onGroup={pickGroup} onFlip={flip} onClear={clearSim} />}
         <span className="sep" aria-hidden="true" />
         <button className="btn btn-ghost btn-icon" onClick={toggleTheme} aria-label={theme === "light" ? "Switch to dark theme" : "Switch to light theme"} title={theme === "light" ? "Dark theme" : "Light theme"}>
           <Glyph name={theme === "light" ? "moon" : "sun"} /></button>
-        <MenuButton label="Help" icon="help" iconOnly tour="help" items={[{ label: "Replay the tour", run: startTour }]} />
+        <MenuButton label="Help" icon="help" iconOnly tour="help" items={[{ label: "Replay the tour", hint: "five steps on the example aircraft", run: startTour }]} />
       </div>
     </header>
     <div className="body">
       {issuesOpen && <Issues issues={ws?.issues ?? null} loading={busy} sel={selIssue} onPick={pickIssue} onClose={() => setIssuesOpen(false)} />}
       <main className="canvas" aria-busy={busy}>
-        {!issuesOpen && counts && <button className="issues-chip" onClick={() => setIssuesOpen(true)} data-tour="issues">
+        {!issuesOpen && counts && <button className="issues-chip" onClick={() => setIssuesOpen(true)} data-tour="issues" title="Show what is wrong in your wire sheet">
           {counts.error > 0 && <span className="dot error" aria-hidden="true" />}Issues <span className="count">{counts.all}</span></button>}
-        {ws && !busy ? <Diagram ws={ws} focus={focus} selWire={selWire} onCard={openCard} onWire={(id) => { if (!pick) openWire(id); }} onLink={(a, b) => { if (!pick) { setCard({ type: "link", id: a, to: b }); act("card-open"); } }} onClear={clearSel} overlay={sim} picking={pick} /> : <DiagramSkeleton />}
+        {ws && !busy ? <Diagram colourBy={ws.view.colour} mark={mark?.ids ?? null} ws={ws} focus={focus} selWire={selWire} picked={picked} onPick={togglePicked} onCard={openCard} onWire={(id) => { if (!pick) openWire(id); }} onLink={(a, b) => { if (!pick) { setCard({ type: "link", id: a, to: b }); act("card-open"); } }} onClear={clearSel} overlay={sim} picking={pick} /> : <DiagramSkeleton />}
         {ws && !busy && <div className="canvas-tools">
-          <button className="btn" data-tour="add-source" aria-pressed={pick} onClick={() => setPick((p) => !p)}><Glyph name="plus" />Source</button></div>}
+          <div className="seg" role="group" aria-label="Colour the map by" data-tour="colour-by"><span className="seg-label">Colour</span>
+            {([["subsystem", "Sub-system"], ["zone", "Zone"]] as const).map(([k, l]) => <button key={k} className="seg-btn" aria-pressed={ws.view.colour === k} onClick={() => colourBy(k)}
+              title={k === "zone" ? "Colour each part by the zone it is in" : "Colour each part by the sub-system it belongs to"}>{l}</button>)}</div>
+          <CatLegend ws={ws} by={ws.view.colour} mark={mark?.key ?? null} onMark={(key, ids) => { setMark(key === null ? null : { key, ids }); if (key !== null) act("legend-mark"); }} />
+          <button className="btn" data-tour="add-source" aria-pressed={pick} onClick={() => setPick((p) => !p)} title="Add a power source for the simulation (not written to your sheet)"><Glyph name="plus" />Source</button></div>}
+        {picked.length > 0 && !pick && !busy && <div className="sel-bar anim-pop" role="status">
+          <span>{(() => { const nm = ws?.components.find((c) => c.id === picked[0])?.name ?? picked[0];
+            return picked.length === 1 ? `${nm}: all wires · shift-click a highlighted component to narrow; keep going along the chain` : `${nm} to ${picked.length - 1} ${picked.length === 2 ? "component" : "components"}`; })()}</span>
+          <button className="btn btn-primary btn-sm" onClick={() => openDiagram(picked.length === 1 ? `component:${picked[0]}` : `selection:${picked.join(",")}`)}>Wiring diagram</button>
+          <button className="btn btn-sm" onClick={() => setPicked([])} title="Clear the selection">Clear</button></div>}
+        {firstLine && ws && !busy && !pick && !picked.length && <div className="first-line anim-pop" role="note" aria-label="How to start" style={issuesOpen ? undefined : { "--first-left": "136px" } as React.CSSProperties}>
+          <span>Colour by sub-system or zone · Click a part for its details · Shift-click to follow a circuit · Simulate to check power · Export the wiring manual</span>
+          <button className="btn btn-ghost btn-icon btn-sm" onClick={() => setFirstLine(false)} aria-label="Dismiss" title="Dismiss"><Glyph name="x" size={14} /></button></div>}
         {pick && <div className="pick-hint anim-pop" role="status"><Glyph name="plus" size={14} />Click a bus or component to attach the source<span className="kbd">Esc</span></div>}
       </main>
     </div>
     <Wires wires={ws?.conductors ?? null} legend={ws && !busy && <Legend palette={ws.palette} used={ws.edges.flatMap((e) => e.cls)} />} open={wiresOpen} loading={busy} sel={selWire} reveal={reveal} onPick={pickWire} onOpen={openWire}
            onToggle={() => setWiresOpen((o) => { if (!o) act("wires-open"); return !o; })} />
-    {card && ws && <CardDialog target={card} ws={ws} stale={!!sim?.stale} onClose={closeCard} onSwitch={setCard} onSaved={saved} onError={fail} />}
+    {card && ws && <CardDialog target={card} ws={ws} stale={!!sim?.stale} assumed={!!sim?.o.assumed} onClose={closeCard} onSwitch={setCard} onSaved={saved} onError={fail} onDiagram={openDiagram} />}
+    {diagram && <DiagramViewer scope={diagram.scope} sheet={diagram.sheet} onClose={() => setDiagram(null)} onSave={() => exportAs("diagram", "Wiring diagram", diagram.scope)} />}
+    {need && <NeedSourceDialog n={need} onClose={() => { setNeed(null); act("simulate-cancel"); }} onAdd={() => addSourceFor(need)} onBatteries={() => { setNeed(null); simulate({ batteries: true }); }} />}
     {srcAt && ws && <SourceDialog at={srcAt} volt={classVoltage(ws, srcAt.id)} onClose={() => setSrcAt(null)} onSaved={sourceAdded} onError={fail} />}
     {filePicker}{overlays}
   </div>;
 }
 
+/** Whether a and b are wired to each other (either one's peers name the other). */
+function wired(a: string, b: string, comps: Node[]): boolean {
+  const pa = comps.find((c) => c.id === a)?.peers ?? [], pb = comps.find((c) => c.id === b)?.peers ?? [];
+  return pa.includes(b) || pb.includes(a);
+}
+
+/** The picks still joined to the first one through other picks, in click order (removing a link of a chain drops what hung on it, D127). */
+function chained(ids: string[], comps: Node[]): string[] {
+  if (!ids.length) return ids;
+  const keep = new Set([ids[0]]);
+  for (let grown = true; grown;) { grown = false; for (const x of ids) if (!keep.has(x) && [...keep].some((k) => wired(k, x, comps))) { keep.add(x); grown = true; } }
+  return ids.filter((x) => keep.has(x));
+}
+
 function Start({ session, onExample, onRecent, onRemove, onPick }: { session: Session; onExample: () => void; onRecent: (p: string) => void; onRemove: (p: string) => void; onPick: () => void }) {
   return <div className="start">
+    <div className="start-grid">
+    <div className="start-brand">
+      <Motif />
+      <h1><Logo size={26} />schemagen</h1>
+    </div>
     <div className="start-col">
-      <Logo size={40} />
-      <h1>schemagen</h1>
-      <p className="lede">Drop your wire sheet to see the whole system as one diagram, and what is wrong with it.</p>
       <button className="btn btn-primary btn-lg" onClick={onExample}>Open the example project</button>
       <div className="or" aria-hidden="true"><span>or</span></div>
       <div className="dropzone" onClick={onPick} role="button" tabIndex={0} aria-label="Import your wire sheet (.xlsx or .csv)"
@@ -258,7 +345,22 @@ function Start({ session, onExample, onRecent, onRemove, onPick }: { session: Se
         </button><button className="btn btn-ghost btn-icon btn-sm r-remove" onClick={() => onRemove(r.path)} aria-label={`Remove ${r.name} from the list`} title="Remove from the list"><Glyph name="x" size={14} /></button></li>)}</ul>
       </section>}
     </div>
+    </div>
   </div>;
+}
+
+/** The start screen's picture, in the app's own symbols: wires joining at a splice, a breaker, and the loads they feed. */
+function Motif() {
+  return <svg className="motif" viewBox="0 0 440 96" role="presentation" aria-hidden="true" focusable="false">
+    <g className="m-wire"><path d="M8 16H84Q96 16 96 28V36Q96 48 108 48" /><path d="M8 80H84Q96 80 96 68V60Q96 48 108 48" /><path d="M8 48H108" /></g>
+    <path className="m-main" d="M112 48H196M240 48H300" />
+    <g className="m-wire"><path d="M300 48H332Q344 48 344 36V28Q344 16 356 16H426" /><path d="M300 48H332Q344 48 344 60V68Q344 80 356 80H426" /><path d="M300 48H426" /></g>
+    <path className="m-main" d="M300 48H340" />
+    <circle className="m-splice" cx="110" cy="48" r="5" />
+    <circle className="m-term" cx="199" cy="48" r="3.5" /><circle className="m-term" cx="237" cy="48" r="3.5" /><path className="m-blade" d="M201 46L230 31" />
+    <circle className="m-splice" cx="300" cy="48" r="5" />
+    {[16, 48, 80].map((y) => <g key={y}><circle className="m-term" cx="430" cy={y} r="3.5" /><circle className="m-term" cx="4" cy={y} r="3.5" /></g>)}
+  </svg>;
 }
 
 function ImportBar({ name, p }: { name: string; p: number }) {

@@ -7,7 +7,7 @@ from typing import Any
 
 from ..core.net import NodeKey
 from .geometry import Geometry, Scene
-from .scope import members
+from .scope import gauge, members
 
 Entry = tuple[str, str, str, str, str, str]  # conductor id, end, end (sorted pin refs), label, gauge, colour
 
@@ -62,27 +62,34 @@ def scene_netlist(sc: Scene) -> set[Entry]:
 def expected(st: Any, sc: Scene) -> set[Entry]:
     """From the model: every conductor on a node the scope's drawing must show, with its two ends. The nodes are found
     independently of the scene builder (a breadth-first closure over core/net.py nodes from the scope's pins, through
-    splice and harness pins); for a connection, whose runs are filtered by where they lead, the scene's own nodes."""
+    splice and harness pins); for a connection or a selection of several, whose runs are filtered by where they lead, the scene's own nodes."""
     ctx, net, conds = st.ctx, st.ctx.net, st.m.conductors
-    if sc["scope"]["kind"] == "connection":
+    if members(st, sc["scope"])[1]:      # runs filtered by where they lead (a connection, a selection of several): the scene's own nodes
         node_of = {ctx.ref(conds[i].end(e)): net.node(i, e) for i in range(len(conds)) for e in (1, 2)}
         nodes = {node_of[p["anchor"]] for it in sc["items"] for b in it["blocks"] for p in b["pins"] if p["anchor"] in node_of}
     else:
         S, _ = members(st, sc["scope"])
         start = {net.node(i, e) for c in S for i, e in net.by_dev[c.raw]}
-        nodes, todo = set(start), deque(start)
+        key = sc["scope"]["ids"][0] if sc["scope"]["kind"] == "subsystem" else ""
+        stop = {i for c in S if key and key in c.power for i, _ in net.by_dev[c.raw] if conds[i].owner != key}  # a distribution sheet: what a hub feeds is a flag
+        nodes, todo, walked = set(start), deque(start), set(start)
         while todo:
             n: NodeKey = todo.popleft()
             for j, k in net.at[n]:
+                if j in stop: continue
                 far = net.node(j, 3 - k)
                 if far not in nodes:
                     nodes.add(far)
-                    if net.role(conds[j].end(3 - k).device) in ("splice", "harness"): todo.append(far)
+                    if net.role(conds[j].end(3 - k).device) in ("splice", "harness"): todo.append(far); walked.add(far)
+        for n in walked:  # a breaker or fuse a drawn wire reaches is drawn with both sides (D126)
+            for j, k in net.at[n]:
+                d = conds[j].end(3 - k).device
+                if j not in stop and net.role(d) == "breaker": nodes.update(net.node(i, e) for i, e in net.by_dev[d])
     out: set[Entry] = set()
     for i, c in enumerate(conds):
         if net.node(i, 1) in nodes or net.node(i, 2) in nodes:
             a, b = sorted((ctx.ref(c.from_), ctx.ref(c.to)))
-            out.add((c.id, a, b, c.label, c.gauge, c.colour_code or c.colour))
+            out.add((c.id, a, b, c.label, gauge(c.gauge), c.colour_code or c.colour))
     return out
 
 
@@ -91,6 +98,27 @@ def diff(got: set[Entry], want: set[Entry]) -> list[str]:
     return sorted([f"missing: {fmt(e)}" for e in want - got] + [f"extra: {fmt(e)}" for e in got - want])
 
 
+def table(g: Geometry, wid: dict[str, str] | None = None) -> list[str]:
+    """Differences between the wire tables and the netlist of the drawing: every conductor drawn as a wire or a flag has one row in all (same conductor,
+    label, gauge, colour and both ends), under a sheet that draws it; the conductors only a summary flag stands for have none. wid: conductor -> the Wire ID
+    a row shows in place of the label (the manual's tables)."""
+    out: list[str] = []
+    sheets: list[Any] = list(g["sheets"])
+    if not any("table" in sh for sh in sheets): return out      # a geometry without tables (hand-made)
+    rows = [(sh["n"], r) for sh in sheets if "table" in sh for r in sh["table"]["rows"]]
+    ids = [r["id"] for _, r in rows]
+    out += [f"table row {i} twice" for i in sorted({i for i in ids if ids.count(i) > 1})]
+    got = {(r["id"], *sorted((r["a"], r["b"])), r["label"], r["gauge"], r["colour"]) for _, r in rows}
+    shown = {f["model"].removeprefix("conductor:") for sh in sheets for f in sh["flags"] if not f.get("covers")}
+    summ = {f["id"] for sh in sheets for f in sh["flags"] if f.get("covers")}
+    shown |= {w["model"].removeprefix("conductor:") for sh in sheets for w in sh["wires"] if w["a"] not in summ and w["b"] not in summ}
+    behind = {c["id"] for sh in sheets for f in sh["flags"] for c in f.get("covers") or []} - shown   # only a summary flag speaks of them (D116)
+    want = {(e[0], e[1], e[2], (wid or {}).get(e[0], e[3]), *e[4:]) for e in netlist(g) if e[0] not in behind}
+    out += [f"table {d}" for d in diff(got, want)]  # type: ignore[arg-type]
+    return out
+
+
 def roundtrip(st: Any, sc: Scene, g: Geometry) -> list[str]:
-    """Differences between what the geometry draws and what the model says for the scene's scope; [] = identical."""
-    return diff(netlist(g), expected(st, sc))
+    """Differences between what the geometry draws and what the model says for the scene's scope; [] = identical. Includes the wire tables."""
+    wid = {x["model"].removeprefix("conductor:"): x["wire_id"] for x in [*sc["wires"], *sc["flags"]] if x.get("wire_id")}  # type: ignore[misc]
+    return diff(netlist(g), expected(st, sc)) + table(g, wid)

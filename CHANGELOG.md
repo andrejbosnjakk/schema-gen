@@ -1,11 +1,130 @@
 # Changelog
 
-## 1.1.0 (in progress, branch dev/1.1)
+## 1.3.0-rc1 (release candidate, branch dev/1.3): a simpler app
 
-Real wiring drawings, made by schemagen itself (decision D106). Planned, not done: the drawing engine in
-`schemagen/drawing/` (geometry JSON, SVG in the app, SVG and PDF export, A3 / A4 sheets with a title block, a netlist
-round trip as the accuracy check). WireViz is now an optional extra (done, D107). On the branch so far
-(commit 0113927):
+- Colour the map by sub-system or by zone (Colour: Sub-system | Zone, remembered per project): one hue per system, its sub-systems
+  as steps of it, a categorical colour per zone; no sub-system or zone: grey and dashed. Key opens the colour key with counts;
+  a row highlights its parts. The card shows the part's sub-system and zone. During a simulation only the stripe stays.
+- Simulate asks first: a pre-flight finds the sources it may use (batteries with part data, sources added with + Source, DC/DC
+  converters whose input is powered). With none: "Nothing can power this system yet", one sentence why, and Add a source, Use the
+  batteries in the sheet (results marked assumed) or Cancel. Red is only for real faults; unpowered parts are grey and dashed,
+  grouped by cause ("14 parts unpowered: the AVIONICS switch is open"). The summary lists the switch and relay positions; each
+  can be flipped.
+- Cards are read-only (D131): the footer names the rows to edit in your wire sheet. `POST /api/component/{id}` and
+  `POST /api/wire/{id}` are gone.
+- Export menu in the order of use with one plain line each, starting with the wiring manual and its review edition. A component
+  card opens its chapter of the manual at its sheet. The first open of a project shows one line on how to start; the shift-click
+  tip comes once; the tour is five steps.
+
+## 1.3.0-beta2 (pre-release, branch dev/1.3): the review edition of the wiring manual
+
+- `schemagen draw <project> --manual --edition review` writes `wiring-manual-review.pdf`: cover with the source file's hash and
+  the scope line, how to read, zones, power distribution, sub-systems in `systems:` order, to be assigned, zone crossings and
+  open findings, bookmarked per part, chapter and sheet, every page numbered in its chapter and in the book (docs/subsystems.md).
+- No dangling terminals: `check-drawings` reports a terminal with no wire and no dashed lead. Fixed on the way: relay coils on a
+  distribution sheet lost their flag, a harness connector's two halves could be split over two strip sheets, parts that no bus
+  reaches were dropped from a distribution sheet.
+- Every off-sheet flag names a drawing: a flag to a splice, a harness or a hub falls back to the sub-system of the wires there;
+  a switch, relay or fuse of no sub-system is drawn with the sub-system owning most of its wires (D130).
+- The scene check compares a distribution sheet with what it is meant to show (it stops at the loads' sub-systems) and a
+  wire table row with its printed Wire ID.
+- The trunk to a shared splice (power or return) belongs to the sub-system with the most legs on it; ties: the first leg in the
+  wire list (D129). A wire straight between two devices of two sub-systems stays `owner-ambiguous`.
+- Example aircraft: map light circuit (W141-W145, a pin wired on one side only) and a battery temperature sensor (W146, W147), a second ELT return
+  (W148) and a dimmer link between two sub-systems (W149).
+
+## 1.3.0-beta1 (pre-release, branch dev/1.3): sub-systems, disconnects and bundle labels
+
+A wiring diagram manual instead of a drawing per component (D120). Part A, the model:
+
+- Components tab in the readable sheet (Device, an ID column, System, Sub-system, Zone, Ref; `readable.components` names the
+  tab): blank columns are filled from the component ID `SYS-SUB-ZONE-CODE-Name`, configured names read as codes
+  (`systems:`), placeholders such as `???` are blanks. Without the tab the section title rows stay the sub-systems (with a
+  warning); with it they are headers only (D123).
+- Every wire gets an owner sub-system (D121), every wire row a bundle (the run inside one zone between disconnects; `bundles:`
+  splits a zone), every harness connector half the zone it faces (`disconnects:` or derived), every wire a Wire ID
+  `{bundle}-{subsystem}-{number}-{gauge}` (`labels.scheme`, `labels.gauge_codes`; D122). Optional Subsystem and Bundle columns
+  in the wire sheet override.
+- `components:` in schemagen.yml: a team's component list read as it is (`list`, `skip`), and your own file that wins (`mine`;
+  Component and Zone columns are enough, `CPT - Cockpit` reads as CPT). Near matches are reported with their candidates (D124).
+- New rules: `component-unassigned`, `component-id-mismatch`, `owner-ambiguous`, `zone-crossing`, `wire-id-provisional`,
+  `wire-id-duplicate`, `printed-label-changed`, `disconnect-zone-mismatch`. `gauge-tbd` accepts mm² and named cable types.
+- The wiring manual (part B, first step): `schemagen draw <project> --manual` writes `wiring-manual.pdf`, a drawing per sub-system
+  (`subsystem:<key>`, then `subsystem:unassigned` for equipment without one) with the symbol sheet and contents first and a PDF
+  bookmark per sub-system. Off-sheet flags lead to the far end's sub-system drawing; the wire tables give the printed Wire ID.
+- Zone boundaries in the manual: a dashed line through every disconnect between two zones, with the zone codes at the top; parts
+  drawn on the wrong side are named in the sheet's notes (D125).
+- Shift-click on the map follows a chain: each pick may be wired to any earlier one (battery, its breaker, the contactor behind it),
+  and `selection:` with several picks draws the wiring between them; removing a link drops the picks that hung on it (D127).
+- Power distribution (1.3b, D126): source feeders, bus and strip links, bus-to-breaker wires and the coil feeds of the relays on
+  them belong to the sub-system of the bus they feed; that sub-system's drawing is a one-line diagram, a sheet per bus with its
+  feed on the left and a row per breaker ending in a flag to the load's sub-system. Elsewhere a breaker is drawn with both sides,
+  its line side a flag to the bus's sheet. A long breaker name goes on to a second line. `sim.not_sources` also excludes
+  lamps, LEDs, lights and indicators ("battery fault LED" is not a battery).
+- Pass-throughs (D128): `pass_throughs:` names feed-throughs between two zones with no connector (a firewall grommet), `open: true`
+  for zones with no wall between them. Wires through one are no zone crossing and lie in its bundle; the drawings mark a closed one
+  on the wire.
+- Zone pages in the manual (1.3b): a zone map after the contents (the zones in plan view, nose left, each pair joined by a disconnect
+  or a pass-through numbered and named in a table; `zones: xy` places them), the disconnect table (zone of each half, pins used and
+  spare, bundles on each side, sub-systems through it) with the pass-throughs and their wires, and "Zone crossings to resolve" at
+  the end.
+- `schemagen labels <project> --printed [LABEL ...]` marks Wire IDs as printed.
+- One run walk for drawings and ownership (`Net.runs`). Model schema 0.6.
+- The example aircraft has a Components tab, four zones, a third disconnect (tail), a cockpit split into two bundles and a
+  planted case for each new rule (examples/aircraft/README.md); 139 wires.
+
+## 1.2.0-rc1 (pre-release, branch dev/1.2-overview)
+
+Release candidate for 1.2: everything below 1.2.0-dev, plus:
+
+- Shift-click draws one component's wiring (D117): the first shift-click picks the component, the components its wires
+  land on are outlined and every other card is faded; a shift-click on an unwired one says so instead of adding it. One
+  pick draws all its wiring; more picks narrow it to its wires to those (`selection:A,B` = A's runs to B).
+- Wire tables list only what the sheet draws as a wire or a flag; the wires behind a `+ N more wires on <bus>` flag are
+  listed on the bus's own drawing (D116).
+- Assurance report (D118): the diagrams export writes `assurance.html`, layer by layer: the sheet's own rules, datasheet
+  coverage (wire ends on pins a card describes), the scenarios and fault sweep with every assumed value, the build check.
+  New rules `pin-not-in-part` (connectors a card marks `complete: true`) and `pin-type-clash` (swapped CAN lines, CAN on
+  power or ground). `schemagen check` prints the datasheet coverage line.
+- Overview: the wires that cross most are routed again once everything is placed (D119), 15 to 25 % fewer crossings on a
+  real project at the same page size.
+- Readable sheets: a part's kind comes from its name before any trailing `(notes)`; `breaker` and `fuse` count anywhere in
+  the name; a gauge naming a bus, strip or bar (`bus strip`) is a link, not a wire. Narrower flags keep more drawings as a
+  connected net instead of terminal strips.
+- Start screen in two columns, without the tagline.
+- The desktop app no longer flashes a console window on start (Graphviz check) or when a project opens (git history).
+- CI green again: JSON schemas regenerated, two end-to-end races and a slow export test fixed.
+
+## 1.2.0-dev (pre-release, branch dev/1.2)
+
+Reliable drawings. A preview for trying the app; the drawings are a review draft, not a wiring set. Contains all of 1.1.
+
+- The overview is one PDF of three pages made by one engine: power distribution, CAN network, all wires (Export > Overview,
+  `overview.pdf`; Wiring diagrams writes it too). Every wire carries its label next to its own wire and no other; a breaker
+  terminal that has no wire says `LINE: not in wire list` instead of drawing a stub. `check-drawings` reads `overview.pdf` page by
+  page against the wire list. Known: in dense bundles a few wires (the fixture's jumper; 30 of 800 on the real project) find
+  no room for their label.
+- Export runs as a background job: progress bar, Cancel, the folder opens when done. One drawing that fails is listed
+  and the rest complete; drawings stream to disk instead of being held in memory.
+- `schemagen check-drawings <project> <pdf folder>`: an independent verifier that reads the PDFs back (no drawing-engine
+  code) and compares every wire, pin, gauge, colour, junction, wire-table row and off-sheet flag with the wire list.
+- Components that do not fit one sheet are drawn as terminal strips: one stub and flag per wire, no routing across the
+  sheet. Boxes and flags show the Name column; flags name the far drawing and sheet.
+- Title block: source file name and content hash, `revision:` and `date:` from schemagen.yml. Output is deterministic.
+- Faster drawing (text-width cache, routing memo, one layout per page).
+- Text is wrapped instead of cut (the verifier reports any text ending in `..`); a flag that names several far sheets gets
+  one sheet per flag; the wire table is printed once per drawing, its rows under the first sheet that draws each wire.
+- The book starts with a contents page (name, id, sheets, start page) that the verifier checks against the book.
+- The verifier has mutation tests for wrapped cells and the contents page.
+- The installer workflow builds `dev/1.2*` branches and `v*` tags; a `v*` tag publishes the installer as a GitHub release
+  (pre-release when the tag has a "-"). The start screen shows a small wire-and-breaker picture and a one-line statement.
+- Known open: sheet counts are above target.
+
+## 1.1.0 (merged into 1.2; branch dev/1.1, never released separately)
+
+Real wiring drawings, made by schemagen itself (decision D106): the drawing engine in `schemagen/drawing/` (geometry JSON,
+SVG in the app, SVG and PDF export, A3 / A4 sheets with a title block, a netlist round trip as the accuracy check).
+WireViz is an optional extra (D107). Merged into `dev/1.2` (merge 92444f9). What the branch added:
 
 - The map labels a line with its wire count ("6 wires"); a single wire shows its own label. Hovering a card lights its
   power circuit. The per-wire menu on edges is gone.
@@ -13,7 +132,10 @@ round trip as the accuracy check). WireViz is now an optional extra (done, D107)
   pin table. This first version is not the planned engine.
 - A line with several wires opens a connection card.
 - "Save as PDF" prints the card's drawing as a sheet with a title block.
-- Not yet verified: the Playwright suite and printing in the desktop window.
+- The app uses the drawing engine: "Wiring diagram" on the component and connection cards, and shift-click on the map
+  (a selection bar), open a viewer (zoom, pan, sheets) with "Save as PDF" (`GET /api/diagram`). Export "Wiring diagrams"
+  writes a PDF per component and one book with the symbol sheet; it no longer needs Graphviz or WireViz (D113). The
+  print sheet of the cards is gone.
 
 ## 1.0.0
 

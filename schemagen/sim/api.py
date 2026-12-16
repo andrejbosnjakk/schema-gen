@@ -115,6 +115,12 @@ def _drop(r: Result, node: str, adj: dict[str, list[str]], targets: set[str]) ->
 
 def operating_point(m: Model, cfg: Any = None, scenario: dict[str, Any] | None = None, measured: dict[str, float] | None = None,
                     ctx: Ctx | None = None) -> OpPoint:
+    return run(m, cfg, scenario, measured, ctx)[0]
+
+
+def run(m: Model, cfg: Any = None, scenario: dict[str, Any] | None = None, measured: dict[str, float] | None = None,
+        ctx: Ctx | None = None) -> tuple[OpPoint, SimModel]:
+    """The operating point and the circuit it was solved on (the app explains unpowered parts from the circuit)."""
     t = time.perf_counter()
     sm = build(m, cfg, measured, scenario, ctx)
     try: r = sm.circuit.solve()
@@ -123,7 +129,7 @@ def operating_point(m: Model, cfg: Any = None, scenario: dict[str, Any] | None =
     op = _summarise(sm, r, str((scenario or {}).get("scenario", "default")), time.perf_counter() - t)
     if scenario: op.expectations = expectations(op, sm, scenario.get("expect") or {})
     if not r.converged and not op.message: op.message = "did not converge"
-    return op
+    return op, sm
 
 
 def expectations(op: OpPoint, sm: SimModel, exp: dict[str, Any]) -> list[dict[str, Any]]:

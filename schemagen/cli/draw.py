@@ -32,19 +32,51 @@ def coverage(pr, drawings):
 
 def draw_scope(config, scope, sheet="A3", output=None):
     """One drawing of a scope with the built-in engine (docs/drawing-model.md); WireViz is not needed. Returns the exit code."""
-    import datetime
     from pathlib import Path
     from ..app.server import State
     from ..drawing import checks
-    from ..drawing.engine import draw as render, export
+    from ..drawing.engine import draw as render, export, meta, stem
     st = State(config)
-    g = render(st, scope, sheet, dict(date=datetime.date.today().isoformat(), drawn_by="schemagen", source=Path(config).name))
-    out = Path(output) if output else st.cfg.out / (scope.replace(":", "-").replace("~", "_").replace(",", "+") + ".pdf")
+    if scope == "overview":      # one sheet of the size the content needs (drawing/overview.py); --sheet does not apply
+        from ..drawing.overview import draw as overview
+        g = overview(st, meta(st.cfg))
+    else: g = render(st, scope, sheet, meta(st.cfg))
+    out = Path(output) if output else st.cfg.out / (stem(scope) + ".pdf")
     out.parent.mkdir(parents=True, exist_ok=True)
     files = export(g, out)
     r = checks.report(g)
-    print(f"{scope}: {len(g['sheets'])} sheet(s) {sheet}, {r['crossings']['total']} crossing(s), {len(r['findings'])} layout finding(s)")
+    print(f"{scope}: {len(g['sheets'])} sheet(s) {g['sheets'][0]['size']}{' mm' if scope == 'overview' else ''},{r['crossings']['total']} crossing(s), {len(r['findings'])} layout finding(s)")  # noqa: E501
     for f in files: print(f"wrote {f}")
+    return 0
+
+
+def draw_manual(config, output=None):
+    """The wiring manual (D120): a drawing per sub-system, one bookmarked PDF. Returns the exit code."""
+    import time
+    from pathlib import Path
+    from ..app.diagrams import export_manual, manual_scopes
+    from ..app.server import State
+    st = State(config)
+    out = Path(output) if output else st.cfg.out
+    t = time.perf_counter()
+    files, failed = export_manual(st, out, lambda n, N, cur: print(f'{n}/{N} {cur}', file=sys.stderr) if not n % 10 else None)
+    import re
+    pages = max(map(int, re.findall(rb"/Count (\d+)", (out / "wiring-manual.pdf").read_bytes())), default=0)  # the page tree (an outline counts less)
+    print(f"wiring manual: {len(manual_scopes(st))} sub-system drawing(s), {pages} pages, {time.perf_counter() - t:.0f} s -> {out / 'wiring-manual.pdf'}")
+    for f in failed: print("could not be drawn:", f, file=sys.stderr)
+    return 1 if failed else 0
+
+
+def draw_review(config, output=None):
+    """The review edition of the wiring manual (1.3d): <out>/wiring-manual-review.pdf. Returns the exit code."""
+    import time
+    from pathlib import Path
+    from ..app.diagrams import export_review
+    from ..app.server import State
+    st = State(config)
+    t = time.perf_counter()
+    p, pages = export_review(st, Path(output) if output else st.cfg.out, lambda n, N, cur: print(f'{n}/{N} {cur}', file=sys.stderr) if not n % 10 else None)
+    print(f"wiring manual, review edition: {pages} pages, {time.perf_counter() - t:.0f} s -> {p}")
     return 0
 
 

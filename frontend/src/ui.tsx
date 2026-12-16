@@ -1,11 +1,12 @@
 // Small shared pieces: UI glyphs, a menu button, toasts, a dialog.
 import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import type { ExportStatus } from "./types";
 
 const G: Record<string, ReactNode> = {
   plus: <path d="M8 3.5v9M3.5 8h9" />, minus: <path d="M3.5 8h9" />,
   fit: <path d="M3 6V3h3M10 3h3v3M13 10v3h-3M6 13H3v-3" />,
-  down: <path d="M4.5 6.5 8 10l3.5-3.5" />, up: <path d="M4.5 9.5 8 6l3.5 3.5" />, left: <path d="M9.5 4.5 6 8l3.5 3.5" />,
+  down: <path d="M4.5 6.5 8 10l3.5-3.5" />, up: <path d="M4.5 9.5 8 6l3.5 3.5" />, left: <path d="M9.5 4.5 6 8l3.5 3.5" />, right: <path d="M6.5 4.5 10 8l-3.5 3.5" />,
   sun: <><circle cx="8" cy="8" r="2.75" /><path d="M8 1.75v1.5M8 12.75v1.5M1.75 8h1.5M12.75 8h1.5M3.6 3.6l1 1M11.4 11.4l1 1M3.6 12.4l1-1M11.4 4.6l1-1" /></>,
   moon: <path d="M12.9 9.8A5.25 5.25 0 0 1 6.2 3.1a5.25 5.25 0 1 0 6.7 6.7Z" />,
   help: <><circle cx="8" cy="8" r="6.25" /><path d="M6.3 6.3a1.8 1.8 0 1 1 2.4 1.7c-.5.2-.7.6-.7 1.1v.3" /><circle cx="8" cy="11.4" r=".4" fill="currentColor" /></>,
@@ -20,8 +21,8 @@ export function Glyph({ name, size = 16 }: { name: keyof typeof G | string; size
 }
 
 /** A button that opens a small menu; closes on a pick, Escape or a click elsewhere. */
-export function MenuButton({ label, icon, items, tour, align = "right", iconOnly }: {
-  label: string; icon?: string; items: { label: string; hint?: string; run: () => void; disabled?: boolean; title?: string }[]; tour?: string; align?: "left" | "right"; iconOnly?: boolean }) {
+export function MenuButton({ label, icon, items, tour, align = "right", iconOnly, tip }: {
+  label: string; icon?: string; items: { label: string; hint?: string; run: () => void; disabled?: boolean; title?: string }[]; tour?: string; align?: "left" | "right"; iconOnly?: boolean; tip?: string }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null), id = useId();
   useEffect(() => {
@@ -41,7 +42,7 @@ export function MenuButton({ label, icon, items, tour, align = "right", iconOnly
   return (
     <div className="menu-wrap" ref={box}>
       <button className={iconOnly ? "btn btn-ghost btn-icon" : "btn"} aria-haspopup="menu" aria-expanded={open} aria-controls={id} data-tour={tour}
-              onClick={() => setOpen((o) => !o)} aria-label={iconOnly ? label : undefined} title={iconOnly ? label : undefined}>
+              onClick={() => setOpen((o) => !o)} aria-label={iconOnly ? label : undefined} title={tip ?? (iconOnly ? label : undefined)}>
         {icon && <Glyph name={icon} />}{!iconOnly && <>{label}<Glyph name="down" size={14} /></>}
       </button>
       {open && <div className={`menu anim-pop ${align}`} role="menu" id={id} aria-label={label}>
@@ -53,13 +54,23 @@ export function MenuButton({ label, icon, items, tour, align = "right", iconOnly
 }
 
 export interface Toast { id: number; tone: "info" | "ok" | "err"; text: string; action?: { label: string; run: () => void } }
-export function Toasts({ list, close }: { list: Toast[]; close: (id: number) => void }) {
+export function Toasts({ list, close, children }: { list: Toast[]; close: (id: number) => void; children?: ReactNode }) {
   return <div className="toasts" role="status" aria-live="polite">
+    {children}
     {list.map((t) => <div key={t.id} className={`toast anim-pop ${t.tone}`}>
       <span className="toast-text">{t.text}</span>
       {t.action && <button className="btn btn-sm" onClick={() => { close(t.id); t.action!.run(); }}>{t.action.label}</button>}
       <button className="btn btn-ghost btn-icon btn-sm" onClick={() => close(t.id)} aria-label="Dismiss"><Glyph name="x" size={14} /></button>
     </div>)}
+  </div>;
+}
+
+/** The running export: what, how far (n of N drawings, the one being drawn), and Cancel. */
+export function ExportProgress({ what, s, cancel }: { what: string; s: ExportStatus; cancel: () => void }) {
+  return <div className="toast export-progress">
+    <span className="toast-text">{what}{s.N > 1 ? `: ${s.n} of ${s.N}${s.current ? ` (${s.current})` : ""}` : "…"}
+      <span className={`bar${s.N > 1 ? "" : " indeterminate"}`}><span style={s.N > 1 ? { width: `${(100 * s.n) / s.N}%` } : undefined} /></span></span>
+    <button className="btn btn-sm" onClick={cancel}>Cancel</button>
   </div>;
 }
 

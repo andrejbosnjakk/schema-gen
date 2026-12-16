@@ -191,3 +191,29 @@ def test_geometry_contract():
     for want in ("off the grid", "not orthogonal", "2.0 mm", "'nowhere'", "not A3 or A4", "end of 2 wires"):
         assert want in msg, (want, msg)
     with pytest.raises(ValueError): from_json(json.dumps({"version": 9, "sheets": []}))
+
+
+def test_selection_is_the_first_components_wiring_to_the_others(states):
+    """D117: `selection:A,B` draws A's runs that reach B (A alone: all of A); shift-click may only add what A's wires land on (peers)."""
+    from schemagen.app.workspace import peers
+    st = states["aircraft"]
+    pr = peers(st)
+    assert set(pr["CB-XPDR"]) == {"BB-ESSENTIAL-BUS", "TRANSPONDER"} and "CB-XPDR" in pr["TRANSPONDER"]
+    one, both = scene(st, "selection:TRANSPONDER"), scene(st, "selection:TRANSPONDER,CB-XPDR")
+    assert {w["id"] for w in one["wires"]} == {w["id"] for w in scene(st, "component:TRANSPONDER")["wires"]}
+    assert both["title"].endswith(" to " + next(c.name for c in st.m.components if c.id == "CB-XPDR"))
+    assert 0 < len(both["wires"]) < len(one["wires"]) and not any(f["at"].startswith("pin:BB-GROUND-BUS/") for f in both["flags"])
+
+
+def test_selection_follows_a_chain_of_picks(states):
+    """D127: each pick after the first may be wired to any earlier pick; the drawing is the wiring between the picks, so a chain (load,
+    its breaker, the bus behind it) is drawn end to end."""
+    from schemagen.app.workspace import peers
+    st = states["aircraft"]
+    pr = peers(st)
+    assert "BB-ESSENTIAL-BUS" in pr["CB-XPDR"] and "BB-ESSENTIAL-BUS" not in pr["TRANSPONDER"]   # the bus is only reached through the breaker
+    two = {w["id"] for w in scene(st, "selection:TRANSPONDER,CB-XPDR")["wires"]}
+    feed = {w["id"] for w in scene(st, "connection:CB-XPDR~BB-ESSENTIAL-BUS")["wires"]}
+    three = scene(st, "selection:TRANSPONDER,CB-XPDR,BB-ESSENTIAL-BUS")
+    got = {w["id"] for w in three["wires"]}
+    assert feed and two | feed <= got and any(i["id"] == "component:BB-ESSENTIAL-BUS" for i in three["items"])

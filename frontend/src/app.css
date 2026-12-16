@@ -25,6 +25,7 @@ body { overflow: hidden; }
          border-left: 3px solid var(--accent); border-radius: var(--radius); box-shadow: var(--shadow-pop); }
 .toast.ok { border-left-color: var(--ok); } .toast.err { border-left-color: var(--err); }
 .toast-text { flex: 1; min-width: 0; }
+.export-progress .bar { display: block; width: 100%; margin-top: 6px; }
 .scrim { position: fixed; inset: 0; z-index: var(--z-dialog); display: grid; place-items: center; padding: var(--s2); background: var(--scrim); }
 .card-kind { display: flex; align-items: center; gap: var(--s1); }
 .kind-chip { padding: 1px 8px; border-radius: var(--radius-sm); background: var(--surface-2); color: var(--text-2); font-size: var(--fs-sm); }
@@ -32,8 +33,16 @@ body { overflow: hidden; }
 /* ---- start screen ---- */
 .start { height: 100%; overflow: auto; display: grid; place-items: center; padding: var(--s6) var(--s2); background: var(--bg); }
 .start-col { width: min(440px, 100%); display: flex; flex-direction: column; align-items: center; gap: var(--s2); }
-.start h1 { font-size: var(--fs-xl); font-weight: var(--fw-bold); letter-spacing: -0.01em; margin-top: var(--s1); }
-.lede { color: var(--text-2); text-align: center; font-size: var(--fs-md); max-width: 380px; margin-bottom: var(--s2); }
+.start-grid { width: min(1040px, 100%); display: grid; grid-template-columns: 1fr minmax(0, 480px); gap: var(--s6); align-items: center; }
+.start-grid .start-col { width: 100%; }
+.start-brand { display: flex; flex-direction: column; align-items: center; gap: var(--s2); }
+.start-brand h1 { font-size: calc(var(--fs-xl) * 1.4); }
+@media (max-width: 760px) { .start-grid { grid-template-columns: 1fr; gap: var(--s3); } }
+.start h1 { display: flex; align-items: center; gap: 10px; font-size: var(--fs-xl); font-weight: var(--fw-bold); letter-spacing: -0.01em; margin-top: var(--s1); }
+.motif { width: 100%; height: auto; max-height: 96px; margin-bottom: var(--s1); fill: none; stroke-linecap: round; }
+.motif .m-wire { stroke: var(--border-strong); stroke-width: 2; } .motif .m-main { stroke: var(--text-3); stroke-width: 2; }
+.motif .m-blade { stroke: var(--text-3); stroke-width: 2; } .motif .m-splice { fill: var(--accent); }
+.motif .m-term { fill: var(--bg); stroke: var(--text-3); stroke-width: 1.5; }
 .or { width: 100%; display: flex; align-items: center; gap: var(--s2); color: var(--text-2); font-size: var(--fs-sm); }
 .or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--border); }
 .dropzone { width: 100%; display: flex; flex-direction: column; align-items: center; gap: var(--s-half); padding: var(--s3) var(--s2); color: var(--text-2);

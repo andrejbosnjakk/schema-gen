@@ -9,18 +9,19 @@ import { voltText, type CardSim, useSim } from "../simulate";
 import type { Node, Overlay, Workspace } from "../types";
 import { at, CH, CW, layout, placeBeside, placeLabels, regions, rounded, route } from "./layout";
 import { drawn, useTheme } from "./colour";
+import { categories, stripe, type Cat, type ColourBy } from "./category";
 import { Glyph } from "../ui";
 
-type CardData = { n: Node; hl?: boolean; pulse?: boolean; first?: boolean; sim?: CardSim };
+type CardData = { n: Node; hl?: boolean; pulse?: boolean; sel?: boolean; hint?: boolean; dim?: boolean; first?: boolean; sim?: CardSim; cat?: string | null };   // cat: stripe colour, null: no category
 const FIT = { top: "28px", left: "12px", bottom: "4px", right: "64px" } as const;  // room for + Source (top right) and the zoom buttons (right)
 const NEAR = 0.9;  // below this zoom bundle labels are hidden (they would be unreadable)
 type ZoneData = { name: string; w: number; h: number };
-type EdgeData = { label: string; n: number; colour: string; ground: boolean; t: number | null; hl?: boolean; dim?: boolean; sim?: "warn" | "error"; pick?: (id: string, x: number, y: number) => void };
+type EdgeData = { label: string; n: number; colour: string; ground: boolean; t: number | null; hl?: boolean; sel?: boolean; dim?: boolean; sim?: "warn" | "error"; pick?: (id: string, x: number, y: number) => void };
 
 const Card = memo(({ data }: NodeProps<RFNode<CardData>>) => {
-  const { n, sim } = data;
+  const { n, sim, cat } = data;
   return (
-    <div className={`card node-card${data.hl ? " hl" : ""}${data.pulse ? " anim-pulse" : ""}${sim?.status ? ` ring-${sim.status}` : ""}`} title={`${n.name} (${n.id}) · ${n.kind} · ${n.pins} ${n.pins === 1 ? "pin" : "pins"}`} style={{ width: CW, height: CH }} data-tour-node={n.id} data-tour={data.first ? "node" : undefined}>
+    <div className={`card node-card${cat ? " cat" : cat === null ? " cat-none" : ""}${data.hl ? " hl" : ""}${data.sel ? " sel" : ""}${data.hint ? " hint" : ""}${data.dim ? " dim" : ""}${data.pulse ? " anim-pulse" : ""}${sim?.status ? ` ring-${sim.status}` : ""}`} title={`${n.name} (${n.id}) · ${n.kind} · ${n.pins} ${n.pins === 1 ? "pin" : "pins"}`} style={{ width: CW, height: CH, ...(cat ? { "--cat-c": cat } : {}) } as React.CSSProperties} data-tour-node={n.id} data-tour={data.first ? "node" : undefined}>
       <Handle type="target" position={Position.Left} isConnectable={false} className="port" />
       <span className="card-icon"><KindIcon kind={n.kind} /></span>
       <span className="card-name">{n.name || n.id}</span>
@@ -41,7 +42,7 @@ const Bundle = memo(({ id, sourceX, sourceY, targetX, targetY, data }: EdgeProps
   const w = 1.25 + Math.min(3, Math.log2(Math.max(1, d.n))) * 0.7;
   return <>
     <g className="bundle-g" style={{ "--c": d.colour, "--w": w } as React.CSSProperties}>
-      <path d={path} className={`bundle${d.ground ? " ground" : ""}${d.hl ? " hl" : ""}${d.dim ? " dim" : ""}${d.sim ? ` sim-${d.sim}` : ""}`} />
+      <path d={path} className={`bundle${d.ground ? " ground" : ""}${d.hl || d.sel ? " hl" : ""}${d.dim ? " dim" : ""}${d.sim ? ` sim-${d.sim}` : ""}`} />
       <path d={path} className="bundle-hit" onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)} onClick={(e) => d.pick?.(id, e.clientX, e.clientY)} />
     </g>
     {show && <EdgeLabelRenderer>
@@ -62,9 +63,9 @@ function ZoomFlag({ host }: { host: React.RefObject<HTMLDivElement> }) {
 }
 
 export interface Focus { ids: string[]; wire?: string; nonce: number }
-interface Props { ws: Workspace; focus: Focus | null; selWire: string | null; onCard: (n: Node) => void; onWire: (id: string) => void; onLink: (a: string, b: string) => void; onClear: () => void; overlay: { o: Overlay; stale: boolean } | null; picking: boolean }
+interface Props { colourBy: ColourBy; mark: string[] | null; ws: Workspace; focus: Focus | null; selWire: string | null; picked: string[]; onPick: (n: Node) => void; onCard: (n: Node) => void; onWire: (id: string) => void; onLink: (a: string, b: string) => void; onClear: () => void; overlay: { o: Overlay; stale: boolean } | null; picking: boolean }
 
-function Flow({ ws, focus, selWire, onCard, onWire, onLink, onClear, overlay, picking }: Props) {
+function Flow({ colourBy, mark, ws, focus, selWire, picked, onPick, onCard, onWire, onLink, onClear, overlay, picking }: Props) {
   const rf = useReactFlow();
   const host = useRef<HTMLDivElement>(null);
   const theme = useTheme();
@@ -168,13 +169,23 @@ function Flow({ ws, focus, selWire, onCard, onWire, onLink, onClear, overlay, pi
     return () => clearTimeout(t);
   }, [focus]);  // eslint-disable-line react-hooks/exhaustive-deps
 
+  const cats = useMemo(() => categories(ws.categories, colourBy), [ws.categories, colourBy]);
+  const marked = useMemo(() => mark && new Set(mark), [mark]);
+  const last = useRef(new Map<string, RFNode<CardData>>());   // a legend row's components: highlighted, the rest faded
   const nodes = useMemo(() => {
     const zs: RFNode[] = zones.map((z) => ({ id: `zone:${z.id}`, type: "zone", position: { x: z.x, y: z.y }, data: { name: z.name, w: z.w, h: z.h },
       width: z.w, height: z.h, draggable: false, selectable: false, focusable: false, zIndex: -1, className: "zone-node" }));
-    const cs = cards.map((c) => { const sm = sim.cards.get(c.id);
-      return hlNodes.has(c.id) || pulse.has(c.id) || sm ? { ...c, data: { ...c.data, hl: hlNodes.has(c.id), pulse: pulse.has(c.id), sim: sm } } : c; });
+    const peers = new Set(ws.components.filter((x) => picked.includes(x.id)).flatMap((x) => x.peers ?? []));  // what shift-click may add: wired to any pick (D127)
+    const cs = cards.map((c) => { const sm = sim.cards.get(c.id), ct = cats.of(c.data.n), cat = ct ? stripe(ct) : null;
+      const sel = picked.includes(c.id), hint = !sel && peers.has(c.id), mk = !!marked?.has(c.id);
+      const dim = (picked.length > 0 && !sel && !hint) || (!!marked && !mk);
+      const d = { hl: hlNodes.has(c.id) || mk, pulse: pulse.has(c.id), sel, hint, dim, sim: sm, cat };
+      const prev = last.current.get(c.id);   // unchanged cards keep their object, so React Flow does not redraw them
+      if (prev && prev.data.n === c.data.n && prev.position === c.position && (Object.keys(d) as (keyof typeof d)[]).every((k) => prev.data[k] === d[k])) return prev;
+      return { ...c, data: { ...c.data, ...d } }; });
+    last.current = new Map(cs.map((c) => [c.id, c]));
     return [...zs, ...cs] as RFNode[];
-  }, [zones, cards, hlNodes, pulse, sim]);
+  }, [zones, cards, hlNodes, pulse, picked, sim, ws.components, cats, marked]);
 
   // clicking a line opens the card of that connection (a single wire: the wire's card)
   const edgeOf = useRef(new Map<string, { a: string; b: string; wires: string[] }>());
@@ -186,22 +197,24 @@ function Flow({ ws, focus, selWire, onCard, onWire, onLink, onClear, overlay, pi
 
   const edges = useMemo<RFEdge<EdgeData>[]>(() => ws.edges.filter((e) => comp.has(e.a) && comp.has(e.b)).map((e) => {
     const main = e.cls.find((c) => c !== "GND") ?? e.cls[0] ?? "";
-    const on = e.id === hlEdge || near.has(e.id), any = !!hlEdge || near.size > 0;
+    const first = picked[0], ps = new Set(picked), touch = ps.has(e.a) || ps.has(e.b);  // while picking: one pick, its own lines; several, the lines between picks
+    const mine = !!first && (picked.length === 1 ? touch : ps.has(e.a) && ps.has(e.b));
+    const on = e.id === hlEdge || near.has(e.id), any = !!hlEdge || near.size > 0 || !!first;
     const st = e.wires.map((w) => sim.wires.get(w)), bad = st.includes("error") ? "error" : st.includes("warn") ? "warn" : undefined;
     return { id: e.id, source: e.a, target: e.b, type: "bundle", focusable: false, selectable: false,
-      data: { label: e.label, n: e.wires.length, colour: drawn(ws.palette[main] ?? "", "--canvas", theme), ground: main === "GND", t: labels.get(e.id) ?? null, hl: on, dim: any && !on, sim: bad, pick: pickEdge } };
-  }), [ws, comp, labels, hlEdge, near, theme, sim, pickEdge]);
+      data: { label: e.label, n: e.wires.length, colour: drawn(ws.palette[main] ?? "", "--canvas", theme), ground: main === "GND", t: labels.get(e.id) ?? null, hl: on, sel: mine && !on, dim: any && !on && !mine && !touch, sim: bad, pick: pickEdge } };
+  }), [ws, comp, labels, hlEdge, near, theme, sim, pickEdge, picked]);
 
   const onChange = useCallback((ch: NodeChange<RFNode<CardData>>[]) => onCardsChange(ch.filter((c) => !("id" in c) || !String(c.id).startsWith("zone:"))), [onCardsChange]);
   const moved = useRef(0);
 
   return (
-    <div className={`flow${picking ? " picking" : ""}${overlay?.stale ? " stale" : ""}`} ref={host} data-tour="diagram" role="region" aria-label="System diagram">
+    <div className={`flow${picking ? " picking" : ""}${overlay ? " simulated" : ""}${overlay?.stale ? " stale" : ""}`} ref={host} data-tour="diagram" role="region" aria-label="System diagram">
       <ReactFlow nodes={nodes} edges={edges} nodeTypes={NODE_TYPES} edgeTypes={EDGE_TYPES} onNodesChange={onChange as never}
-        onNodeDragStop={onDragStop} onNodeMouseEnter={(_, n) => { if (n.type === "card") setHoverNode(n.id); }} onNodeMouseLeave={() => setHoverNode(null)} onNodeClick={(_, n) => { if (n.type === "card") onCard((n.data as CardData).n); else onClear(); }} onPaneClick={onClear}
+        onNodeDragStop={onDragStop} onNodeMouseEnter={(_, n) => { if (n.type === "card") setHoverNode(n.id); }} onNodeMouseLeave={() => setHoverNode(null)} onNodeClick={(e, n) => { if (n.type !== "card") onClear(); else if (e.shiftKey) onPick((n.data as CardData).n); else onCard((n.data as CardData).n); }} onPaneClick={onClear}
         onMoveEnd={(e) => { if (e && Date.now() - moved.current > 400) { moved.current = Date.now(); act("zoom"); } }}
         fitView fitViewOptions={{ padding: FIT }} minZoom={0.05} maxZoom={2} onlyRenderVisibleElements nodesConnectable={false}
-        elementsSelectable={false} zoomOnDoubleClick={false} proOptions={{ hideAttribution: false }}>
+        elementsSelectable={false} selectionKeyCode={null} zoomOnDoubleClick={false} proOptions={{ hideAttribution: false }}>
         <ZoomFlag host={host} />
       </ReactFlow>
       <div className="zoom-controls" role="group" aria-label="Zoom">
@@ -210,6 +223,36 @@ function Flow({ ws, focus, selWire, onCard, onWire, onLink, onClear, overlay, pi
         <button className="btn btn-ghost btn-icon" data-tour="fit" onClick={() => { rf.fitView({ duration: 450, padding: FIT }); act("zoom"); }} aria-label="Fit to screen" title="Fit to screen"><Glyph name="fit" /></button>
       </div>
     </div>);
+}
+
+/** The map's colour key in the canvas corner: a row per system (its sub-systems open under it) or zone, with its count; a click
+ *  highlights that row's components, a second click clears. Parts with no category are the last row (grey, dashed). */
+export function CatLegend({ ws, by, mark, onMark }: { ws: Workspace; by: ColourBy; mark: string | null; onMark: (key: string | null, ids: string[]) => void }) {
+  const { rows, of } = useMemo(() => categories(ws.categories, by), [ws.categories, by]);
+  const [open, setOpen] = useState(false), [shown, setShown] = useState<string | null>(null);   // closed: a chip that covers no card; shown: the system whose sub-systems are listed
+  const ids = useMemo(() => {
+    const m = new Map<string, string[]>(), add = (k: string, id: string) => { const l = m.get(k); if (l) l.push(id); else m.set(k, [id]); };
+    for (const n of ws.components) { const c = of(n); if (!c) { add("", n.id); continue; } add(c.key, n.id); if (c.system) add(c.system, n.id); }
+    return m;
+  }, [ws.components, of]);
+  const row = (c: Cat | null, key: string, name: string, sub: boolean) => {
+    const list = ids.get(key) ?? [];
+    if (!list.length) return null;
+    const on = mark === key, subs = !sub && by === "subsystem" && c && rows.some((r) => r.system === key);
+    return <li key={key || "none"} className={sub ? "sub" : undefined}><button className="cat-row" aria-pressed={on} onClick={() => onMark(on ? null : key, list)}
+      title={on ? "Clear the highlight" : `Highlight the ${list.length} ${list.length === 1 ? "part" : "parts"} in ${name}`}>
+      <span className={`cat-chip${c ? "" : " none"}`} style={c ? { "--cat-c": stripe(c) } as React.CSSProperties : undefined} aria-hidden="true" />
+      <span className="cat-name">{name}{!sub && c && c.key !== name && <span className="faint"> {c.key}</span>}</span><span className="count">{list.length}</span></button>
+      {subs && <button className="btn btn-ghost btn-icon btn-sm cat-more" aria-expanded={shown === key} onClick={() => setShown(shown === key ? null : key)}
+        aria-label={`${shown === key ? "Hide" : "Show"} the sub-systems of ${name}`} title={shown === key ? "Hide its sub-systems" : "Show its sub-systems"}><Glyph name={shown === key ? "up" : "down"} size={14} /></button>}</li>;
+  };
+  const title = by === "zone" ? "Zones" : "Sub-systems";
+  return <div className="cat-key">
+    <button className="btn seg-key" aria-expanded={open} onClick={() => setOpen(!open)} title={open ? "Hide the colour key" : `Show the colour key: which ${title.toLowerCase()} the colours stand for, with counts`}>
+      Key<Glyph name={open ? "up" : "down"} size={14} /></button>
+    {open && <section className="cat-legend anim-pop" aria-label={title} data-tour="cat-legend"><p className="cat-head"><strong>{title}</strong></p>
+      <ul>{rows.filter((c) => !c.system || c.system === shown).map((c) => row(c, c.key, c.name, !!c.system))}{row(null, "", by === "zone" ? "No zone" : "No sub-system", false)}</ul></section>}
+  </div>;
 }
 
 /** The wire colours in use, for the drawer header. */

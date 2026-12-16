@@ -22,3 +22,30 @@ The demo also gained P (ratings, panel labels), D and O tables.
 | docs/screens/drawings/*.svg (new) | the six reference drawings, compared byte for byte by tests/test_drawing_reference.py | regenerate with `python -m schemagen.drawing.reference` or `UPDATE_GOLDEN=1 pytest tests/test_drawing_reference.py`; change them only with a reason listed here |
 | symbol-sheet.svg / .pdf | terminator drawn upright, flag `side`, battery with both leads on one side | symbols needed by the layout |
 
+## Readable drawings, stage 1 (pagination and use of the sheet)
+
+| file | difference | why |
+|---|---|---|
+| docs/screens/drawings/*.svg, *.pdf | sheets are cut between columns by what fits (the scope's components first), rows stretched up to 2x and channels widened to use the sheet; fewer, fuller sheets (aircraft components: 115 -> 94 sheets) | a sheet is split only when the content does not fit; no near-empty sheets |
+| same | a block's name is left out when it only repeats the code (`BATTERY-MANAGEMENT-SYSTEM` / "Battery management system"); the same in flag texts | the repeat made blocks and flags needlessly wide |
+| same | flag text wraps at 60 mm (72 mm only when it would be cut off) | narrower flags, more fits on one sheet |
+| same | a bus or ground in scope has no "+ N more wires" flag | every wire of the part the sheet is about is drawn |
+
+## Readable drawings, stage 2 (wire table, colour, words)
+
+| file | difference | why |
+|---|---|---|
+| docs/screens/drawings/*.svg, *.pdf | wire table under the drawing (or on a table sheet), wire text `W052 20 AWG BK`, wires in colour, worked key and colour codes in the notes, flags `to ...` / `continues on sheet N: ...`, dashed leads on unwired terminals of parts, summary flag `+ N more wires on X`, harness name without the repeated code | part 1 and 2 of the readable-drawings brief (D114) |
+| symbol-sheet-3.svg (new), symbol-sheet.pdf | third page `How to read these drawings` | part 3 of the brief |
+
+## Drawing defects found on a real project
+
+| file | difference | why |
+|---|---|---|
+| docs/screens/drawings/*.svg, *.pdf | wire casing 0.4 mm wider than the colour core (core centred at any zoom); a wire with both ends on one part is two off-sheet flags | the coloured line looked doubled on screen; such wires were drawn through the block |
+| docs/screens/drawings/*.svg, *.pdf (round 1.2) | Name column in boxes, flags name drawing and sheet, drawings that do not fit one sheet are terminal strips, wire table has a SEE column, title block REV and DATE filled | the verifier needs every flag to say where it goes; strips cut the sheet count and the crossings |
+| docs/screens/drawings/*.svg, *.pdf (wrap round) | title block 35 mm high with wrapped cells; wire table once per drawing with wrapped cells; one-line-more flags; one sheet per flag | nothing is cut off any more; the table repeated every wire on every sheet |
+| docs/screens/drawings/01-contactor-circuit.svg (1.2 overview) | a breaker with one wired terminal has no lead on the other side and says `LINE: not in wire list` under it | a lead with no wire looked like a wire that goes nowhere |
+| docs/screens/drawings/01-contactor-circuit.*, 06-multi-sheet.* (D116) | no wire-table rows for the wires behind a `+ N more wires` summary flag | they belong to the bus, whose own drawing lists them; the tables listed wires the sheet does not show |
+| docs/screens/drawings/01-contactor-circuit.svg, 03-controller-40-pin-*.svg, 06-multi-sheet-*.svg (D126) | a long breaker name goes on to a second line; a breaker drawn with both sides: its line side is a flag to the bus that feeds it (`to Main bus (drawing BB-MAIN-BUS)`); the wire table and flags below move down; one more ground wire behind the summary flag (the example's panel light) | a breaker on a load's sheet led nowhere; the expert review follows power back to its bus |
+| docs/screens/drawings/01-contactor-circuit.*, 06-multi-sheet.* (1.3d example) | one more wire behind the ground bus summary flag; the EFIS drawing has the battery temperature sensor's wires (W146, W147) | the example aircraft's 1.3d planted cases |

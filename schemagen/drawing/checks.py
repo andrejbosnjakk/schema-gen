@@ -116,22 +116,18 @@ def text_symbol_overlaps(g: Geometry) -> list[Finding]:
 
 
 def wire_through_symbol(g: Geometry) -> list[Finding]:
-    """Wire segments through the interior of a symbol or flag, except the end segment of a wire on its own end symbol/flag."""
+    """Wire segments through the interior of any symbol or flag, the wire's own end symbol included: a wire reaches its anchor on the edge from outside."""
     out: list[Finding] = []
     for sh in g["sheets"]:
         syms, flags = sh.get("symbols", []), sh.get("flags", [])
-        owner = {a["id"]: s["id"] for s in syms for a in s.get("anchors", [])}
         grid = _Grid()
         boxes = [*syms, *flags]
         for k, b in enumerate(boxes): grid.add(k, *_box(b))
         for s in _segs(sh):
             w, k = s[0], s[1]
-            last = len(w["points"]) - 2
-            own = {w.get("a"), owner.get(w.get("a"))} if k == 0 else set()
-            if k == last: own |= {w.get("b"), owner.get(w.get("b"))}
             for j in sorted(grid.near(*s[2:])):
                 b = boxes[j]
-                if b["id"] not in own and _hits(s, b):
+                if _hits(s, b):
                     out.append(_f("wire_through_symbol", sh, [w["id"], b["id"]], f"wire {w['id']} runs through {b['id']}"))
     return out
 
@@ -173,11 +169,11 @@ def wire_overlaps(g: Geometry) -> list[Finding]:
         for i, s in enumerate(segs):
             for j in sorted(grid.near(*s[2:])):
                 u = segs[j]
-                if j <= i or u[0]["id"] == s[0]["id"] or _horizontal(s) != _horizontal(u): continue
+                if j <= i or u[0]["model"] == s[0]["model"] or _horizontal(s) != _horizontal(u): continue
                 h = _horizontal(s)
                 same = abs((s[3] if h else s[2]) - (u[3] if h else u[2])) < EPS
                 span = (min(s[4], u[4]) - max(s[2], u[2])) if h else (min(s[5], u[5]) - max(s[3], u[3]))
-                pair = tuple(sorted((s[0]["id"], u[0]["id"])))
+                pair = tuple(sorted((s[0]["model"].removeprefix("conductor:"), u[0]["model"].removeprefix("conductor:"))))
                 if same and span > EPS and pair not in seen:
                     seen.add(pair)  # type: ignore[arg-type]
                     out.append(_f("wire_overlaps", sh, list(pair), f"wires {pair[0]} and {pair[1]} run on top of each other"))
@@ -206,6 +202,97 @@ def crossings(g: Geometry) -> int:
     return sum(crossings_by_sheet(g).values())
 
 
+def crossing_clearance(g: Geometry, clear: float = 3.0) -> list[Finding]:
+    """Crossings of two wires closer than `clear` mm to a junction dot, a wire end, a bend or a wire label (not in CHECKS: the overview asks for it)."""
+    out: list[Finding] = []
+    for sh in g["sheets"]:
+        segs = _segs(sh)
+        hs = [s for s in segs if _horizontal(s)]
+        grid = _Grid()
+        for k, s in enumerate(hs): grid.add(k, *s[2:])
+        marks: list[tuple[float, float]] = []
+        for w in sh.get("wires", []): marks += [(p[0], p[1]) for p in w.get("points") or []]
+        for sy in sh.get("symbols", []):
+            marks += [(q["cx"], q["cy"]) for q in sy.get("prims", []) if q.get("kind") == "circle" and q.get("fill") == "black"]
+        labels = [t for t in sh.get("texts", []) if t.get("role") == "wire"]
+        mg = _Grid(10.0)
+        for k, (x, y) in enumerate(marks): mg.add(k, x, y, x, y)
+        for v in (s for s in segs if not _horizontal(s)):
+            for k in grid.near(*v[2:]):
+                h = hs[k]
+                if h[0]["id"] == v[0]["id"] or not (h[2] + EPS < v[2] < h[4] - EPS and v[3] + EPS < h[3] < v[5] - EPS): continue
+                x, y = v[2], h[3]
+                near = any(abs(marks[j][0] - x) < clear and abs(marks[j][1] - y) < clear for j in mg.near(x - clear, y - clear, x + clear, y + clear))
+                near = near or any(t["x"] - clear < x < t["x"] + t["w"] + clear and t["y"] - clear < y < t["y"] + t["h"] + clear for t in labels)
+                if near: out.append(_f("crossing_clearance", sh, [h[0]["id"], v[0]["id"]], f"wires {h[0]['id']} and {v[0]['id']} cross within {clear:g} mm of a dot, end, bend or label"))  # noqa: E501
+    return out
+
+
+def dot_touch(g: Geometry, tol: float = 1.2) -> list[Finding]:
+    """A wire that runs within `tol` mm of a junction dot (a filled circle) without ending on the symbol that carries it (not in CHECKS: the overview asks for it)."""  # noqa: E501
+    out: list[Finding] = []
+    for sh in g["sheets"]:
+        segs = _segs(sh)
+        grid = _Grid(10.0)
+        for k, s in enumerate(segs): grid.add(k, *s[2:])
+        for sy in sh.get("symbols", []):
+            own = {a["id"] for a in sy.get("anchors", [])}
+            for q in sy.get("prims", []):
+                if q.get("kind") != "circle" or q.get("fill") != "black": continue
+                x, y = q["cx"], q["cy"]
+                for k in grid.near(x - tol, y - tol, x + tol, y + tol):
+                    w, _, x0, y0, x1, y1 = segs[k]
+                    if x0 - tol < x < x1 + tol and y0 - tol < y < y1 + tol and (w["a"] not in own and w["b"] not in own):
+                        out.append(_f("dot_touch", sh, [w["id"], sy["id"]], f"wire {w['id']} touches a junction dot of {sy['id']}"))
+    return out
+
+
+def label_present(g: Geometry) -> list[Finding]:
+    """A wire that has no label text (a text of role `wire` with the wire's model) on its sheet (not in CHECKS: the overview asks for it)."""
+    out: list[Finding] = []
+    for sh in g["sheets"]:
+        have = {t.get("model") for t in sh.get("texts", []) if t.get("role") == "wire"}
+        out += [_f("label_present", sh, [w["id"]], f"wire {w['id']} has no label") for w in sh.get("wires", []) if w.get("model") not in have]
+    return out
+
+
+def _labels(sh: Any) -> list[Any]:
+    """The wire labels of a sheet as boxes: the lines of a label stacked on two lines are one label."""
+    out: list[Any] = []
+    for t in sorted((t for t in sh.get("texts", []) if t.get("role") == "wire"), key=lambda t: (t.get("model", ""), t["y"], t["x"])):
+        for u in out:
+            if u["model"] == t.get("model") and 0 <= t["y"] - (u["y"] + u["h"]) < 2.0 and t["x"] < u["x"] + u["w"] and u["x"] < t["x"] + t["w"]:
+                x0, x1 = min(u["x"], t["x"]), max(u["x"] + u["w"], t["x"] + t["w"])
+                u.update(x=x0, w=x1 - x0, h=t["y"] + t["h"] - u["y"], s=u["s"] + " " + t["s"])
+                break
+        else: out.append(dict(t))
+    return out
+
+
+def label_adjacent(g: Geometry, near: float = 2.0, apart: float = 30.0) -> list[Finding]:
+    """A wire label must sit next to its own wire and to no other: within `near` mm of its box there is a segment of its own wire and none of another wire;
+    and two labels of one wire are at least `apart` mm apart (not the same label twice side by side). Not in CHECKS: the overview asks for it."""
+    out: list[Finding] = []
+    for sh in g["sheets"]:
+        segs = _segs(sh)
+        grid = _Grid(10.0)
+        for k, sg in enumerate(segs): grid.add(k, *sg[2:])
+        mine: dict[str, list[Any]] = defaultdict(list)
+        for t in _labels(sh):
+            x0, y0, x1, y1 = _box(t)
+            hit = {segs[k][0]["id"]: segs[k][0] for k in grid.near(x0 - near, y0 - near, x1 + near, y1 + near)
+                   if segs[k][2] < x1 + near and x0 - near < segs[k][4] and segs[k][3] < y1 + near and y0 - near < segs[k][5]}
+            own = [i for i, w in hit.items() if w["model"] == t.get("model")]
+            foreign = sorted(i for i, w in hit.items() if w["model"] != t.get("model"))
+            if foreign: out.append(_f("label_adjacent", sh, [t.get("s", ""), *foreign], f"label {t.get('s')!r} is next to another wire ({', '.join(foreign)})"))
+            if not own: out.append(_f("label_adjacent", sh, [t.get("s", "")], f"label {t.get('s')!r} is not next to its own wire"))
+            for u in mine[t.get("model", "")]:
+                if abs((u["x"] + u["w"] / 2) - (t["x"] + t["w"] / 2)) < apart and abs(u["y"] - t["y"]) < apart:
+                    out.append(_f("label_adjacent", sh, [t.get("s", "")], f"label {t.get('s')!r} is printed twice side by side"))
+            mine[t.get("model", "")].append(t)
+    return out
+
+
 def out_of_sheet(g: Geometry) -> list[Finding]:
     """Wire points, symbols, flags and texts outside the sheet's w_mm x h_mm."""
     out: list[Finding] = []
@@ -229,7 +316,33 @@ def min_text(g: Geometry) -> list[Finding]:
             for sh in g["sheets"] for t in _texts(sh) if t.get("size_mm", 0) < MIN_TEXT - EPS]
 
 
-CHECKS = (text_overlaps, text_symbol_overlaps, wire_through_symbol, wire_text_overlaps, off_grid, wire_overlaps, out_of_sheet, min_text)
+def gauge_unit(g: Geometry) -> list[Finding]:
+    """A gauge that carries its unit already, or wire text that says AWG twice."""
+    out: list[Finding] = []
+    sheets: list[Any] = list(g["sheets"])
+    for sh in sheets:
+        for w in sh.get("wires", []):
+            if re.search(r"awg", w.get("gauge", ""), re.I): out.append(_f("gauge_unit", sh, [w["id"]], f"wire {w['id']} gauge {w['gauge']!r} carries its unit"))
+        for t in [*_texts(sh), *(sh.get("table") or {}).get("rows", [])]:
+            s = t.get("s") if "s" in t else f"{t.get('gauge', '')} AWG"
+            if re.search(r"awg\W*awg", s, re.I): out.append(_f("gauge_unit", sh, [s], f"{s!r} names the unit twice"))
+    return out
+
+
+def dangling(g: Geometry) -> list[Finding]:
+    """A terminal drawn with neither a wire nor a flag on its sheet (1.3d). A spare pin has no anchor, and a lead drawn dashed says
+    that terminal has no wire on this drawing: neither is a finding."""
+    out: list[Finding] = []
+    for sh in g["sheets"]:
+        ends = {x for w in sh.get("wires", []) for x in (w["a"], w["b"])}
+        for s in sh.get("symbols", []):
+            dash = {xy for p in s["prims"] if p.get("dash") and p["kind"] == "line" for xy in ((p["x1"], p["y1"]), (p["x2"], p["y2"]))}
+            out += [_f("dangling", sh, [a["model"]], f"terminal {a['model'].removeprefix('pin:')} has no wire or flag on this sheet")
+                    for a in s["anchors"] if a["id"] not in ends and (a["x"], a["y"]) not in dash]
+    return out
+
+
+CHECKS = (text_overlaps, text_symbol_overlaps, wire_through_symbol, wire_text_overlaps, off_grid, wire_overlaps, gauge_unit, out_of_sheet, min_text, dangling)
 
 
 def report(g: Geometry) -> Any:

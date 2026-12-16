@@ -55,6 +55,8 @@ class SimModel:
     rating: dict[str, float] = field(default_factory=dict)
     interrupt: dict[str, tuple[float, str]] = field(default_factory=dict)
     missing: list[str] = field(default_factory=list)                  # why the circuit cannot be simulated (empty: it can)
+    open_parts: dict[str, list[str]] = field(default_factory=dict)    # switch or relay without part data left open: its power terminal nodes
+    switches: dict[str, tuple[bool, str]] = field(default_factory=dict)  # switch or relay id -> (closed before the run, why: part data | set | assumed)
 
     def name(self, key: NodeKey) -> str:
         return REF if key == self.ref_node else "|".join(key)
@@ -79,6 +81,7 @@ def build(m: Model, cfg: Any = None, measured: dict[str, float] | None = None, s
           ctx: Ctx | None = None) -> SimModel:
     sc = scenario or {}
     sets: dict[str, Any] = dict(sc.get("set") or {})
+    use = set(sc["use"]) if sc.get("use") is not None else None   # the components that may be sources (the app's pre-flight); None: any
     faults: list[dict[str, Any]] = list(sc.get("faults") or [])
     d = tables.table("sim", cfg)
     ctx = ctx or Ctx(m, cfg)
@@ -178,19 +181,22 @@ def build(m: Model, cfg: Any = None, measured: dict[str, float] | None = None, s
             sm.protective[comp.id] = nm
         elif p and p.kind == "switch":
             closed = st not in ("open", "off")
+            sm.switches[comp.id] = (closed, "set" if st else "part data")
             if st is None: counts["switch state (closed)"] += 1
             for k, ct in enumerate(p.contacts):
-                if ct.a and ct.b and closed:
+                if ct.a and ct.b:   # an open contact stays in the circuit, switched out (the app explains what it leaves unpowered)
                     c.r(f"sw:{comp.id}:{k}", N(net.node_of(_term(ct.a, comp.raw))), N(net.node_of(_term(ct.b, comp.raw))),
                         float(d["switch_resistance_ohm"]), "switch", f"component:{comp.id}")
+                    if not closed: c.off.add(f"sw:{comp.id}:{k}")
         elif p and p.kind == "relay":
             no: list[str] = []
             nc: list[str] = []
             for k, ct in enumerate(p.contacts):
-                for kind, other, lst in (("no", ct.no, no), ("nc", ct.nc, nc)):
-                    if ct.com and other:
+                com, nos = (ct.com, ct.no) if ct.com else (ct.a, ct.b)   # a contactor's main contact given as a / b: normally open
+                for kind, other, lst in (("no", nos, no), ("nc", ct.nc, nc)):
+                    if com and other:
                         nm = f"rl:{comp.id}:{k}{kind}"
-                        c.r(nm, N(net.node_of(_term(ct.com, comp.raw))), N(net.node_of(_term(other, comp.raw))),
+                        c.r(nm, N(net.node_of(_term(com, comp.raw))), N(net.node_of(_term(other, comp.raw))),
                             float(d["switch_resistance_ohm"]), "switch", f"component:{comp.id}")
                         lst.append(nm)
             if p.coil:
@@ -201,15 +207,19 @@ def build(m: Model, cfg: Any = None, measured: dict[str, float] | None = None, s
                 if st in ("energized", "energised", "on"): c.off.update(nc)
                 elif st in ("de-energized", "de-energised", "off"): c.off.update(no)
                 else: c.relays.append(Relay(comp.id, cn, p.coil.v_pickup, p.coil.v_dropout, no, nc))
-        elif infer and p is None and comp.kind in ("switch", "relay") and comp.raw in by_dev and st not in ("open", "off", "de-energized", "de-energised"):
-            _closed_contact(sm, comp, d, N)
+            sm.switches[comp.id] = (st in ("energized", "energised", "on"), "set" if st else "part data")
+        elif infer and p is None and comp.kind in ("switch", "relay") and comp.raw in by_dev:
+            if st in ("open", "off", "de-energized", "de-energised"):
+                sm.switches[comp.id] = (False, "set")
+                sm.open_parts[comp.id] = _contact_nodes(sm, comp, N)
+            else: _closed_contact(sm, comp, d, N, joined=st in ("closed", "on", "energized", "energised"))
         spec = None
         if infer and st not in ("off", "failed", "fail") and not (p and (p.source or p.supply_out or p.load)) and comp.raw in by_dev \
-                and comp.kind not in ("relay", "switch", "breaker", "fuse", "bus", "splice", "harness"):
+                and comp.kind not in ("relay", "switch", "breaker", "fuse", "bus", "splice", "harness") and (use is None or comp.id in use):
             spec = infer_spec(comp, d)
             if spec: _inferred_source(sm, comp, dict(spec), terms, N)
         if p and st not in ("off", "failed", "fail") and comp.raw in by_dev:
-            _sources_and_loads(sm, comp, p, terms, N, used)
+            _sources_and_loads(sm, comp, p, terms, N, used, source=use is None or comp.id in use)
         elif p is None and comp.kind in ("device", "load", "sensor", "controller") and st not in ("off",):
             if not spec and not _assumed_loads(sm, comp, N) and infer and d.get("default_load_A"):
                 counts["load"] += _default_load(sm, comp, float(d["default_load_A"]), N)
@@ -235,19 +245,43 @@ def build(m: Model, cfg: Any = None, measured: dict[str, float] | None = None, s
     return sm
 
 
-def _closed_contact(sm: SimModel, comp: Component, d: dict[str, Any], N: Any) -> None:
-    """--infer: a switch or relay without part data is taken as closed: its two power terminals (not a coil, not ground) are
-    joined by a closed contact. With any other number of terminals it is left open, and the assumption says so."""
+def _contact_nodes(sm: SimModel, comp: Component, N: Any) -> list[str]:
+    """The circuit nodes of a switch's or relay's power terminals (not a coil, not ground)."""
+    return [x for g in _poles(sm, comp, N) for x in g]
+
+
+def _poles(sm: SimModel, comp: Component, N: Any) -> list[list[str]]:
+    """A switch's or relay's power terminal nodes, grouped by the function class of their wires (a two-pole master switch has a 14 V
+    pole and a 24 V pole): closing it joins each group, never one pole to another."""
     ctx, net = sm.ctx, sm.ctx.net
-    ts = [Terminal(device=k[0], connector=k[1], pin=k[2]) for k in sorted(sm.ctx.by_terminal) if k[0] == comp.raw]
-    ts = [t for t in ts if t.connector.strip().lower() != "coil" and ctx.pin_type(t) != "ground"]
-    nodes = sorted({net.node_of(t) for t in ts})
+    cls: dict[NodeKey, str] = {}
+    for i, e in net.by_dev[comp.raw]:
+        t = ctx.m.conductors[i].end(e)
+        if t.connector.strip().lower() != "coil" and ctx.pin_type(t) != "ground" and ctx.m.conductors[i].kind != "GND":
+            cls.setdefault(net.node_of(t), ctx.m.conductors[i].kind)
+    by: dict[str, list[str]] = defaultdict(list)
+    for n in sorted(cls): by[cls[n]].append(N(n))
+    return [by[k] for k in sorted(by)]
+
+
+def _closed_contact(sm: SimModel, comp: Component, d: dict[str, Any], N: Any, joined: bool = False) -> None:
+    """--infer: a switch or relay without part data is taken as closed: its two power terminals (not a coil, not ground) are
+    joined by a closed contact. With any other number of terminals it is left open, and the assumption says so; `joined` (the
+    user closed it) joins all of them."""
+    poles = _poles(sm, comp, N)
+    nodes = [x for g in poles for x in g]
     name = f"{comp.name or comp.id} ({comp.kind})"
-    if len(nodes) != 2:
+    if len(nodes) != 2 and not (joined and any(len(g) > 1 for g in poles)):
         sm.assumptions.append(Assumption(name, "assumed", f"no part data and {len(nodes)} power terminals, so it is left open"))
+        sm.switches[comp.id], sm.open_parts[comp.id] = (False, "assumed"), nodes
         return
-    sm.circuit.r(f"sw:{comp.id}:0", N(nodes[0]), N(nodes[1]), float(d["switch_resistance_ohm"]), "switch", f"component:{comp.id}")
-    sm.assumptions.append(Assumption(name, "assumed", "no part data, so it is taken as closed"))
+    k = 0
+    for g in (poles if len(nodes) != 2 else [nodes]):
+        for a, b in zip(g, g[1:]):
+            sm.circuit.r(f"sw:{comp.id}:{k}", a, b, float(d["switch_resistance_ohm"]), "switch", f"component:{comp.id}"); k += 1
+    sm.switches[comp.id] = (True, "set" if joined else "assumed")
+    sm.assumptions.append(Assumption(name, "set" if joined else "assumed", "closed: its terminals joined pole by pole (by the wires' voltage)"
+                                     if len(nodes) > 2 else "closed" if joined else "no part data, so it is taken as closed"))
 
 
 POWER = re.compile(r"\d\s*V\b")  # a supply function class: "14 V", "24 V", "5 V"
@@ -285,7 +319,8 @@ def _inferred_source(sm: SimModel, comp: Component, spec: dict[str, Any], terms:
                                      + ("" if gnd else ", returns through the reference (chassis)")))
 
 
-def _sources_and_loads(sm: SimModel, comp: Component, p: Part, terms: Any, N: Any, used: Any) -> None:
+def _sources_and_loads(sm: SimModel, comp: Component, p: Part, terms: Any, N: Any, used: Any, source: bool = True) -> None:
+    """Part data: a battery or DC/DC source (unless `source` is false: the pre-flight left it out), a regulated output, a load."""
     c, net = sm.circuit, sm.ctx.net
     gnd = terms(comp, ("ground",))
     minus = N(net.node_of(gnd[0])) if gnd else REF
@@ -293,14 +328,14 @@ def _sources_and_loads(sm: SimModel, comp: Component, p: Part, terms: Any, N: An
     minus = c._n(minus)
     if not gnd and (p.load or p.source or p.supply_out):
         sm.assumptions.append(Assumption(f"{comp.id} return", "assumed", "no ground pin wired: returns through the reference (chassis)"))
-    if p.kind == "battery" and p.source and p.source.v_oc is not None:
+    if p.kind == "battery" and p.source and p.source.v_oc is not None and source:
         plus = terms(comp, ("power_out",))
         if plus:
             nm = f"src:{comp.id}"
             c.vsrc(nm, N(net.node_of(plus[0])), minus, p.source.v_oc, p.source.r_int or 0.0, ref=f"component:{comp.id}")
             sm.sources[nm] = comp.id
             sm.assumptions.append(Assumption(f"{comp.id} battery", p.source.provenance, f"{p.source.v_oc} V open circuit, {p.source.r_int} ohm"))
-    if p.kind == "dcdc" and p.source and p.source.v_out is not None:
+    if p.kind == "dcdc" and p.source and p.source.v_out is not None and source:
         outs, ins = terms(comp, ("power_out",)), terms(comp, ("power_in",))
         if outs:
             nm = f"src:{comp.id}"

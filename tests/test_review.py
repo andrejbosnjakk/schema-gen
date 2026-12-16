@@ -1,14 +1,12 @@
 """Fixes from the product review of the 1.0 app (decisions D96-D104): a user's own sheet, import, export, cards, session."""
-import json
 import os
 import shutil
-import sys
 from pathlib import Path
 
+from conftest import run_export
 from openpyxl import load_workbook
 
 from schemagen.app import userdata
-from schemagen.renderers import wireviz
 from test_api import AIRCRAFT, ac, empty, err, home  # noqa: F401  (fixtures)
 
 
@@ -29,11 +27,16 @@ def test_imported_sheet_simulates_like_the_example(empty):  # noqa: F811
     assert {n["id"]: n["rank"] for n in w["components"]}["MAIN-BATTERY"] == 0
     assert any(i["rule"] == "no-power-source" and i["title"] == "Cabin bus has no power source" and i["objects"] == ["component:BB-CABIN-BUS"]
                for i in w["issues"])
-    o = empty.post("/api/simulate", json={}).json()
+    o = empty.post("/api/simulate", json={}).json()   # no part data: no battery has a voltage of its own, so the app asks first
+    assert o["need_source"]["title"] == "Nothing can power this system yet" and "items" not in o
+    assert o["need_source"]["batteries"] == ["Backup battery", "HV battery pack", "Main battery"] and "MAIN-BATTERY" in o["need_source"]["suggest"]
+    assert "DC-DC converter needs its input powered" in o["need_source"]["reason"]
+    o = empty.post("/api/simulate", json={"batteries": True}).json()
+    assert o["assumed"] and "voltage assumed from the sheet" in o["summary"]["text"]
     v = {b["id"]: b for b in o["buses"]}
     assert v["BB-MAIN-BUS"]["powered"] and v["BB-ESSENTIAL-BUS"]["powered"] and v["BB-MAIN-BUS"]["voltage_V"] > 13
     assert not v["BB-CABIN-BUS"]["powered"] and o["ok"] is False
-    assert (o["summary"]["problems"], o["summary"]["trips"], o["summary"]["unpowered"]) == (3, 0, 1)
+    assert (o["summary"]["problems"], o["summary"]["trips"], o["summary"]["unpowered"]) == (2, 0, 1)
     assert any("Battery contactor" in a and "taken as closed" in a for a in o["assumptions"])
     assert any("Switch 'MASTER'" in a and "taken as closed" in a for a in o["assumptions"])
 
@@ -51,42 +54,22 @@ def test_import_not_a_wire_sheet(empty, home):  # noqa: F811
     assert e["message"] == "x.xlsx could not be read. Save it as .xlsx or .csv and try again." and ".." not in e["message"]
 
 
-def test_health_reports_drawing_tools(empty, monkeypatch):  # noqa: F811
+def test_health_reports_graphviz(empty):  # noqa: F811
     h = empty.get("/api/health").json()
-    assert h["drawings"].keys() == {"available", "message"} and h["graphviz"].keys() >= {"found", "version", "message"}
-    monkeypatch.setattr(wireviz, "wireviz_cmd", lambda: None)
-    h = empty.get("/api/health").json()
-    assert h["drawings"] == {"available": False, "message": wireviz.DRAWINGS_MISSING}
-    assert "pip" not in h["drawings"]["message"] and h["drawings"]["message"].startswith("Harness drawings need Graphviz and WireViz")
-    monkeypatch.setattr(wireviz, "wireviz_cmd", lambda: ["x"])
-    monkeypatch.setattr(wireviz, "find_dot", lambda: "dot")
-    assert empty.get("/api/health").json()["drawings"] == {"available": True, "message": ""}
+    assert h["graphviz"].keys() >= {"found", "version", "message"} and "drawings" not in h
 
 
-def test_export_drawings_without_wireviz_writes_nothing(ac, monkeypatch):  # noqa: F811
+def test_failed_drawings_export_leaves_no_files(ac, monkeypatch):  # noqa: F811
     c, d = ac
-    monkeypatch.setattr(wireviz, "find_dot", lambda: "dot")
-    monkeypatch.setattr(wireviz, "wireviz_cmd", lambda: None)
-    r = c.post("/api/export", json={"kind": "drawings"})
-    err(r, "graphviz-missing")
-    assert r.json()["error"]["message"] == wireviz.DRAWINGS_MISSING and r.json()["error"]["retry"] is False
-    assert not (d / "out").exists() or not list((d / "out").iterdir())
-
-
-def test_failed_render_leaves_no_files(ac, monkeypatch, tmp_path):  # noqa: F811
-    c, d = ac
-    fake = tmp_path / "fake.py"
-    fake.write_text("import sys\nsys.stderr.write('ValueError: boom\\n'); sys.exit(1)\n", encoding="utf-8")
-    monkeypatch.setattr(wireviz, "find_dot", lambda: sys.executable)
-    monkeypatch.setattr(wireviz, "wireviz_cmd", lambda: [sys.executable, str(fake)])
-    r = c.post("/api/export", json={"kind": "drawings"})
-    assert r.status_code >= 400 and r.json()["error"]["code"] == "render-failed"
+    def boom(*a, **k): raise RuntimeError("boom")
+    monkeypatch.setattr("schemagen.app.diagrams.Book", boom)
+    assert run_export(c, kind="drawings").status_code >= 400
     assert not (d / "out").exists() or not list((d / "out").iterdir())
 
 
 def test_checklist_export(ac):  # noqa: F811
     c, d = ac
-    r = c.post("/api/export", json={"kind": "pinout"}).json()
+    r = run_export(c, kind="pinout").json()
     assert sorted(r["files"]) == ["checklist.html", "checklist.xlsx"]
     h = (d / "out" / "checklist.html").read_text(encoding="utf-8")
     assert "<title>Wiring checklist</title>" in h and "<h1>Wiring checklist</h1>" in h and "aircraft" in h
@@ -108,20 +91,6 @@ def test_card_rows_have_display_text(ac):  # noqa: F811
     assert line["wire_name"] and line["pin_name"] == ""
     kb = [p for con in c.get("/api/card/component/K-BATTERY-CONTACTOR").json()["connectors"] for p in con["pins"]]
     assert any(p["other"] == "Breaker 'BATTERY' 30 A LINE" for p in kb)  # no code in brackets
-
-
-def test_rating_edit_renames_in_the_same_change_set(ac):  # noqa: F811
-    c, d = ac
-    w = c.post("/api/component/CB-XPDR", json={"rating_A": 3}).json()
-    assert next(n for n in w["components"] if n["id"] == "CB-XPDR")["name"] == "Breaker 'XPDR' 3 A"
-    files = sorted((d / "changes").glob("*.json"))
-    assert len(files) == 1
-    ops = json.loads(files[0].read_text(encoding="utf-8"))["ops"]
-    assert {(o["field"], o["old"], o["new"]) for o in ops} == {("rating_A", 15.0, 3.0), ("name", "Breaker 'XPDR' 15 A", "Breaker 'XPDR' 3 A")}
-    assert c.get("/api/card/component/CB-XPDR").json()["rating_A"] == 3
-    c.post("/api/component/CB-XPDR", json={"name": "Transponder breaker"})  # a name without the rating is left alone
-    c.post("/api/component/CB-XPDR", json={"rating_A": 5})
-    assert next(n for n in c.get("/api/workspace").json()["components"] if n["id"] == "CB-XPDR")["name"] == "Transponder breaker"
 
 
 def test_close_session_and_recent(empty, home, tmp_path):  # noqa: F811

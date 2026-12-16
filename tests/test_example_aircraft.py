@@ -29,9 +29,9 @@ def issues(loaded):
 
 def test_size_and_kinds(loaded):
     m = loaded.model
-    assert 110 <= len(m.conductors) <= 130
+    assert 110 <= len(m.conductors) <= 150
     kinds = Counter(c.kind for c in m.components)
-    assert kinds["harness"] == 2 and kinds["bus"] == 4 and kinds["breaker"] >= 15
+    assert kinds["harness"] == 3 and kinds["bus"] == 5 and kinds["breaker"] >= 15
     assert {"switch", "relay", "fuse", "splice", "device"} <= set(kinds)
     assert not loaded.warnings
 
@@ -51,7 +51,9 @@ def test_lv_never_orange(loaded):
 
 
 def test_exactly_the_deliberate_mistakes(issues):
-    bad = [(i.rule, i.objects) for i in issues if i.severity in ("error", "warning")]
+    from test_subsystems import NEW  # the 1.3 planted cases: tests/test_subsystems.py
+    planted = {"conductor:W128", "conductor:W145"}  # W128: gauge TBD (a 1.3 case: gauge-tbd, gauge-change at X-TL); W145: open-end (1.3d)
+    bad = [(i.rule, i.objects) for i in issues if i.severity in ("error", "warning") and i.rule not in NEW and not planted & set(i.objects)]
     assert sorted(bad) == [
         ("gauge-protection", ["conductor:W045", "protective:CB-LANDING-LT"]),  # 1: 22 AWG under a 10 A breaker (6 A landing light)
         ("gauge-protection", ["conductor:W058", "protective:CB-XPDR"]),        # 2: 15 A breaker on a 1.5 A transponder, 20 AWG
@@ -109,6 +111,8 @@ def test_sheet_is_reproducible(tmp_path):
     ms = importlib.util.module_from_spec(spec); spec.loader.exec_module(ms)
     ms.write(tmp_path / "w.xlsx")
     import zipfile
-    parts = lambda f: {i.filename: z.read(i) for z in [zipfile.ZipFile(f)] for i in z.infolist()}  # noqa: E731
-    # the unpacked parts, not the file bytes: the compressed stream depends on the zlib build (zlib or zlib-ng)
+    from xml.etree.ElementTree import canonicalize
+    parts = lambda f: {i.filename: canonicalize(z.read(i).decode("utf8")) for z in [zipfile.ZipFile(f)] for i in z.infolist()}  # noqa: E731
+    # the unpacked parts as canonical XML, not the file bytes: the compressed stream depends on the zlib build (zlib or zlib-ng), and the XML writer
+    # of the Python in use decides how an empty element is spelled (`<a/>` from Python 3.14, `<a />` before): the same document either way
     assert parts(tmp_path / "w.xlsx") == parts(AIRCRAFT / "wires.xlsx")

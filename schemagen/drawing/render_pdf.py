@@ -6,15 +6,17 @@ import math
 from pathlib import Path
 from typing import Any
 
+from reportlab import rl_config
 from reportlab.lib.units import mm
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen.canvas import Canvas
 
 from .geometry import Geometry
-from .render_svg import layers
-from .style import DASH, GREY, GREY_ROLES, LINE, WIRE, baseline_dy, em, font_files, glyphs, is_bold
+from .render_svg import casing, core, layers
+from .style import DASH, GREY, GREY_ROLES, LINE, baseline_dy, em, font_files, glyphs, is_bold
 
+rl_config.useA85 = 0  # binary streams: the base-85 pass is pure Python here and cost a tenth of an export
 FILL = {"black": (0, 0, 0), "white": (1, 1, 1)}
 
 
@@ -49,6 +51,10 @@ def _page(c: Canvas, sh: dict[str, Any], fonts: tuple[str, str]) -> None:
     def prim(p: dict[str, Any]) -> None:
         k, st, fill = p["kind"], p.get("stroke", "normal"), FILL.get(p.get("fill", "none"))
         sk = None if st == "none" else "k"
+        if p.get("white"):    # the backing of a label that sits on its own wire
+            c.setStrokeColorRGB(1, 1, 1)
+            path([(p["x1"], p["y1"]), (p["x2"], p["y2"])], False, None, "k", p["width"])
+            return
         c.setStrokeColorRGB(0, 0, 0)
         w = LINE.get(st, 0.35)
         if k == "line": path([(p["x1"], p["y1"]), (p["x2"], p["y2"])], False, None, sk, w, p.get("dash", False))
@@ -82,16 +88,44 @@ def _page(c: Canvas, sh: dict[str, Any], fonts: tuple[str, str]) -> None:
         else:
             pts = v["points"]
             c.setStrokeColorRGB(0, 0, 0)
-            path(pts, False, None, "k", WIRE[v["weight"]], bool(v.get("fault")))
+            path(pts, False, None, "k", casing(v), bool(v.get("fault") or v.get("dash")))
+            if len(v.get("hex") or "") == 7 and not v.get("fault"):
+                c.setStrokeColorRGB(*_hex(v["hex"]))
+                path(pts, False, None, "k", core(v), bool(v.get("dash")))
 
 
-def pdf(geometry: Geometry, path: str | Path) -> int:
-    """Writes the geometry as a vector PDF, one page per sheet; returns the number of pages."""
-    fonts = _fonts()
-    c = Canvas(str(path), invariant=1, pageCompression=1)
-    c.setTitle(geometry["drawing"].get("title", "")); c.setCreator("schemagen")
-    for sh in geometry["sheets"]:
-        _page(c, dict(sh), fonts)
-        c.showPage()
-    c.save()
-    return len(geometry["sheets"])
+class Book:
+    """A PDF written drawing by drawing: `add` puts a drawing's pages in and the caller may drop the geometry at once; `close` saves."""
+
+    def __init__(self, path: str | Path, title: str = "", date: str = ""):
+        self.fonts, self.pages = _fonts(), 0
+        self.c = Canvas(str(path), invariant=1, pageCompression=1)
+        self.c.setTitle(title); self.c.setCreator("schemagen")
+        if date: self.c.setDateFormatter(lambda *a: "D:" + date.replace("-", "") + "000000Z")   # creation and modification date: the source's date, never the clock
+
+    def mark(self, title: str, level: int = 0) -> None:
+        """An outline entry at the next page."""
+        key = f"b{self.pages}.{level}"
+        self.c.bookmarkPage(key); self.c.addOutlineEntry(title, key, level=level)
+
+    def add(self, g: Geometry, bookmark: str = "", level: int = 0, sheets: bool = False) -> None:
+        """A drawing's pages; `bookmark`: an outline entry at its first page (the wiring manual's navigation), at `level`; `sheets`: an entry
+        per sheet under it."""
+        for k, sh in enumerate(g["sheets"]):
+            if bookmark and not k: self.mark(bookmark, level)
+            if sheets and len(g["sheets"]) > 1: self.mark(f"Sheet {sh['n']}", level + 1)
+            _page(self.c, dict(sh), self.fonts)
+            self.c.showPage()
+            self.pages += 1
+
+    def close(self) -> int:
+        self.c.save()
+        return self.pages
+
+
+def pdf(geometry: Geometry | list[Geometry], path: str | Path) -> int:
+    """Writes the geometry (or a list of them: one book, in that order) as a vector PDF, one page per sheet; returns the number of pages."""
+    gs = geometry if isinstance(geometry, list) else [geometry]
+    b = Book(path, gs[0]["drawing"].get("title", ""), gs[0]["drawing"].get("date", ""))
+    for g in gs: b.add(g)
+    return b.close()

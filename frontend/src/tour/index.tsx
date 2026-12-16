@@ -12,28 +12,22 @@ interface Phase { targets: string[]; text: string; title?: string; on: string[];
 interface Step { id: string; title: string; phases: Phase[]; later?: boolean; reveal?: boolean }
 const fit = () => document.querySelector<HTMLElement>("[data-tour=fit]")?.click();
 
+// Five steps, the same five as the first-open line (1.3e): colour, a card, shift-click, Simulate, Export.
 const STEPS: Step[] = [
-  { id: "diagram", title: "Your whole system, one picture", phases: [{ targets: ["[data-tour=diagram]"], on: ["zoom"],
-    text: "This is the Kestrel E2's wiring, grouped by subsystem. Scroll to zoom and drag to pan." }] },
-  { id: "node", reveal: true, title: "Click a component", phases: [{ targets: ['[data-tour-node="CB-XPDR"]', "[data-tour=node]"], on: ["card-open"],
-    text: "Click the XPDR breaker. Its card lists the wire on each of its pins." }] },
-  { id: "card", later: true, title: "Everything about one part", phases: [{ targets: ["[data-tour=card]"], on: ["card-close"],
-    text: "The card shows what is wrong with this part, then its pins and the wire on each. Close it when you are done." }] },
-  { id: "issues", title: "What is wrong", phases: [{ targets: ["[data-tour=issues]"], on: ["issue-click"],
-    text: "The Issues list found three errors: a wire too thin for its breaker, a breaker too big for its wire, and a bus with no power source. Click one to find it on the diagram. Esc clears it." }] },
-  { id: "wires", title: "The sheet you know", phases: [{ targets: [".wires.open", "[data-tour=wires]"], on: ["wire-click"], enter: () => tourDo("show-wire", "W045"),
-    text: "Every row of your sheet is here, with W045 marked. Click a row to see that wire on the diagram. Click its label to open its card." }] },
-  { id: "simulate", title: "Does it work with power on?", phases: [
+  { id: "colour", title: "Colour by sub-system or zone", phases: [{ targets: ["[data-tour=colour-by]"], on: ["colour-zone", "colour-subsystem"],
+    text: "This is the Kestrel E2's wiring, coloured by sub-system; Key, beside it, names the colours. Click Zone to see where each part sits in the aircraft." }] },
+  { id: "node", reveal: true, title: "Click a part for its details", phases: [
+    { targets: ['[data-tour-node="CB-XPDR"]', "[data-tour=node]"], on: ["card-open"], text: "Click the XPDR breaker." },
+    { targets: ["[data-tour=card]"], on: ["card-close"], title: "Everything about one part",
+      text: "Its card shows what is wrong with it and how it is wired. The footer names the rows to change in your wire sheet. Close it when you are done." }] },
+  { id: "shift", reveal: true, title: "Shift-click to follow a circuit", phases: [{ targets: ['[data-tour-node="MAIN-BATTERY"]', "[data-tour=node]"], on: ["shift-pick"],
+    text: "Hold Shift and click the main battery. The parts wired to it light up; Shift-click one to follow the circuit, then open its wiring diagram from the bar below." }] },
+  { id: "simulate", title: "Simulate to check power", phases: [
     { targets: ["[data-tour=simulate]"], on: ["simulate-done"], delay: 350, text: "Press Simulate to switch the power on.", enter: () => { tourDo("clear"); fit(); } },
     { targets: ["[data-tour=sim-summary]"], on: [], read: true, enter: () => tourDo("sim-collapse"), title: "What the simulation shows",
-      text: "Each bus card now shows its voltage, and the bars on the breakers show how loaded they are. The cabin bus is red at 0 V: nothing feeds it, so the cabin light, USB charger and cabin fan stay dark. Press Next." }] },
-  { id: "source", title: "Try a fix", phases: [
-    { targets: ["[data-tour=add-source]"], on: ["source-added"], delay: 0, text: "Click + Source, then click the cabin bus to add a battery to it. Your sheet is not changed." },
-    { targets: ["[data-tour=simulate]"], on: ["simulate-done"], delay: 350, title: "Press Simulate again", text: "The new source is wired to the cabin bus. Simulate again to see the result." },
-    { targets: ["[data-tour=sim-summary]"], on: [], read: true, enter: () => tourDo("sim-collapse"), title: "The cabin bus has power",
-      text: "The cabin bus now shows its voltage and is no longer red, so its loads come on. Press Next." }] },
-  { id: "import", title: "Now your own wiring", phases: [{ targets: ["[data-tour=import]"], on: ["import-start"],
-    text: "Import your own wire sheet (.xlsx or .csv) and the same diagram, issues and simulation are made from it. Replay this tour from the help menu." }] },
+      text: "Red marks a real fault: here a wire too thin and a breaker too big. Grey parts have no power: nothing feeds the cabin bus, so its loads stay off. Press Next." }] },
+  { id: "export", title: "Export the wiring manual", phases: [{ targets: ["[data-tour=export]"], on: [], read: true,
+    text: "Export, then Wiring manual, writes the drawings as one PDF by sub-system. Import your own wire sheet to do the same with your wiring. Replay this tour from the Help menu." }] },
 ];
 
 interface Run { d: Driver; steps: Step[]; i: number; p: number; timer: number; gen: number }
@@ -87,7 +81,7 @@ async function go(i: number, p = 0) {
   const g = ++gen; r.gen = g; window.clearTimeout(r.timer);
   for (; i < r.steps.length; i++) {
     const st = r.steps[i], ph = st.phases[p];
-    if (p === 0 && st.id !== "card") tourDo("close");   // a new step starts with no card or dialog open (the card step is about the card)
+    if (p === 0) tourDo("close");   // a new step starts with no card or dialog open
     if (ph.enter) { ph.enter(); await wait(reduced() ? 150 : 650); if (g !== gen) return; }
     document.body.classList.toggle("sg-tour-read", !!ph.read);
     const el = st.later || p > 0 ? await waitFor(ph, g) : find(ph);

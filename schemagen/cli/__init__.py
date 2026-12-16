@@ -1,15 +1,17 @@
 """schemagen command line. `<project>` is a schemagen.yml or the folder that holds it.
 
     schemagen draw <project> [X-BH ...] [--all] [--split none|side|function|auto] [--no-render] [--no-interfaces]
+    schemagen draw <project> --manual [--edition review] [-o DIR]
     schemagen check <project> [--format text|json|sarif] [-o FILE]
     schemagen fix direction <project> [--apply]
     schemagen export <project> -o wires.xlsx | DIR | wires.csv | model.json
     schemagen pinout <project> [-o out/pinout.xlsx] [--page-breaks]   (also writes .html)
     schemagen wirelist <project> -o wirelist.xlsx
     schemagen template [<project>] -o sheet.xlsx
-    schemagen labels <project> [--update] [--retire LABEL --reason TEXT]
+    schemagen labels <project> [--update] [--retire LABEL --reason TEXT] [--printed [LABEL ...]]
     schemagen diff <A> <B> [--project DIR] [--format text|json|html] [-o FILE]   (A, B: folders or git revisions)
     schemagen changes <project> [--undo]
+    schemagen check-drawings <project> <pdf folder> [--source FILE] [-o report.json]   (do the PDFs say what the wire list says?)
     schemagen sim <project> [scenario.yml ...] [--faults all] [--infer]
     schemagen app [<project>] [--port 8765]
     schemagen palette <project> [--json] | schema [-o schemas] | synth --wires N --seed S -o DIR
@@ -44,6 +46,9 @@ def main(argv=None):
     d.add_argument("--no-render", action="store_true", help="skip WireViz (YAML, CSV and checks only)")
     d.add_argument("--no-interfaces", action="store_true", help="no interface drawings for conductors outside the harness drawings")
     d.add_argument("--scope", help="one drawing of a scope with the built-in engine (no WireViz): component:ID, connection:A~B, harness:ID, selection:A,B, subsystem:NAME, system")  # noqa: E501
+    d.add_argument("--manual", action="store_true", help="the wiring manual: a drawing per sub-system in one bookmarked PDF (<out>/wiring-manual.pdf)")
+    d.add_argument("--edition", choices=["review"], help="with --manual: the review edition (<out>/wiring-manual-review.pdf): cover, how to read, zones, "
+                   "the sub-system chapters, what is to be assigned and the open findings around the same sheets")
     d.add_argument("--sheet", choices=["A3", "A4"], default="A3", help="with --scope: sheet size (landscape)")
     d.add_argument("-o", "--output", help="with --scope: .pdf or .svg file (default: <out>/<scope>.pdf)")
     c = sub.add_parser("check", help="run the rules")
@@ -64,12 +69,17 @@ def main(argv=None):
     t.add_argument("config", nargs="?"); t.add_argument("-o", "--output", required=True)
     lb = sub.add_parser("labels", help="label ledger: printed labels are never reused")
     lb.add_argument("config"); lb.add_argument("--update", action="store_true"); lb.add_argument("--retire"); lb.add_argument("--reason", default="")
+    lb.add_argument("--printed", nargs="*", metavar="LABEL", help="record the current Wire ID of these labels (all when none) as printed")
     df = sub.add_parser("diff", help="added, removed and changed wires, pins, labels, protection and open items")
     df.add_argument("a"); df.add_argument("b", nargs="?", default=".", help="folder or git revision (default: the working tree)")
     df.add_argument("--project", default=".", help="project folder (for git revisions)")
     df.add_argument("--format", choices=["text", "json", "html"], default="text"); df.add_argument("-o", "--output")
     ch = sub.add_parser("changes", help="list or undo stored change sets")
     ch.add_argument("config"); ch.add_argument("--undo", action="store_true")
+    cd = sub.add_parser("check-drawings", help="read the drawing PDFs back and compare them with the wire list (JSON report, summary)")
+    cd.add_argument("config"); cd.add_argument("pdfs", help="folder with the PDFs (drawings/*.pdf and the book)")
+    cd.add_argument("--source", help="the spreadsheet the title-block hash is checked against (default: the project's own)")
+    cd.add_argument("-o", "--output", help="JSON report (default: <pdfs>/check-drawings.json)")
     sm = sub.add_parser("sim", help="DC simulation: scenarios and fault sweep (HTML + JSON report)")
     sm.add_argument("config"); sm.add_argument("scenarios", nargs="*", help="scenario YAML files (default: <project>/scenarios/*.yml)")
     sm.add_argument("--faults", choices=["all"], help="short every node to ground"); sm.add_argument("-o", "--output", help="report folder")
@@ -89,6 +99,12 @@ def main(argv=None):
     sc.add_argument("-o", "--output", default="schemas")
     a = ap.parse_args(argv)
     from . import commands
+    if a.cmd == "draw" and a.manual and a.edition == "review":
+        from .draw import draw_review
+        return draw_review(a.config, a.output)
+    if a.cmd == "draw" and a.manual:
+        from .draw import draw_manual
+        return draw_manual(a.config, a.output)
     if a.cmd == "draw" and a.scope:
         from .draw import draw_scope
         try: return draw_scope(a.config, a.scope, a.sheet, a.output)
@@ -102,6 +118,9 @@ def main(argv=None):
                   file=sys.stderr)
             return 1
     elif a.cmd == "check": return commands.check(a)
+    elif a.cmd == "check-drawings":
+        from ..verify import main as check_drawings
+        return check_drawings(a.config, a.pdfs, a.output, a.source)
     elif a.cmd == "fix": return commands.fix(a)
     elif a.cmd == "export" and a.readable:
         from ..importers import readable

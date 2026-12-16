@@ -7,6 +7,7 @@ import time
 from pathlib import Path
 
 import pytest
+from conftest import run_export
 from fastapi.testclient import TestClient
 
 from schemagen.app.server import create_app
@@ -44,12 +45,12 @@ def err(r, code, status=None):
 def test_no_project_start(empty, home):
     assert empty.get("/api/health").json()["graphviz"].keys() >= {"found", "version", "message"}
     s = empty.get("/api/session").json()
-    assert s["project"] is None and s["recent"] == [] and s["tour_done"] is False and s["theme"] == "light"
+    assert s["project"] is None and s["recent"] == [] and s["tour_done"] is False and s["theme"] == "light" and s["shift_hint"] is False
     err(empty.get("/api/workspace"), "no-project")
-    assert empty.post("/api/settings", json={"tour_done": True, "theme": "dark"}).json() == {"ok": True}
+    assert empty.post("/api/settings", json={"tour_done": True, "theme": "dark", "shift_hint": True}).json() == {"ok": True}
     assert (home / "settings.json").is_file()
     s = empty.get("/api/session").json()
-    assert s["tour_done"] is True and s["theme"] == "dark"
+    assert s["tour_done"] is True and s["theme"] == "dark" and s["shift_hint"] is True   # the shift-click tip is shown once (1.3e)
 
 
 def test_open_example_copies_once(empty, home, monkeypatch):
@@ -66,7 +67,7 @@ def test_open_example_copies_once(empty, home, monkeypatch):
 
 def test_import_sheet_and_bad_files(empty):
     r = empty.post("/api/import", files={"file": ("My sheet.xlsx", (AIRCRAFT / "wires.xlsx").read_bytes())})
-    assert r.status_code == 200 and r.json()["project"]["name"] == "My sheet" and len(r.json()["conductors"]) == 121
+    assert r.status_code == 200 and r.json()["project"]["name"] == "My sheet" and len(r.json()["conductors"]) == 149
     err(empty.post("/api/import", files={"file": ("x.txt", b"hi")}), "bad-request")
     err(empty.post("/api/import", files={"file": ("x.xlsx", b"not a workbook")}), "import-failed")
     err(empty.post("/api/import", files={"file": ("x.xlsx", b"")}), "import-failed")
@@ -75,7 +76,7 @@ def test_import_sheet_and_bad_files(empty):
 # ---------------------------------------------------------------- bad requests never crash
 @pytest.mark.parametrize("path,body", [
     ("/api/open", {"path": "C:/definitely/not/here"}), ("/api/open", {}), ("/api/open", {"x": 1}),
-    ("/api/settings", {"theme": "pink"}), ("/api/settings", {"nope": 1}), ("/api/settings", {"tour_done": "yes"}),
+    ("/api/settings", {"theme": "pink"}), ("/api/settings", {"nope": 1}), ("/api/settings", {"tour_done": "yes"}), ("/api/settings", {"shift_hint": 1}),
 ])
 def test_bad_session_requests(empty, path, body):
     r = empty.post(path, json=body)
@@ -86,13 +87,8 @@ def test_bad_bodies_and_ids(ac):
     c, _ = ac
     err(c.get("/api/card/component/NOPE"), "not-found")
     err(c.get("/api/card/wire/NOPE"), "not-found")
-    err(c.post("/api/component/NOPE", json={"name": "x"}), "not-found")
-    err(c.post("/api/wire/NOPE", json={"label": "x"}), "not-found")
-    err(c.post("/api/wire/W045", json={"bogus": 1}), "bad-request")
-    err(c.post("/api/wire/W045", json={"current": "lots"}), "bad-request")
-    err(c.post("/api/wire/W045", content=b"{not json", headers={"content-type": "application/json"}), "bad-request")
-    err(c.post("/api/wire/W045", json=[1, 2]), "bad-request")
-    err(c.post("/api/component/CB-XPDR", json={"rating_A": -3}), "bad-request")
+    err(c.post("/api/simulate", content=b"{not json", headers={"content-type": "application/json"}), "bad-request")
+    err(c.post("/api/simulate", json={"bogus": 1}), "bad-request")
     err(c.post("/api/positions", json={"positions": [1]}), "bad-request")
     err(c.post("/api/positions", json={"positions": {"CB-XPDR": ["a", 1]}}), "bad-request")
     err(c.post("/api/sources", json={"attach": "NOPE", "nominal_V": 14}), "not-found")
@@ -121,13 +117,33 @@ def test_workspace_shape(ac):
     c, d = ac
     w = c.get("/api/workspace").json()
     assert {"project", "components", "edges", "conductors", "issues", "zones", "positions", "sources", "palette"} <= w.keys()
-    assert len(w["conductors"]) == 121 and all(n["id"] and n["rank"] in range(5) for n in w["components"])
+    assert len(w["conductors"]) == 149 and all(n["id"] and n["rank"] in range(5) for n in w["components"])
     wire = next(x for x in w["conductors"] if x["id"] == "W045")
     assert wire["gauge"].startswith("22") and wire["from"] and wire["to"] and wire["hex"].startswith("#")
     assert any(e["label"] == f"{len(e['wires'])} wires" for e in w["edges"]) and all(e["wires"] for e in w["edges"])
     assert all(i["title"] for i in w["issues"])
     assert c.post("/api/positions", json={"positions": {"CB-XPDR": [10, 20.5]}}).json() == {"ok": True}
     assert (d / "layout.json").is_file() and c.get("/api/workspace").json()["positions"]["CB-XPDR"] == [10, 20.5]
+
+
+
+def test_map_categories_and_view(ac, home):
+    """1.3e A: each part's sub-system as the manual draws it (D126 buses and breakers, D130 adopted switches), the systems and zones
+    to colour by, and the colour choice kept per project in the user's settings."""
+    c, d = ac
+    w = c.get("/api/workspace").json()
+    sub = {n["id"]: n["sub"] for n in w["components"]}
+    assert sub["EFIS"] == "AVI-DSP" and sub["BB-PANEL-BUS-STRIP"] == "EPS-DST" and sub["SW-MAP-LT"] == "LGT-INT" and sub["X-FW"] == ""
+    cat = w["categories"]
+    assert [s["code"] for s in cat["systems"]][:3] == ["EPS", "AVI", "LGT"]
+    assert cat["systems"][0]["subs"][0] == {"key": "EPS-PWR", "name": "Power generation and storage"}
+    assert [z["id"] for z in cat["zones"]] == ["CPT", "MOT", "WNG", "TAL"] and w["view"] == {"colour": "subsystem", "hint": False}
+    assert c.post("/api/view", json={"colour": "zone"}).json() == {"colour": "zone", "hint": False}
+    assert c.get("/api/workspace").json()["view"]["colour"] == "zone"   # the cached workspace carries the view too (a reload)
+    err(c.post("/api/view", json={"colour": "rainbow"}), "bad-request", 400)
+    assert TestClient(create_app(d)).get("/api/workspace").json()["view"]["colour"] == "zone"   # a new session of the same project
+    import json
+    assert json.loads((home / "settings.json").read_text(encoding="utf-8"))["projects"][str(d)] == {"colour": "zone"} and not (d / "layout.json").exists()
 
 
 def test_cards(ac):
@@ -138,16 +154,12 @@ def test_cards(ac):
     assert w["id"] == "W045" and w["issues"] and w["from"] and w["to"]
 
 
-def test_edits_are_change_sets(ac):
+def test_cards_are_read_only(ac):
+    """D131: the cards show; the wire sheet is where a change is made. The card-edit endpoints are gone."""
     c, d = ac
-    before = (d / "wires.xlsx").read_bytes()
-    w = c.post("/api/wire/W045", json={"gauge": "18", "notes": "fixed in the app"}).json()
-    assert (d / "wires.xlsx").read_bytes() == before and (d / "changes").is_dir()
-    assert next(x for x in w["conductors"] if x["id"] == "W045")["gauge"].startswith("18")
-    assert not [i for i in w["issues"] if i["rule"] == "gauge-protection" and "conductor:W045" in i["objects"]]
-    w = c.post("/api/component/CB-XPDR", json={"rating_A": 5}).json()
-    assert not [i for i in w["issues"] if i["rule"] == "gauge-protection" and "protective:CB-XPDR" in i["objects"]]
-    assert c.get("/api/card/component/CB-XPDR").json()["rating_A"] == 5
+    for path, body in (("/api/component/CB-XPDR", {"rating_A": 5}), ("/api/wire/W045", {"gauge": "18"})):
+        assert c.post(path, json=body).status_code in (404, 405)
+    assert not (d / "changes").exists()
 
 
 # ---------------------------------------------------------------- simulate and sources
@@ -157,7 +169,7 @@ def test_overlay_tells_the_three_mistakes_apart(ac):
     it = o["items"]
     assert it["conductor:W045"]["status"] == "error" and "W045" in it["conductor:W045"]["reason"] and "10 A LANDING LT breaker" in it["conductor:W045"]["reason"]
     assert it["component:CB-XPDR"]["status"] == "error" and "15 A XPDR breaker is above" in it["component:CB-XPDR"]["reason"]
-    assert it["component:BB-CABIN-BUS"]["status"] == "error" and "no source" in it["component:BB-CABIN-BUS"]["reason"].lower()
+    assert it["component:BB-CABIN-BUS"]["status"] == "off" and "no power source" in it["component:BB-CABIN-BUS"]["reason"].lower()  # grey, not red
     assert o["ok"] is False and o["summary"]["unpowered"] >= 1 and o["summary"]["text"]
     cabin = next(b for b in o["buses"] if b["id"] == "BB-CABIN-BUS")
     assert cabin["powered"] is False and cabin["voltage_V"] < 0.5
@@ -181,25 +193,37 @@ def test_source_powers_the_cabin_bus(ac):
 def test_export_files(ac):
     c, d = ac
     for kind, name in (("pinout", "checklist.xlsx"), ("pinout", "checklist.html"), ("wirelist", "wirelist.xlsx")):
-        r = c.post("/api/export", json={"kind": kind}).json()
+        r = run_export(c, kind=kind).json()
         assert name in r["files"] and (d / "out" / name).is_file() and r["folder"] == str(d / "out")
-    r = c.post("/api/export", json={"kind": "faults"}).json()
+    r = run_export(c, kind="faults").json()
     assert r["files"] and all((d / "out" / f).is_file() for f in r["files"])
 
 
-@pytest.mark.skipif(shutil.which("dot") is None, reason="Graphviz not installed")
 def test_export_drawings(ac):
-    c, _ = ac
-    r = c.post("/api/export", json={"kind": "drawings"})
+    c, d = ac
+    r = run_export(c, kind="drawings")
     assert r.status_code == 200, r.text
-    assert any(f.endswith((".svg", ".png")) for f in r.json()["files"])
+    files = r.json()["files"]
+    assert "wiring-diagrams.pdf" in files and all((d / "out" / f).is_file() for f in files)
 
 
-def test_export_drawings_without_graphviz(ac, monkeypatch):
+def test_export_manual_and_review(ac):
+    """1.3e: the Export menu's first two items, the wiring manual and its review edition."""
+    c, d = ac
+    for kind, name in (("manual", "wiring-manual.pdf"), ("review", "wiring-manual-review.pdf")):
+        r = run_export(c, kind=kind)
+        assert r.status_code == 200, r.text
+        assert name in r.json()["files"] and (d / "out" / name).stat().st_size > 10_000
+
+
+def test_chapter_of_a_component(ac):
+    """The card's "Open its chapter in the manual (sheet n)": the sub-system drawing that shows it, opened in the viewer."""
     c, _ = ac
-    from schemagen.renderers import wireviz
-    monkeypatch.setattr(wireviz, "find_dot", lambda: None)
-    err(c.post("/api/export", json={"kind": "drawings"}), "graphviz-missing")
+    ch = c.get("/api/chapter/CB-XPDR").json()
+    assert ch["scope"].startswith("subsystem:") and 1 <= ch["sheet"] <= ch["sheets"] and ch["title"]
+    v = c.get("/api/diagram", params={"scope": ch["scope"]}).json()
+    assert len(v["sheets"]) == ch["sheets"] and "XPDR" in v["sheets"][ch["sheet"] - 1]
+    err(c.get("/api/chapter/NOPE"), "not-found")
 
 
 # ---------------------------------------------------------------- speed

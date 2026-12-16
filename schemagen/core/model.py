@@ -10,7 +10,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, PrivateAttr
 
-SCHEMA_VERSION = "0.5"
+SCHEMA_VERSION = "0.6"
 
 PinType = Literal["power_in", "power_out", "ground", "signal_in", "signal_out", "bidir", "can_h", "can_l", "shield", "passive"]
 PIN_TYPES: tuple[str, ...] = PinType.__args__  # type: ignore[attr-defined]
@@ -20,6 +20,12 @@ KINDS: tuple[str, ...] = Kind.__args__  # type: ignore[attr-defined]
 Severity = Literal["error", "warning", "info"]
 Side = Literal["near", "far", ""]
 Provenance = Literal["measured", "datasheet", "assumed", "estimated", "design", "default"]
+
+
+def is_link(gauge: str) -> bool:
+    """A gauge that names a bus strip or bar ("bus strip", "fuse block bus"): a solid link between terminals, not a wire to cut."""
+    import re
+    return bool(re.search(r"\b(bus|strip|bar)\b", gauge or "", re.I))
 
 
 class Base(BaseModel):
@@ -64,6 +70,7 @@ class ConnectorDef(Base):
     id: str
     match: str = ""
     part: str = ""
+    complete: bool = False  # every pin of the connector is listed (from the datasheet): a wire on any other pin is an error
     pins: list[PinDef] = Field(default_factory=list)
     extra: dict[str, Any] = Field(default_factory=dict)
 
@@ -142,13 +149,24 @@ class Component(Base):
     kind: Kind = "device"
     part: str = ""
     zone: str = ""
+    system: str = ""     # system code (Components tab, docs/subsystems.md)
+    subsystem: str = ""  # sub-system code
+    ref: str = ""        # short code from the component ID ("EFIS")
+    ident: str = ""      # the component ID as written (SYS-SUB-ZONE-CODE-Name)
+    power: list[str] = Field(default_factory=list)  # resolved: hubs, the sub-systems whose power distribution they are in
     extra: dict[str, Any] = Field(default_factory=dict)
+
+    @property
+    def key(self) -> str:
+        """Sub-system key: SYS-SUB, else whichever is set."""
+        return "-".join(x for x in (self.system, self.subsystem) if x)
 
 
 class ConnectorHalf(Base):
     name: str
     side: Literal["near", "far"]
     guessed: bool = False
+    zone: str = ""  # resolved: the zone this half faces
 
 
 class Connector(Base):
@@ -220,12 +238,16 @@ class Conductor(Base):
     zone: str = ""
     harness: str = ""
     protection: str = ""
+    bundle: str = ""   # explicit bundle (Bundle column); empty: derived
     sources: list[Source] = Field(default_factory=list)
     extra: dict[str, Any] = Field(default_factory=dict)
     # resolved
     kind: str = ""       # function class: 14 V, 24 V, 5 V, GND, signal, CAN
     can: str = ""        # CAN_H / CAN_L
     colour_code: str = ""
+    owner: str = ""      # owning sub-system key (docs/subsystems.md)
+    bundle_id: str = ""  # the bundle this wire row lies in
+    wire_id: str = ""    # printed Wire ID (labels.scheme); TBD parts are provisional
 
     def end(self, e: int) -> Terminal:
         return self.from_ if e == 1 else self.to
@@ -236,11 +258,32 @@ class Conductor(Base):
         m = re.match(r"\s*(\d+)", self.gauge)
         return int(m.group(1)) if m else None
 
+    @property
+    def link(self) -> bool:
+        return is_link(self.gauge)
+
 
 class Harness(Base):
     id: str
     name: str = ""
     conductors: list[str] = Field(default_factory=list)
+
+
+class Subsystem(Base):
+    """A sub-system used by the project: key SYS-SUB, codes and names (systems: in schemagen.yml)."""
+    key: str
+    system: str = ""
+    code: str = ""
+    name: str = ""
+    system_name: str = ""
+
+
+class Bundle(Base):
+    """The wires inside one zone between disconnects or device connectors."""
+    id: str
+    zone: str = ""
+    conductors: list[str] = Field(default_factory=list)
+    ends: list[str] = Field(default_factory=list)  # pin refs' components: connector:<id>/<half> and component:<id>
 
 
 class Zone(Base):
@@ -285,6 +328,8 @@ class LabelEntry(Base):
     status: Literal["active", "retired"] = "active"
     reason: str = ""
     date: str = ""
+    wire_id: str = ""     # the Wire ID printed for this label
+    printed: bool = False
 
 
 class LabelLedger(Base):
@@ -306,6 +351,8 @@ class Model(Base):
     parts: list[Part] = Field(default_factory=list)
     harnesses: list[Harness] = Field(default_factory=list)
     zones: list[Zone] = Field(default_factory=list)
+    subsystems: list[Subsystem] = Field(default_factory=list)
+    bundles: list[Bundle] = Field(default_factory=list)
     decisions: list[Decision] = Field(default_factory=list)
     open_items: list[OpenItem] = Field(default_factory=list)
     ledger: LabelLedger = Field(default_factory=LabelLedger)

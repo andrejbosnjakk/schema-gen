@@ -4,6 +4,7 @@ through each. `tracks` orders the vertical jogs of one channel (few crossings, n
 a wire's points, `labels` puts the wire texts just above horizontal stretches where nothing else is."""
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from . import symbols as S
@@ -21,9 +22,12 @@ def _tracks(jog: list[tuple[str, float, float]]) -> tuple[dict[str, int], list[t
     """Tracks for the given jogs, and the pairs the chosen order still lays on top of each other (no order does, or the forced orders form a cycle)."""
     span = {w: (min(a, b), max(a, b)) for w, a, b in jog}
     ends = {w: (a, b) for w, a, b in jog}
+    base = {w: w.partition("|")[0] for w in ends}
+    memo: dict[tuple[str, str], int] = {}  # the ordering asks for the same pair again and again
 
     def cost(p: str, q: str) -> int:  # p's track is left of q's
-        return 0 if p.partition("|")[0] == q.partition("|")[0] else _hit(ends[p][1], *span[q]) + _hit(ends[q][0], *span[p])
+        if (p, q) not in memo: memo[p, q] = 0 if base[p] == base[q] else _hit(ends[p][1], *span[q]) + _hit(ends[q][0], *span[p])
+        return memo[p, q]
     ws = [w for w, _, _ in jog]
     must = {p: [q for q in ws if q != p and cost(p, q) < BAD <= cost(q, p)] for p in ws}   # p must be left of each q
     pending = {q: sum(q in v for v in must.values()) for q in ws}
@@ -63,7 +67,9 @@ def tracks(hops: list[tuple[str, float, float]]) -> tuple[dict[str, int], dict[s
         a, b = next((a, b) for u, a, b in jog if u == w)
         used = {y for _, p, q in hops for y in (p, q)} | set(dog.values())
         mid = (a + b) / 2
-        rows = [float(y) for y in range(int(min(a, b)) - 100, int(max(a, b)) + 105, 5) if y not in used and y not in (a, b)]   # a free row, near the middle
+        for room in (100, 400, 1600, 6400):     # a free row, near the middle (farther out when a crowded stretch has none)
+            rows = [float(y) for y in range(int(min(a, b)) - room, int(max(a, b)) + room + 5, 5) if y not in used and y not in (a, b)]
+            if rows: break
         dog[w] = min(rows, key=lambda y: (abs(y - mid) + (0 if min(a, b) < y < max(a, b) else 15), y))
     return t if jog else {}, dog, len(bad) if jog else 0
 
@@ -78,9 +84,14 @@ def trace(pts: list[tuple[float, float]]) -> list[list[float]]:
     return [[x, y] for x, y in out]
 
 
+def unit(gauge: str) -> str:
+    """`22` -> `22 AWG`; a gauge that is not a number (`TBD`) stays as written."""
+    return f"{gauge} AWG" if re.fullmatch(r"\d+(\.\d+)?", gauge or "") else (gauge or "")
+
+
 def label_text(w: dict[str, Any]) -> str:
-    """`L05  22 RD`: label, then gauge and colour code."""
-    return "  ".join(x for x in (w.get("label", ""), " ".join(t for t in (w.get("gauge", ""), w.get("colour", "")) if t)) if x)
+    """`L05  22 AWG  RD`: label, then gauge with its unit, then colour code; `through FWF` on a wire through a pass-through (D128)."""
+    return " ".join(x for x in (w.get("label", ""), unit(w.get("gauge", "")), w.get("colour", ""), f"through {w['through']}" if w.get("through") else "") if x)
 
 
 def _boxes(sh: dict[str, Any]) -> list[tuple[float, float, float, float, str]]:
@@ -105,16 +116,21 @@ def labels(sh: dict[str, Any], long_mm: float = 150.0) -> list[Any]:
     segs = _segments(sh["wires"])
     out: list[Any] = []
 
-    def free(x0: float, y0: float, x1: float, y1: float) -> bool:
+    def free(x0: float, y0: float, x1: float, y1: float, boxes: list[Any], segs: list[Any]) -> bool:
         if any(x0 < c - 1e-6 and a < x1 - 1e-6 and y0 < d - 1e-6 and b < y1 - 1e-6 for a, b, c, d, _ in boxes): return False
         return not any(x0 < c + 1e-6 and a < x1 - 1e-6 and y0 < d + 1e-6 and b < y1 + 1e-6 for _, a, b, c, d in segs)
 
     def put(w: dict[str, Any], h: tuple[float, float, float], s: str) -> bool:
         x0, x1, y = h                                             # a horizontal stretch (x0 < x1) at y: the text goes above it
         tw = text_w(s, SIZE)
-        for k in range(int((x1 - x0 - tw - 5) / 2.5) + 1 if x1 - x0 >= tw + 5 else 0):
+        n = int((x1 - x0 - tw - 5) / 2.5) + 1 if x1 - x0 >= tw + 5 else 0
+        if not n: return False
+        t0 = S.text(s, x0 + 2.5, y - 2.5, "left", "wire", model=w["model"])      # every probe sits in this band: only what meets it can be in the way
+        near = lambda a, b, c, d: c > x0 and a < x1 + 5 and d > t0["y"] - 1 and b < t0["y"] + t0["h"] + 1  # noqa: E731
+        bx, sg = [b for b in boxes if near(*b[:4])], [g for g in segs if near(*g[1:])]
+        for k in range(n):
             t = S.text(s, x0 + 2.5 + 2.5 * k, y - 2.5, "left", "wire", model=w["model"])
-            if free(t["x"], t["y"], t["x"] + t["w"], t["y"] + t["h"]):
+            if free(t["x"], t["y"], t["x"] + t["w"], t["y"] + t["h"], bx, sg):
                 out.append(t); boxes.append((t["x"], t["y"], t["x"] + t["w"], t["y"] + t["h"], w["model"])); return True
         return False
     for w in sh["wires"]:

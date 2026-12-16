@@ -12,16 +12,19 @@ Anchor rules by symbol (sides maps an anchor id to "L" or "R"; "T" for a ground)
 - dcdc: input pins L, output pins R (read from the pin names), else first half L, second half R."""
 from __future__ import annotations
 
+import math
+from functools import lru_cache
 import re
 from typing import Any
 
 from .geometry import Anchor, Flag, Prim, Symbol, Text
 from .style import (BOLD_ROLES, DETAIL_STROKE, FRAME_STROKE, GREY_ROLES, SIZE, SIZE_TITLE, SYMBOL_STROKE, areas, baseline_dy, ceil_to, em,  # noqa: F401
-                    fit, text_h, text_w, wrap)
+                    fit, text_h, text_w, wrap, wrap_all, wrap_words)
 
 Item = dict[str, Any]
 N, T_, K = SYMBOL_STROKE, DETAIL_STROKE, FRAME_STROKE
 _OPP = {"L": "R", "R": "L"}
+MAXW = 60.0      # widest line of a box title or pin name (mm): longer text goes on to further lines
 
 
 def _r(v: float) -> float:
@@ -83,9 +86,15 @@ def _rating(it: Item) -> str:
     return f"{r:g} A" if isinstance(r, (int, float)) else ""
 
 
+def flat(t: str) -> str:
+    """t in lower case without punctuation, to tell whether a name only repeats a code."""
+    return "".join(c for c in t.lower() if c.isalnum())
+
+
 def _head(it: Item) -> tuple[str, str]:
-    """Code and display name (the name only when it says more than the code)."""
-    return it["code"], it["name"] if it["name"] and it["name"] != it["code"] else ""
+    """Title and code: the Name column is the title (the code when the part has no name); the code stands small underneath only when it differs."""
+    name, code = " ".join(it["name"].split()), it["code"]
+    return (name, "" if flat(code) in flat(name) else code) if name else (code, "")
 
 
 def _two(it: Item, sides: dict[str, str]) -> list[tuple[dict[str, Any], dict[str, Any], str]]:
@@ -111,7 +120,9 @@ def _inline_w(rows: list[tuple[str, str]], base: float = 20.0) -> float:
 
 def _leads(B: _B, w: float, y: float, xa: float, xb: float, two: list[Any]) -> None:
     """Terminal leads of an in-line part: edge to xa on the left, xb to the edge on the right, and the anchors."""
-    B.line(0, y, xa, y); B.line(xb, y, w, y)
+    sides = {s for _, _, s in two}
+    if "L" in sides or not two: B.line(0, y, xa, y)          # a terminal that is not wired has no lead: it would look like a wire that goes nowhere
+    if "R" in sides or not two: B.line(xb, y, w, y)
     for _, p, s in two: B.anchor(p["anchor"], 0 if s == "L" else w, y, s)
 
 
@@ -119,11 +130,11 @@ def _leads(B: _B, w: float, y: float, xa: float, xb: float, two: list[Any]) -> N
 def _block(it: Item, B: _B, sides: dict[str, str]) -> tuple[float, float]:
     far = it["role"] == "far_end"
     dflt = "L" if far else "R"
-    code, name = _head(it)
+    title, code = _head(it)
     part, loc = it["part"], it["location"]
-    n = 1 + bool(part)
-    need = 2.5 + _tw(code, "name") + (2 + _tw(name) if name else 0) + (4 + _tw(loc) if loc else 0) + 2.5
-    if part: need = max(need, 5 + _tw(part))
+    tl = wrap_all(title, MAXW - (4 + _tw(loc) if loc else 0), SIZE, True) or [""]       # a long name goes on to further lines
+    n = len(tl) + bool(code) + bool(part)
+    need = max(2.5 + max(_tw(t, "name") for t in tl) + (4 + _tw(loc) if loc else 0) + 2.5, *(5 + _tw(t) for t in (code, part)))
     plan = []
     for b in it["blocks"]:
         m = int(bool(b["id"] or b["part"])) + bool(b["mate"])
@@ -131,13 +142,13 @@ def _block(it: Item, B: _B, sides: dict[str, str]) -> tuple[float, float]:
         for p in b["pins"]:
             nm = p["name"]
             lab = f"{nm} (spare)" if p["spare"] and nm else "spare" if p["spare"] else nm
-            pins.append((p, fit(lab, SIZE, 90)))
+            pins.append((p, wrap_all(lab, MAXW - 20, SIZE) or [""]))         # a pin name too long for the box goes on to further rows
         nw = max((_tw(p["n"]) for p, _ in pins), default=0.0)
         need = max(need, 8 + _tw(b["id"], "name") + (3 + _tw(b["part"]) if b["part"] else 0), 8 + _tw("mates " + b["mate"]) if b["mate"] else 0,
-                   *(8 + nw + (2 + _tw(lab) if lab else 0) for _, lab in pins))
+                   *(8 + nw + (2 + _tw(t) if t else 0) for _, lab in pins for t in lab))
         if m or pins: plan.append((b, m, pins, nw))
     W = max(30.0, ceil_to(need))
-    H = 5 * n + 5 + sum(5 * (m + len(pins)) for _, m, pins, _ in plan) + 5 * max(0, len(plan) - 1) if plan else 5 * n + 5
+    H = 5 * n + 5 + sum(5 * (m + sum(len(lab) for _, lab in pins)) for _, m, pins, _ in plan) + 5 * max(0, len(plan) - 1) if plan else 5 * n + 5
     live = [p["anchor"] for _, _, pins, _ in plan for p, _ in pins if not p["spare"]]
     fs = _OPP[sides.get(live[0], dflt)] if live else _OPP[dflt]   # the far (broken) edge: opposite the pins
     if it["partial"]:
@@ -145,13 +156,13 @@ def _block(it: Item, B: _B, sides: dict[str, str]) -> tuple[float, float]:
         pts = [(xn, 0.0), (xf, 0.0)] + [(xf + (d * 1.25 if i % 2 else 0), 2.5 * i) for i in range(1, int(H / 2.5))] + [(xf, H), (xn, H)]
         B.poly(pts, True, N, "white")
     else: B.rect(0, 0, W, H, N, "white")
-    B.text(code, 2.5, 3.75, "left", "name")
-    if name: B.text(name, 2.5 + _tw(code, "name") + 2, 3.75, "left", "pin")
+    for i, t in enumerate(tl): B.text(t, 2.5, 3.75 + 5 * i, "left", "name")
     B.text(loc, W - 2.5, 3.75, "right", "pin")
-    B.text(part, 2.5, 8.75, "left", "part")
+    B.text(code, 2.5, 3.75 + 5 * len(tl), "left", "part")
+    B.text(part, 2.5, 3.75 + 5 * len(tl) + 5 * bool(code), "left", "part")
     top = 5 * n + 2.5
     for b, m, pins, nw in plan:
-        h = 5 * (m + len(pins))
+        h = 5 * (m + sum(len(lab) for _, lab in pins))
         B.rect(2.5, top, W - 5, h, N, "white")
         r = 0
         if b["id"] or b["part"]:
@@ -159,19 +170,22 @@ def _block(it: Item, B: _B, sides: dict[str, str]) -> tuple[float, float]:
             B.text(b["part"], W - 4, top + 2.5, "right", "part"); r = 1
         if b["mate"]: B.text("mates " + b["mate"], 4, top + 2.5 + 5 * r, "left", "part")
         if m and pins: B.line(2.5, top + 5 * m, W - 2.5, top + 5 * m, T_)
-        for i, (p, lab) in enumerate(pins):
-            y = top + 5 * m + 2.5 + 5 * i
+        y = top + 5 * m + 2.5
+        for p, lines in pins:
             s = sides.get(p["anchor"], dflt)
             sp = "spare" if p["spare"] else "pin"
-            if s == "R":
-                B.text(p["n"], W - 4, y, "right", sp, model=B.model if p["spare"] else p["anchor"])
-                B.text(lab, W - 4 - nw - (2 if nw else 0), y, "right", sp, model=B.model if p["spare"] else p["anchor"])
-            else:
-                B.text(p["n"], 4, y, "left", sp, model=B.model if p["spare"] else p["anchor"])
-                B.text(lab, 4 + nw + (2 if nw else 0), y, "left", sp, model=B.model if p["spare"] else p["anchor"])
+            md = B.model if p["spare"] else p["anchor"]
+            for j, lab in enumerate(lines):
+                if s == "R":
+                    if not j: B.text(p["n"], W - 4, y, "right", sp, model=md)
+                    B.text(lab, W - 4 - nw - (2 if nw else 0), y + 5 * j, "right", sp, model=md)
+                else:
+                    if not j: B.text(p["n"], 4, y, "left", sp, model=md)
+                    B.text(lab, 4 + nw + (2 if nw else 0), y + 5 * j, "left", sp, model=md)
             if not p["spare"]:
                 B.line(*((W - 2.5, y, W, y) if s == "R" else (0, y, 2.5, y)))
                 B.anchor(p["anchor"], W if s == "R" else 0, y, s)
+            y += 5 * len(lines)
         top += h + 5
     return W, H
 
@@ -184,25 +198,26 @@ def _harness(it: Item, B: _B, sides: dict[str, str]) -> tuple[float, float]:
         if sd[0] == sd[1]: sd[1] = _OPP[sd[0]]
         if sd[0] == "R": bl, sd = bl[::-1], sd[::-1]
     else: sd = ["L"]
-    code, name = _head(it)
-    k = 2 + any(b["part"] for b in bl) + any(b["mate"] for b in bl)
+    title, code = _head(it)
+    k = 2 + bool(code) + any(b["part"] for b in bl) + any(b["mate"] for b in bl)
     rows = max((len(b["pins"]) for b in bl), default=0)
     nums = [p["n"] for b in bl for p in b["pins"]]
     cw = max([20.0, *(_tw(x) + 6 for x in nums), *(_tw(b["id"], "name") + 4 for b in bl), *(_tw(b["part"]) + 4 for b in bl),
               *(_tw("mates " + b["mate"]) + 4 for b in bl),
-              (_tw(code, "name") + (2 + _tw(name) if name else 0) + 4) / max(1, len(bl))])
+              (max(_tw(title, "name"), _tw(code)) + 4) / max(1, len(bl))])
     cw = ceil_to(cw, 2.5)
     W, H = cw * max(1, len(bl)), 5 * k + 5 + 5 * rows
     B.rect(0, 0, W, H, N, "white")
-    B.text(code, W / 2 - (2 + _tw(code, "name") + _tw(name)) / 2 if name else W / 2, 3.5, "left" if name else "centre", "name")
-    if name: B.text(name, W / 2 - (2 + _tw(code, "name") + _tw(name)) / 2 + _tw(code, "name") + 2, 3.5, "left", "pin")
-    B.line(0, 5 * k + 2.5, W, 5 * k + 2.5, T_); B.line(0, 6, W, 6, T_)
-    if len(bl) == 2: B.line(W / 2, 6, W / 2, H, T_)
+    d = 5 * bool(code)
+    B.text(title, W / 2, 3.5, "centre", "name")
+    B.text(code, W / 2, 8.5, "centre", "part")
+    B.line(0, 5 * k + 2.5, W, 5 * k + 2.5, T_); B.line(0, 6 + d, W, 6 + d, T_)
+    if len(bl) == 2: B.line(W / 2, 6 + d, W / 2, H, T_)
     for c, b in enumerate(bl):
         cx = cw * c + cw / 2
-        B.text(b["id"], cx, 8.75, "centre", "name")
-        B.text(b["part"], cx, 13.25, "centre", "part")
-        if b["mate"]: B.text("mates " + b["mate"], cx, 13.25 + 4.5 * bool(b["part"]), "centre", "part")
+        B.text(b["id"], cx, 8.75 + d, "centre", "name")
+        B.text(b["part"], cx, 13.25 + d, "centre", "part")
+        if b["mate"]: B.text("mates " + b["mate"], cx, 13.25 + d + 4.5 * bool(b["part"]), "centre", "part")
         for i, p in enumerate(b["pins"]):
             y = 5 * k + 5 + 5 * i
             s = sd[c]
@@ -220,17 +235,20 @@ def _bartaps(it: Item, B: _B) -> tuple[float, float]:
     cls = it["attrs"].get("function_class") or "" if k == "bus" else ""
     sd = {s: [t for t in B.taps if t["side"] == s] for s in "LR"}
     labs = [t["text"] for t in B.taps if t.get("text")]
-    half = ceil_to(max([5.0, (_tw(it["code"], "name") + 2) / 2, (_tw(cls) + 2) / 2, *(_tw(t) + 3 for t in labs)]))
-    W, hdr = 2 * half, 5 * (1 + bool(cls)) if k != "splice" else 5
+    title, code = _head(it) if k != "splice" else (it["code"], "")
+    strip = any("pitch" in t for t in B.taps)      # on a terminal strip a long heading goes on to further lines rather than widen the bar
+    hd = [*((t, "name") for t in (wrap_all(title, 50.0, SIZE, True) if strip else [title])), *[(t, "part") for t in (code,) if t], *[(t, "pin") for t in (cls,) if t]]  # noqa: E501
+    half = ceil_to(max([5.0, *((_tw(t, r) + 2) / 2 for t, r in hd), *(_tw(t) + 3 for t in labs)]))
+    W, hdr = 2 * half, 5 * len(hd)
     rows = max(1, len(sd["L"]), len(sd["R"]))
+    pitch = max([5.0, *(float(t.get("pitch", 5)) for t in B.taps)])     # a terminal strip with two-line flags has 10 mm between its taps
     y0 = hdr + 5
-    B.text(it["code"], half, 3.75, "centre", "name")
-    if cls: B.text(cls, half, 8.25, "centre", "pin")
-    yb = y0 + 5 * (rows - 1) + 2.5
+    for i, (t, r) in enumerate(hd): B.text(t, half, 3.75 + 5 * i, "centre", r)
+    yb = max([y0 + pitch * (rows - 1), *(y0 + float(t["dy"]) for t in B.taps if "dy" in t)]) + 2.5    # dy: a tap's own height below the first (power sheets)
     B.line(half, y0 - 2.5, half, yb, K if k == "bus" else N)
     for s, ts in sd.items():
         for i, t in enumerate(ts):
-            y = y0 + 5 * i
+            y = y0 + (float(t["dy"]) if "dy" in t else pitch * i)
             B.line(half, y, 0 if s == "L" else W, y); B.circle(half, y, 0.9, N, "black")
             B.text(t.get("text", ""), half + 1.5 if s == "L" else half - 1.5, y - 2.5, "left" if s == "L" else "right", "pin", model=t["model"])
             B.anchor(t["id"], 0 if s == "L" else W, y, s, t["model"])
@@ -255,24 +273,27 @@ def _splice(it: Item, B: _B, sides: dict[str, str]) -> tuple[float, float]:
 
 def _ground(it: Item, B: _B, sides: dict[str, str]) -> tuple[float, float]:
     if B.taps: return _bartaps(it, B)
-    W = ceil_to(max(10.0, _tw(it["code"], "name") + 2), 10)
+    title, code = _head(it)
+    W = ceil_to(max(10.0, _tw(title, "name") + 2, _tw(code) + 2), 10)
     c = W / 2
     B.line(c, 0, c, 5); B.line(c - 5, 5, c + 5, 5); B.line(c - 3, 7.5, c + 3, 7.5); B.line(c - 1, 10, c + 1, 10)
-    B.text(it["code"], c, 12.9, "centre", "name")
+    B.text(title, c, 12.9, "centre", "name")
+    B.text(code, c, 17.4, "centre", "part")
     for _, p in _pins(it): B.anchor(p["anchor"], c, 0, "T")
-    return W, 15
+    return W, 15 + 5 * bool(code)
 
 
 def _bus(it: Item, B: _B, sides: dict[str, str]) -> tuple[float, float]:
     if B.taps: return _bartaps(it, B)
     pins = _pins(it) or [({}, {"n": "", "name": "", "anchor": ""})]
     cls = it["attrs"].get("function_class") or ""
-    rows = 1 + bool(cls)
+    title, code = _head(it)
+    hd = [(title, "name"), *[(t, "part") for t in (code,) if t], *[(t, "pin") for t in (cls,) if t]]
+    rows = len(hd)
     lab = [p["n"] or p["name"] for _, p in pins]
-    half = ceil_to(max([10.0, *(_tw(t) + 3 for t in lab), (_tw(it["code"], "name") + 2) / 2, (_tw(cls) + 2) / 2]))
+    half = ceil_to(max([10.0, *(_tw(t) + 3 for t in lab), *((_tw(t, r) + 2) / 2 for t, r in hd)]))
     W, H = 2 * half, 5 * rows + 5 * len(pins) + 5
-    B.text(it["code"], half, 3.75, "centre", "name")
-    B.text(cls, half, 8.25, "centre", "pin")
+    for i, (t, r) in enumerate(hd): B.text(t, half, 3.75 + 5 * i, "centre", r)
     B.line(half, 5 * rows + 2.5, half, H - 2.5, K)
     for i, ((_, p), t) in enumerate(zip(pins, lab)):
         y = 5 * rows + 5 + 5 * i
@@ -286,8 +307,10 @@ def _bus(it: Item, B: _B, sides: dict[str, str]) -> tuple[float, float]:
 
 def _breaker(it: Item, B: _B, sides: dict[str, str]) -> tuple[float, float]:
     fuse = it["symbol"] == "fuse"
-    code, _ = _head(it)
-    rows = [(code, "name"), *[(t, "pin") for t in (_rating(it), it["attrs"].get("panel") or "") if t]]
+    title, code = _head(it)
+    extra = (_rating(it), it["attrs"].get("panel") or "", *(it["attrs"].get("open") or []))
+    names = wrap_all(title, 45.0, SIZE, True) or [title]                  # a long name on more lines
+    rows = [*((t, "name") for t in names), *[(t, "part") for t in (code,) if t], *[(t, "pin") for t in extra if t]]
     W = _inline_w(rows)
     c = W / 2
     two = _two(it, sides)
@@ -303,7 +326,8 @@ def _breaker(it: Item, B: _B, sides: dict[str, str]) -> tuple[float, float]:
 
 def _terminator(it: Item, B: _B, sides: dict[str, str]) -> tuple[float, float]:
     """A resistor drawn upright between its two terminals, which are both on one side (default L): it closes a bus from the side."""
-    rows = [(it["code"], "name"), *[(t, "pin") for t in (it["attrs"].get("value") or "",) if t]]
+    title, code = _head(it)
+    rows = [(title, "name"), *[(t, "part") for t in (code,) if t], *[(t, "pin") for t in (it["attrs"].get("value") or "",) if t]]
     W = _inline_w(rows)
     c = W / 2
     ts = _pins(it)[:2]
@@ -317,7 +341,8 @@ def _terminator(it: Item, B: _B, sides: dict[str, str]) -> tuple[float, float]:
 
 def _battery(it: Item, B: _B, sides: dict[str, str]) -> tuple[float, float]:
     v = it["attrs"].get("voltage")
-    rows = [(it["code"], "name"), *[(t, "pin") for t in ((f"{v:g} V" if isinstance(v, (int, float)) else ""),) if t]]
+    title, code = _head(it)
+    rows = [(title, "name"), *[(t, "part") for t in (code,) if t], *[(t, "pin") for t in ((f"{v:g} V" if isinstance(v, (int, float)) else ""),) if t]]
     W = _inline_w(rows)
     c = W / 2
     ts = _pins(it)[:2]
@@ -346,8 +371,8 @@ def _battery(it: Item, B: _B, sides: dict[str, str]) -> tuple[float, float]:
 def _dcdc(it: Item, B: _B, sides: dict[str, str]) -> tuple[float, float]:
     ps = _pins(it)
     v = it["attrs"].get("voltage")
-    code, name = _head(it)
-    hdr = [(code, "name")] + ([(name, "pin")] if name else []) + ([(f"out {v:g} V", "pin")] if isinstance(v, (int, float)) else [])
+    title, code = _head(it)
+    hdr = [(title, "name")] + ([(code, "part")] if code else []) + ([(f"out {v:g} V", "pin")] if isinstance(v, (int, float)) else [])
 
     def side(i: int, b: dict[str, Any], p: dict[str, Any]) -> str:
         if p["anchor"] in sides: return sides[p["anchor"]]
@@ -393,8 +418,8 @@ def _switch(it: Item, B: _B, sides: dict[str, str]) -> tuple[float, float]:
         q = ref.rsplit("/", 2)
         return q[-1] or (q[-2] if len(q) > 1 else "")
     refs = [r for p in poles for r in p if r] + ([coil["a1"], coil["a2"]] if coil else [])
-    code, name = _head(it)
-    rows = [(code, "name"), *[(t, "part") for t in (name, it["part"]) if t]]
+    title, code = _head(it)
+    rows = [(title, "name"), *[(t, "part") for t in (code, it["part"]) if t]]
     W = max(30.0, ceil_to(max(2 * (max((_tw(tn(r)) for r in refs), default=0.0) + 2.5) + 16, *(_tw(t, r) + 2 for t, r in rows))))
     c = W / 2
 
@@ -468,30 +493,79 @@ def size(item: Item, sides: dict[str, str] | None = None) -> tuple[float, float]
 
 # ---------------------------------------------------------------- flags
 FLAG_H = 10.0
-FLAG_TIP = 5.0     # the pointed ends of an off-sheet flag
+FLAG_TIP = 3.0     # the pointed ends of an off-sheet flag
 FLAG_TAB = 7.5     # the sheet-number cell of a continuation flag
-FLAG_CHARS = 72.0  # mm of text per line (two lines at most)
+_SUFFIX = re.compile(r"\s*(\(drawing [^)]*\))\s*$")
+_SHEET_NO = re.compile(r"(sheet )\d+(?:-\d+)?")
+TIERS = tuple(float(w) for w in range(50, 151, 5))     # widths the lines of a flag are tried at, narrowest first
 
 
-def _flag_lines(kind: str, text: str) -> list[str]:
-    return wrap(text, FLAG_CHARS, SIZE, True, 2)
+def _plain(text: str) -> str:
+    """Where a flag leads, in words: no arrow, and the bracket after the name (what the part is) only while the whole text stays short."""
+    t = " ".join(text.removeprefix("→ ").split())
+    head, sep, par = t.rpartition(" (")
+    return head if sep and t.endswith(")") and (len(t) > 34 or head.split()[0] in par) else t
 
 
-def flag(id: str, model: str, kind: str, text: str, target: str, sheet: int | None = None, x: float = 0.0, y: float = 0.0, side: str = "L") -> Flag:
+@lru_cache(maxsize=1 << 14)
+def _cut(meas: str, narrow: bool = False) -> tuple[int, ...]:
+    """How many words go on each line of a flag: the narrowest of TIERS that needs the fewest lines (two, then more); narrow: always the narrowest."""
+    words = meas.split()
+    for k in range(2, len(words) + 1):
+        for w in TIERS[:1] if narrow else TIERS:
+            if len(c := wrap_words(words, w)) <= k: return tuple(c)
+    return (1,) * len(words)
+
+
+def _flag_lines(kind: str, text: str, sheet: int | None = None, drawing: str = "", flat: bool = False, real: bool = True, narrow: bool = False) -> list[str]:
+    """The flag's text in lines: where it leads (`to Battery 14 V, + terminal`, `continues on sheet 2: ...`; a summary flag `+ 8 more wires on X`) and the drawing
+    and sheet it can be found on (`(drawing VCU, sheet 3)`; a continuation takes the drawing from `drawing`). A flat flag is one line. Otherwise the lines are
+    as narrow as two lines allow (more only when the text needs them: nothing is ever cut off). The breaks are made as if the sheet were `sheet 44`, so the
+    layout of the first pass of an export is the one of the second (`real`: the lines with the real digits). narrow: as many lines as the narrowest width needs."""
+    t = " ".join(text.removeprefix("→ ").split())
+    m = _SUFFIX.search(t)
+    suf, main = (m.group(1), t[:m.start()]) if m else ("", t)
+    if not main.startswith("+ "):
+        main = _plain(main)
+        main = (f"continues on sheet {sheet or 9}: " if kind == "continuation" else "to ") + main
+        if kind == "continuation" and drawing: suf = f"(drawing {drawing})"
+    body = main + (" " + suf if suf else "")
+    if flat: return [body]
+    words = body.split()
+    meas = _SHEET_NO.sub(r"\g<1>44", body)
+    out, i = [], 0
+    for n in _cut(meas, narrow):
+        out.append(" ".join((words if real else meas.split())[i:i + n])); i += n
+    return out
+
+
+def flag_h(kind: str, text: str, sheet: int | None = None, drawing: str = "", narrow: bool = False) -> float:
+    """The height a flag needs: 10 mm for two lines, 20 for three or four, and so on (the wire attaches in the middle, on the grid)."""
+    return 10.0 * math.ceil(max(2, len(_flag_lines(kind, text, sheet, drawing, False, False, narrow))) / 2)
+
+
+def flag(id: str, model: str, kind: str, text: str, target: str, sheet: int | None = None, x: float = 0.0, y: float = 0.0, side: str = "L", drawing: str = "", h: float = 0.0, narrow: bool = False) -> Flag:  # noqa: E501
     """A flag at (x, y) on the grid, sized to its text. The wire attaches at the middle of its left or right edge (a grid point,
-    (x, y + 5) or (x + w, y + 5)). off_sheet: a pennant with pointed ends (text = where it leads); continuation: a box with a cell
-    for the sheet number (text = the pin it continues to). `sheet` is the continuation's sheet number. `side` is the edge the wire enters."""
-    lines = _flag_lines(kind, text)
+    (x, y + h/2) or (x + w, y + h/2)). off_sheet: a pennant with pointed ends (text = where it leads); continuation: a box with a cell
+    for the sheet number (text = the pin it continues to). `sheet` is the continuation's sheet number. `side` is the edge the wire enters.
+    h: FLAT (5) for one line, else the height of the lines (default: what the text needs, 10 at least). The width is measured as if the sheet in
+    `(drawing X, sheet N)` were two digits, so the same layout results before and after the numbers are known. narrow: the text in more, narrower lines
+    (for a drawing that only fits the sheet so)."""
+    h = h or flag_h(kind, text, sheet, drawing, narrow)
+    lines = _flag_lines(kind, text, sheet, drawing, h <= FLAG_H / 2, False, narrow)
     pad = 2 * FLAG_TIP + 1 if kind == "off_sheet" else FLAG_TAB + 3
-    w = ceil_to(max([_tw(t, "flag") for t in lines] or [0.0]) + pad)
-    return Flag(id=id, model=model, x=x, y=y, w=max(w, 15.0), h=FLAG_H, text=text, target=target, sheet=sheet, kind=kind, side=side)  # type: ignore[typeddict-item]
+    w = ceil_to(max([_tw(t) for t in lines] or [0.0]) + pad)
+    f = Flag(id=id, model=model, x=x, y=y, w=max(w, 15.0), h=h, text=text, target=target, sheet=sheet, kind=kind, side=side)  # type: ignore[typeddict-item]
+    if drawing: f["drawing"] = drawing
+    if narrow: f["narrow"] = True
+    return f
 
 
 def flag_shapes(f: Flag) -> tuple[list[Prim], list[Text]]:
     """The prims and texts a renderer draws for a flag."""
     B = _B({"model": f["model"]}, f["x"], f["y"])
     w, h = f["w"], f["h"]
-    lines = _flag_lines(f["kind"], f["text"])
+    lines = _flag_lines(f["kind"], f["text"], f.get("sheet"), f.get("drawing", ""), h <= FLAG_H / 2, narrow=f.get("narrow", False))
     if f["kind"] == "off_sheet":
         k = FLAG_TIP
         B.poly([(0, h / 2), (k, 0), (w - k, 0), (w, h / 2), (w - k, h), (k, h)], True, N, "white")
@@ -500,7 +574,7 @@ def flag_shapes(f: Flag) -> tuple[list[Prim], list[Text]]:
         B.rect(0, 0, w, h, N, "white"); B.line(FLAG_TAB, 0, FLAG_TAB, h, T_)
         B.text(str(f["sheet"] or ""), FLAG_TAB / 2, h / 2, "centre", "flag")
         x0, x1 = FLAG_TAB + 1.5, w - 1.5
-    for i, t in enumerate(lines): B.text(t, (x0 + x1) / 2, h / 2 + (i - (len(lines) - 1) / 2) * 4.5, "centre", "flag")
+    for i, t in enumerate(lines): B.text(t, (x0 + x1) / 2, h / 2 + (i - (len(lines) - 1) / 2) * 4.5, "centre", "pin")
     return B.prims, B.texts
 
 
@@ -543,40 +617,56 @@ def legend(kinds_used: list[str], size: str = "A3") -> list[dict[str, Any]]:
     return out
 
 
+NOTE_LINES = 6      # lines of text the notes box holds
+
+
 def notes(lines: list[str], size: str = "A3") -> tuple[list[Prim], list[Text]]:
-    """The notes box of the strip (A3 only) and its lines as texts; lines that do not fit are dropped."""
+    """The notes box of the strip (A3 only) and its lines as texts. A note too long for the box goes on to further lines; notes that no longer fit are left out
+    whole (the first ones matter most)."""
     x, y, w, h = areas(size)["notes"]
     if not w: return [], []
     B = _B({"model": ""}, 0, 0)
     B.rect(x, y, w, h, N)
     B.text("NOTES", x + 1.5, y + 2.5, "left", "caption")
-    for i, t in enumerate(lines[:5]): B.text(fit(t, SIZE, w - 3), x + 1.5, y + 7.5 + 4.5 * i, "left", "note")
+    rows: list[str] = []
+    for t in lines:
+        ls = wrap_all(t, w - 3, SIZE)
+        if len(rows) + len(ls) > NOTE_LINES: break
+        rows += ls
+    for i, t in enumerate(rows): B.text(t, x + 1.5, y + 7.5 + 4.5 * i, "left", "note")
     return B.prims, B.texts
 
 
 def title_block(meta: dict[str, str], sheet: dict[str, Any]) -> tuple[list[Prim], list[Text]]:
     """The sheet frame and the title block (project, drawing title, scope, sheet n of m, revision, date, drawn by, source file).
-    meta: title, scope, project, revision, date, drawn_by, source (missing keys are left blank); sheet: n, of, size."""
+    meta: title, scope, project, revision, date, drawn_by, source (missing keys are left blank); sheet: n, of, size, book: (page, pages) of a book
+    when the sheet says its page of the book too. A value or the title that does not fit
+    its cell goes on to a second line; nothing is cut off."""
     a = areas(sheet["size"])
     B = _B({"model": ""}, 0, 0)
     fx, fy, fw, fh = a["frame"]
     B.rect(fx, fy, fw, fh, K)
     x, y, w, h = a["title"]
     B.rect(x, y, w, h, N)
-    B.line(x, y + 10, x + w, y + 10, T_); B.line(x, y + 20, x + w, y + 20, T_); B.line(x + 100, y, x + 100, y + 10, T_); B.line(x + 70, y + 10, x + 70, y + 20, T_)
-    for cx in (20, 50, 90): B.line(x + cx, y + 20, x + cx, y + h, T_)
+    r2, r3 = 10 + (h - 10) / 2, h                 # the rows: 0..10 title, then two of equal height
+    B.line(x, y + 10, x + w, y + 10, T_); B.line(x, y + r2, x + w, y + r2, T_); B.line(x + 100, y, x + 100, y + 10, T_); B.line(x + 55, y + 10, x + 55, y + r2, T_)
+    for cx in (24, 48, 72): B.line(x + cx, y + r2, x + cx, y + r3, T_)
 
     def cell(cx: float, cy: float, cw: float, label: str, value: str) -> None:
         B.text(label, x + cx + 1.5, y + cy + 2.5, "left", "caption")
-        B.text(fit(value, SIZE, cw - 3, False), x + cx + 1.5, y + cy + 7.0, "left", "pin")
-    B.text(fit(meta.get("title", ""), SIZE_TITLE, 97, True), x + 1.5, y + 5, "left", "title", SIZE_TITLE)
-    cell(100, 0, 40, "SHEET", f"{sheet['n']} of {sheet['of']}")
-    cell(0, 10, 70, "PROJECT", meta.get("project", ""))
-    cell(70, 10, 70, "SCOPE", meta.get("scope", ""))
-    cell(0, 20, 20, "REV", meta.get("revision", ""))
-    cell(20, 20, 30, "DATE", meta.get("date", ""))
-    cell(50, 20, 40, "DRAWN BY", meta.get("drawn_by", ""))
-    cell(90, 20, 50, "SOURCE", meta.get("source", ""))
+        for i, t in enumerate(wrap_all(value, cw - 3, SIZE)): B.text(t, x + cx + 1.5, y + cy + 6.6 + 4.0 * i, "left", "pin")
+    title = meta.get("title", "")
+    if text_w(title, SIZE_TITLE, True) <= 97: B.text(title, x + 1.5, y + 5, "left", "title", SIZE_TITLE)
+    else:
+        for i, t in enumerate(wrap_all(title, 97, SIZE, True)): B.text(t, x + 1.5, y + 3.0 + 4.0 * i, "left", "title", SIZE)
+    if sheet.get("book"): cell(100, 0, 40, "SHEET · PAGE", f"{sheet['n']} of {sheet['of']} · {sheet['book'][0]} of {sheet['book'][1]}")   # the review edition
+    else: cell(100, 0, 40, "SHEET", f"{sheet['n']} of {sheet['of']}")
+    cell(0, 10, 55, "PROJECT", meta.get("project", ""))
+    cell(55, 10, 85, "SCOPE", meta.get("scope", ""))
+    cell(0, r2, 24, "REV", meta.get("revision", ""))
+    cell(24, r2, 24, "DATE", meta.get("date", ""))
+    cell(48, r2, 24, "DRAWN BY", meta.get("drawn_by", ""))
+    cell(72, r2, 68, "SOURCE", meta.get("source", ""))
     return B.prims, B.texts
 
 

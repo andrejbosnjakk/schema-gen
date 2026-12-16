@@ -27,13 +27,26 @@ def layers(sh: dict[str, Any]) -> Iterator[Layer]:
         if isinstance(e, dict) and "prims" in e:
             yield "prims", "", e["prims"]
             for t in e.get("texts", []): yield "text", "", t
+    yield "prims", "", sh.get("rules", [])
     for s in sh.get("symbols", []): yield "prims", s["model"], s["prims"]
     for w in sh.get("wires", []): yield "wire", w["model"], w
     for f in sh.get("flags", []):
         pr, tx = flag_shapes(f)
         yield "prims", f["model"], pr
         for t in tx: yield "text", f["model"], t
-    for t in [*sh.get("texts", []), *sh.get("notes", [])]: yield "text", t["model"], t
+    for t in [*sh.get("texts", []), *sh.get("notes", [])]:
+        if t.get("inline"): yield "prims", t["model"], [dict(kind="line", stroke="normal", white=True, width=t["h"] + 0.8, x1=t["x"] - 0.5, y1=t["y"] + t["h"] / 2, x2=t["x"] + t["w"] + 0.5, y2=t["y"] + t["h"] / 2)]  # noqa: E501
+        yield "text", t["model"], t
+
+
+def casing(w: dict[str, Any], colour: bool = True) -> float:
+    """Line width of a wire's black casing (mm): when its colour is drawn inside, 0.2 mm of black shows on each side of the core (at least a pixel on screen,
+    so the core looks centred at any zoom)."""
+    return WIRE[w["weight"]] + (0.4 if colour and w.get("hex") and not w.get("fault") else 0.0)
+
+
+def core(w: dict[str, Any]) -> float:
+    return WIRE[w["weight"]]
 
 
 def num(v: float) -> str:
@@ -51,6 +64,7 @@ def _style(p: dict[str, Any]) -> str:
 
 def _prim(p: dict[str, Any]) -> str:
     k = p["kind"]
+    if p.get("white"): return f'<line x1="{num(p["x1"])}" y1="{num(p["y1"])}" x2="{num(p["x2"])}" y2="{num(p["y2"])}" stroke="#fff" stroke-width="{num(p["width"])}"/>'  # noqa: E501
     if k == "line": return f'<line x1="{num(p["x1"])}" y1="{num(p["y1"])}" x2="{num(p["x2"])}" y2="{num(p["y2"])}"{_style(p)}/>'
     if k == "rect": return f'<rect x="{num(p["x"])}" y="{num(p["y"])}" width="{num(p["w"])}" height="{num(p["h"])}"{_style(p)}/>'
     if k == "circle": return f'<circle cx="{num(p["cx"])}" cy="{num(p["cy"])}" r="{num(p["r"])}"{_style(p)}/>'
@@ -82,8 +96,9 @@ def _font_css() -> str:
     return f"<style>{''.join(faces)}</style>" if faces else ""
 
 
-def svg(geometry: Geometry, sheet: int = 0, colour: bool = False, embed_font: bool = False) -> str:
-    """Sheet number `sheet` (0 based) as SVG text. colour adds each wire's colour as a thin stripe; embed_font embeds Inter."""
+def svg(geometry: Geometry, sheet: int = 0, colour: bool = True, embed_font: bool = False) -> str:
+    """Sheet number `sheet` (0 based) as SVG text. colour draws each wire in its colour inside a black casing (the code text stays, so a black-and-white
+    print reads the same); embed_font embeds Inter."""
     sh: Any = geometry["sheets"][sheet]
     W, H = sh["w_mm"], sh["h_mm"]
     out = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{num(W)}mm" height="{num(H)}mm" viewBox="0 0 {num(W)} {num(H)}" font-family="{FAMILY}">']
@@ -95,10 +110,10 @@ def svg(geometry: Geometry, sheet: int = 0, colour: bool = False, embed_font: bo
         elif kind == "text": out.append(_text(v))
         else:
             pts = " ".join(f"{num(x)},{num(y)}" for x, y in v["points"])
-            wd = WIRE[v["weight"]]
-            dash = ' stroke-dasharray="1.5 1"' if v.get("fault") else ""
+            wd = casing(v, colour)
+            dash = ' stroke-dasharray="1.5 1"' if v.get("fault") or v.get("dash") else ""
             out.append(f'<polyline points="{pts}" fill="none" stroke="#000" stroke-width="{num(wd)}" stroke-linejoin="round"{dash} data-model="{escape(model)}"/>')  # noqa: E501
-            if colour and v.get("hex"):
-                out.append(f'<polyline points="{pts}" fill="none" stroke="{escape(v["hex"])}" stroke-width="{num(max(0.12, wd / 2))}" stroke-linejoin="round"/>')
+            if colour and v.get("hex") and not v.get("fault"):
+                out.append(f'<polyline points="{pts}" fill="none" stroke="{escape(v["hex"])}" stroke-width="{num(core(v))}" stroke-linejoin="round"{dash}/>')
     out.append("</svg>")
     return "\n".join(out) + "\n"

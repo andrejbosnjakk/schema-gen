@@ -58,7 +58,11 @@ def check(a):
     else:
         lines = [f"{i.severity:7} {i.rule:18} {i.message}" + (f"\n        fix: {i.fix}" if i.fix else "") for i in issues]
         n = {s: sum(1 for i in issues if i.severity == s) for s in ("error", "warning", "info")}
-        s = "\n".join(lines + [f"{n['error']} error(s), {n['warning']} warning(s), {n['info']} info"])
+        from ..exporters.assurance import coverage
+        cov = coverage(L.model, Ctx(L.model, L.cfg))
+        ends, chk = sum(r["ends"] for r in cov), sum(r["checked"] for r in cov)
+        s = "\n".join(lines + [f"datasheet check: {chk} of {ends} wire ends on pins a card describes ({sum(1 for r in cov if r['card'])} of {len(cov)} devices)",
+                               f"{n['error']} error(s), {n['warning']} warning(s), {n['info']} info"])     # the counts stay the last line
     if a.output: Path(a.output).write_text(s + "\n", encoding="utf-8")
     else: print(s)
     return 1 if any(i.severity == "error" for i in issues) else 0
@@ -157,6 +161,9 @@ def labels(a):
     if a.update or not a.retire:
         L.model.ledger = led
         led, msgs = ledger.update(L.model, a.reason)
+        for m in msgs: print(m)
+    if a.printed is not None:
+        led, msgs = ledger.printed(L.model, led, a.printed)
         for m in msgs: print(m)
     ledger.save(led, ledger_path(L.cfg))
     print(f"ledger: {sum(e.status == 'active' for e in led.entries)} active, {sum(e.status == 'retired' for e in led.entries)} retired -> "

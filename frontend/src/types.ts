@@ -3,10 +3,9 @@
 export type Sev = "" | "error" | "warning" | "info";
 export interface ProjectInfo { name: string; root: string; version: string; warnings: string[] }
 export interface Recent { name: string; path: string; opened: string }
-export interface Health { ready: boolean; version: string; drawings?: { available: boolean; message: string } }
-export interface Session { project: ProjectInfo | null; recent: Recent[]; tour_done: boolean; theme: "light" | "dark" }
+export interface Session { project: ProjectInfo | null; recent: Recent[]; tour_done: boolean; theme: "light" | "dark"; shift_hint?: boolean }   // shift_hint: the tip was shown
 
-export interface Node { id: string; name: string; kind: string; zone: string; subsystem: string; pins: number; rank: number; sev: Sev }
+export interface Node { id: string; name: string; kind: string; zone: string; subsystem: string; sub: string; pins: number; rank: number; sev: Sev; peers?: string[] }
 export interface Edge { id: string; a: string; b: string; wires: string[]; cls: string[]; label: string }
 export interface Wire {
   id: string; label: string; name: string; from: string; to: string; a: string; b: string;
@@ -16,19 +15,28 @@ export interface Wire {
 export interface Issue { k: number; rule: string; severity: "error" | "warning" | "info"; title: string; message: string; fix: string; objects: string[] }
 export interface Zone { id: string; name: string; members: string[] }
 export interface Source { id: string; name: string; attach: string; type: string; nominal_V: number; r_int_ohm: number | null; i_limit_A: number | null; capacity_Ah: number | null }
+/** What the map can be coloured by: the systems with their sub-systems (keys SYS-SUB), and the zones. */
+export interface Categories { systems: { code: string; name: string; subs: { key: string; name: string }[] }[]; zones: { id: string; name: string }[] }
+export interface View { colour: "subsystem" | "zone"; hint: boolean }   // per project: what the map is coloured by, whether the first-open line was dismissed
 export interface Workspace {
   project: ProjectInfo; components: Node[]; edges: Edge[]; conductors: Wire[]; issues: Issue[];
   zones: Zone[]; positions: Record<string, [number, number]>; sources: Source[]; palette: Record<string, string>;
+  categories: Categories; view: View;
 }
-export interface OverlayItem { status: "ok" | "warn" | "error"; reason: string }
-export interface SimGroup { title: string; objects: string[]; status: "ok" | "warn" | "error" }
+export interface OverlayItem { status: "ok" | "warn" | "error" | "off"; reason: string }   // off: no source reaches it (grey, not a fault)
+export interface SimGroup { title: string; objects: string[]; status: "ok" | "warn" | "error" | "off" }
+export interface SimSwitch { id: string; name: string; closed: boolean; why: "part data" | "set" | "assumed" }
+export interface NeedSource { title: string; reason: string; batteries: string[]; suggest: string[] }   // the pre-flight found no usable source
 export interface Overlay {
-  ok: boolean; summary: { problems: number; trips: number; unpowered: number; text: string; groups: SimGroup[] };
+  ok: boolean; summary: { problems: number; trips: number; unpowered: number; off: number; text: string; groups: SimGroup[] };
+  sources: { id: string; name: string; volts: number; assumed: boolean }[]; assumed: boolean; switches: SimSwitch[];
   buses: { id: string; voltage_V: number; nominal_V: number | null; powered: boolean }[];
   breakers: { id: string; current_A: number; rating_A: number | null; loading: number | null; trips: boolean }[];
   items: Record<string, OverlayItem>; assumptions: string[];
 }
-export interface ExportResult { folder: string; files: string[] }
+export interface ExportStatus { job: string; state: "running" | "done" | "failed" | "cancelled"; n: number; N: number; current: string; failed: string[]; folder?: string; files?: string[]; error?: string }   // /api/export and /api/export/{job}
+export interface Chapter { scope: string; title: string; sheet: number; sheets: number }   // /api/chapter: the manual's chapter that draws a component
+export interface DiagramSheets { title: string; scope: string; sheets: string[] }   // /api/diagram: one SVG per sheet
 
 export interface Pin { pin: string; wire: string; wire_label: string; name: string; other: string; gauge: string; pin_name?: string; wire_name?: string }
 export interface ComponentCard {

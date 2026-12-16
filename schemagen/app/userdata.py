@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any
 
 REPO = Path(__file__).resolve().parents[2]
-DEFAULTS: dict[str, Any] = {"tour_done": False, "theme": "light", "recent": []}
+DEFAULTS: dict[str, Any] = {"tour_done": False, "theme": "light", "recent": [], "shift_hint": False}   # shift_hint: the shift-click tip was shown
 
 
 def home() -> Path:
@@ -58,6 +58,20 @@ def save_settings(**kw: Any) -> dict[str, Any]:
     tmp = p.with_suffix(".json.part")
     tmp.write_text(json.dumps(d, ensure_ascii=False, indent=1) + "\n", encoding="utf-8"); tmp.replace(p)
     return d
+
+
+def project_view(root: Path) -> dict[str, Any]:
+    """What this user chose for one project's map (colour by, first-open line dismissed), keyed by the project folder."""
+    v = settings().get("projects", {})
+    return dict(v.get(str(root), {})) if isinstance(v, dict) else {}
+
+
+def save_project_view(root: Path, **kw: Any) -> dict[str, Any]:
+    allp = settings().get("projects", {})
+    allp = dict(allp) if isinstance(allp, dict) else {}
+    allp[str(root)] = {**project_view(root), **kw}
+    save_settings(projects=allp)
+    return allp[str(root)]
 
 
 def add_recent(name: str, path: Path) -> None:

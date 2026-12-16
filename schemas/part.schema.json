@@ -37,6 +37,11 @@
   "ConnectorDef": {
    "additionalProperties": false,
    "properties": {
+    "complete": {
+     "default": false,
+     "title": "Complete",
+     "type": "boolean"
+    },
     "extra": {
      "additionalProperties": true,
      "title": "Extra",
@@ -559,5 +564,5 @@
  ],
  "title": "Part",
  "type": "object",
- "x-schema-version": "0.5"
+ "x-schema-version": "0.6"
 }

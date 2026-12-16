@@ -5,6 +5,7 @@ Only the low-voltage control side of the motor controller is in this project.
 ```yaml schemagen
 device: '^MOTOR-CONTROLLER\b'
 part: Kestrel 80 kW motor controller (LV side)
+controller: true
 kind: controller
 load: {model: constant_power, p_w: 15, v_min: 9, provenance: design}
 connectors:

@@ -3,7 +3,7 @@
 //   &wires=1000         a bigger example      &fail=open  /api/open fails once (retry flow)
 import { useMock } from "../api";
 import aircraft from "./aircraft.json";
-import type { Edge, Issue, Node, Overlay, Session, Wire, Workspace } from "../types";
+import type { Edge, Issue, NeedSource, Node, Overlay, Session, SimSwitch, Wire, Workspace } from "../types";
 
 const PALETTE: Record<string, string> = { "14 V": "#ff0000", "GND": "#000000", "CAN_H": "#00ff00", "CAN_L": "#00ff00",
   "HV": "#ff8000", "signal": "#0066ff", "5 V": "#8000ff" };
@@ -51,7 +51,7 @@ export function build(target: number, name: string, extraIssues: Issue[] = []): 
   const zone = new Map<string, string>();
   const wires: Wire[] = [];
   const add = (id: string, nm: string, kind: string, rank: number, z: string) => {
-    comps.set(id, { id, name: nm, kind, zone: z, subsystem: z, pins: 0, rank, sev: "" }); zone.set(id, z);
+    comps.set(id, { id, name: nm, kind, zone: z, subsystem: z, sub: "", pins: 0, rank, sev: "" }); zone.set(id, z);
   };
   const gauge = (a: number) => (a > 20 ? "8 AWG" : a > 7 ? "16 AWG" : a > 3 ? "18 AWG" : a > 1 ? "20 AWG" : "22 AWG");
   const wire = (a: string, b: string, cls: string, current: number | null, harness = "") => {
@@ -74,7 +74,8 @@ export function build(target: number, name: string, extraIssues: Issue[] = []): 
   wire("BAT", "CB-MAIN", "14 V", 45); wire("CB-MAIN", "MAIN", "14 V", 45); wire("BAT", "GNDB", "GND", 45);
   wire("BAT2", "CB-STBY", "14 V", 15); wire("CB-STBY", "ESS", "14 V", 15); wire("BAT2", "GNDB", "GND", 15);
   wire("DCDC", "CB-ESS", "14 V", 25); wire("CB-ESS", "ESS", "14 V", 25); wire("DCDC", "GNDB", "GND", 25);
-  wire("CB-AV", "MAIN", "14 V", 12); wire("CB-AV", "AVB", "14 V", 12);
+  add("SW-AV", "Avionics switch", "switch", 1, "Power");
+  wire("CB-AV", "MAIN", "14 V", 12); wire("CB-AV", "SW-AV", "14 V", 12); wire("SW-AV", "AVB", "14 V", 12);
   wire("HVB", "DCDC", "HV", 3); wire("HVB", "DCDC", "GND", 3); wire("HVB", "F-HV", "HV", 200);
 
   const can: string[] = [];
@@ -137,16 +138,31 @@ export function build(target: number, name: string, extraIssues: Issue[] = []): 
     const [a, b] = k.split("~"), cls = [...new Set(g.map((x) => x.cls))];
     return { id: k, a, b, wires: g.map((x) => x.id), cls, label: g.length > 1 ? `${g.length} wires` : g[0].label };
   });
+  for (const e of edges) { const a = comps.get(e.a)!, b = comps.get(e.b)!; a.peers = [...(a.peers ?? []), e.b]; b.peers = [...(b.peers ?? []), e.a]; }  // what shift-click may add
   const zones = [...new Set(zone.values())].map((z) => ({ id: z.toLowerCase().replace(/\s+/g, "-"), name: z, members: [...zone].filter(([, v]) => v === z).map(([k]) => k) }));
   return { project: { name, root: `C:\\Users\\you\\AppData\\Local\\schemagen\\projects\\${name}`, version: "1.0.0", warnings: [] },
-    components: [...comps.values()], edges, conductors: wires, issues, zones, positions: {}, sources: [], palette: PALETTE };
+    components: [...comps.values()], edges, conductors: wires, issues, zones, positions: {}, sources: [], palette: PALETTE,
+    categories: { systems: [], zones: zones.map((z) => ({ id: z.name, name: z.name })) }, view: { colour: "subsystem", hint: false } };
 }
 
-/** A plausible overlay for `ws`: buses reachable from a source are powered; every error issue is a group; breakers load by their wires' current. */
-function simulate(ws: Workspace): Overlay {
-  const live = new Set(ws.components.filter((n) => n.rank === 0 && !/HV/.test(n.id)).map((n) => n.id));
-  for (let moved = true; moved;) { moved = false; for (const e of ws.edges) if (e.cls.some((c) => c !== "GND") || !e.wires.length)
-    for (const [x, y] of [[e.a, e.b], [e.b, e.a]]) if (live.has(x) && !live.has(y)) { live.add(y); moved = true; } }
+/** A plausible overlay for `ws`, after the server's pre-flight (sim/preflight.py): a project without part data (an imported sheet) has no
+ *  usable source until the user adds one or takes the batteries in the sheet (results assumed). Buses reachable from a source through
+ *  closed switches are powered; every error issue is a red group; what no source reaches is grey ("off"), grouped by why. */
+function simulate(ws: Workspace, parts: boolean, opt: { batteries?: boolean; set?: Record<string, string> }): Overlay | { need_source: NeedSource } {
+  const name = (id: string) => ws.components.find((c) => c.id === id)?.name ?? id;
+  const bats = ws.components.filter((n) => n.kind === "battery" && !/HV/.test(n.id));
+  if (!parts && !opt.batteries && !ws.sources.length) return { need_source: { title: "Nothing can power this system yet",
+    reason: `${bats.map((b) => b.name).join(" and ")} have no part data, so their voltage would only be assumed from the sheet.`,
+    batteries: bats.map((b) => b.name), suggest: [...bats.map((b) => b.id), ...ws.components.filter((n) => n.kind === "bus" && !/ground/i.test(n.name)).map((n) => n.id)] } };
+  const open = new Set(Object.entries(opt.set ?? {}).filter(([, v]) => v === "off").map(([k]) => k));
+  const harness = new Set(ws.components.filter((n) => n.kind === "harness").map((n) => n.id)), bus = new Set(ws.components.filter((n) => n.kind === "bus").map((n) => n.id));
+  const reach = (blocked: Set<string>) => {   // a harness connector passes each feed through, never one bus to another
+    const live = new Set<string>([...bats.map((n) => n.id), ...ws.sources.map((x) => x.attach)]);
+    for (let moved = true; moved;) { moved = false; for (const e of ws.edges) if (e.cls.some((c) => !/^(GND|CAN|SIG)/i.test(c)) || !e.wires.length)
+      for (const [x, y] of [[e.a, e.b], [e.b, e.a]]) if (live.has(x) && !blocked.has(x) && !live.has(y) && !(harness.has(x) && bus.has(y))) { live.add(y); moved = true; } }
+    return live;
+  };
+  const all = reach(new Set()), live = reach(open);
   const buses = ws.components.filter((n) => n.kind === "bus" && !/ground/i.test(n.name)).map((n) => ({ id: n.id, voltage_V: live.has(n.id) ? 13.4 : 0, nominal_V: 14, powered: live.has(n.id) }));
   const rating = (n: Node) => Number(/(\d+(?:\.\d+)?) A/.exec(n.name)?.[1]) || null;
   const breakers = ws.components.filter((n) => n.kind === "breaker").map((n) => {
@@ -158,52 +174,80 @@ function simulate(ws: Workspace): Overlay {
     groups.push({ title: i.title, objects: i.objects, status: "error" });
     for (const o of i.objects) items[o] = { status: "error", reason: i.title };
   }
-  for (const b of buses.filter((x) => !x.powered)) {
-    const n = ws.components.find((c) => c.id === b.id)!;
-    groups.push({ title: `No supply: ${n.name} has no source`, objects: [`component:${b.id}`], status: "error" });
-    items[`component:${b.id}`] = { status: "error", reason: `${n.name} has loads and no source` };
+  const offg = new Map<string, string[]>();
+  for (const n of ws.components) {
+    if (live.has(n.id) || ["battery", "dcdc", "breaker", "fuse", "harness", "ground", "switch", "splice"].includes(n.kind) || /ground/i.test(n.name) || items[`component:${n.id}`]) continue;
+    const why = all.has(n.id) ? `the ${[...open].map(name).join(" and the ")} ${open.size === 1 ? "is" : "are"} open`
+      : buses.some((b) => b.id === n.id) ? `${n.name} has no power source` : "no usable source is wired to them";
+    offg.set(why, [...(offg.get(why) ?? []), `component:${n.id}`]);
+    items[`component:${n.id}`] = { status: "off", reason: `${n.name} has no supply: ${why}` };
   }
-  const dead = buses.filter((b) => !b.powered).length;
-  return { ok: groups.length === 0, summary: { problems: groups.length, trips: 0, unpowered: dead,
-    text: `${groups.length} problem${groups.length === 1 ? "" : "s"}, 0 trips${dead ? `, ${dead} unpowered bus${dead === 1 ? "" : "es"}` : ""}`, groups },
-    buses, breakers, items, assumptions: ["Loads without part data draw their sheet current."] };
+  let off = 0;
+  for (const [why, objs] of offg) { off += objs.length; groups.push({ title: `${objs.length} part${objs.length === 1 ? "" : "s"} unpowered: ${why}`, objects: objs, status: "off" }); }
+  const assumed = !parts && !!opt.batteries;
+  const sources = [...bats.map((b) => ({ id: b.id, name: b.name, volts: 14, assumed })), ...ws.sources.map((x) => ({ id: x.id, name: x.name, volts: x.nominal_V, assumed: false }))];
+  const n = groups.filter((g) => g.status !== "off").length, dead = buses.filter((b) => !b.powered).length;
+  const switches = ws.components.filter((c) => c.kind === "switch").map((c) => ({ id: c.id, name: c.name, closed: !open.has(c.id), why: (opt.set?.[c.id] ? "set" : parts ? "part data" : "assumed") as SimSwitch["why"] }));
+  return { ok: n === 0, summary: { problems: n, trips: 0, unpowered: dead, off,
+    text: `${sources.length} source${sources.length === 1 ? "" : "s"} used (${sources.map((x) => x.name).join(", ")})${assumed ? ", voltage assumed from the sheet" : ""}. ${n} problem${n === 1 ? "" : "s"}, 0 trips${off ? `, ${off} parts unpowered` : ""}.`, groups },
+    buses, breakers, items, assumptions: ["Loads without part data draw their sheet current."], sources, assumed, switches };
 }
 
 /** Route the app's calls to the in-memory server. */
 export function install(q: URLSearchParams) {
   const big = Number(q.get("wires")) || 120;
-  const example = () => (q.has("wires") ? build(big, "Kestrel E2") : structuredClone(aircraft) as Workspace);
+  const views = new Map<string, Workspace["view"]>();   // per project, as the server keeps them in the user's settings
+  const example = () => { const w = q.has("wires") ? build(big, "Kestrel E2") : structuredClone(aircraft) as Workspace; w.view = views.get(w.project.name) ?? { ...w.view, hint: !q.has("first") }; return w; };
   let ws: Workspace | null = q.has("open") ? example() : null;
   let failOpen = q.get("fail") === "open";
-  let overlay: Overlay | null = null;
-  const session: Session = { project: ws?.project ?? null, tour_done: true, theme: "light", recent: [
+  let overlay: Overlay | null = null, parts = true;   // parts: the project has part data (the example); an imported sheet has none
+  const first = q.has("first");   // ?first=1: a first open (the first-open line, the shift-click tip); otherwise both were seen
+  const session: Session = { project: ws?.project ?? null, tour_done: true, theme: "light", shift_hint: !first, recent: [
     { name: "Kestrel E2", path: "examples/aircraft", opened: "2026-11-06T09:12:00" },
     { name: "Glider avionics retrofit", path: "C:\\Users\\you\\Documents\\wiring\\glider-avionics", opened: "2026-10-28T16:40:00" }] };
   const ok = (json: unknown, ms = 120) => new Promise<{ status: number; json: unknown }>((res) => setTimeout(() => res({ status: 200, json }), ms));
   const err = (status: number, code: string, message: string, retry = false) => ok({ error: { code, message, retry } }).then((r) => ({ ...r, status }));
   useMock(async (method, path, body) => {
-    if (path === "/api/health") return ok({ ready: true, version: "1.0.0", graphviz: { found: !q.has("nodrawings"), version: "", message: "" },
-      drawings: q.has("nodrawings") ? { available: false, message: "Harness drawings need Graphviz and WireViz, which are not part of schemagen." } : { available: true, message: "" } }, 10);
+    if (path === "/api/health") return ok({ ready: true, version: "1.0.0", graphviz: { found: true, version: "", message: "" }, error: "" }, 10);
     if (path === "/api/session") return ok({ ...session, project: ws?.project ?? null });
     if (path === "/api/close") { ws = null; overlay = null; return ok({ ok: true }, 20); }
     if (path === "/api/recent/remove") { session.recent = session.recent.filter((r) => r.path !== (body as { path: string }).path); return ok({ ok: true }, 20); }
     if (path === "/api/settings") { Object.assign(session, body); return ok({ ok: true }, 20); }
     if (path === "/api/open") {
       if (failOpen) { failOpen = false; return err(503, "internal", "The project could not be opened just now. Please try again.", true); }
-      ws = example(); overlay = null; return ok(ws, 350);
+      ws = example(); overlay = null; parts = true; return ok(ws, 350);
     }
     if (path === "/api/import") {
       const f = body as File;
       if (!/\.(xlsx|csv)$/i.test(f.name)) return err(400, "import-failed", "Only .xlsx and .csv wire sheets can be imported.");
       const rows = /\.csv$/i.test(f.name) ? (await f.text()).split(/\r?\n/).filter((l) => l.trim()).length - 1 : Math.round(f.size / 80);
       if (rows < 1) return err(400, "import-failed", "This file has no wires. Check that it is a wire sheet with one wire per row.");
+      parts = false;
       ws = build(Math.max(20, rows), f.name.replace(/\.[^.]+$/, ""), [{ k: 0, rule: "readable-cell", severity: "warning",
         title: "Row 14: the pin cell could not be read", message: "“pin 3/4?” is not a pin; the wire is kept without a pin.", fix: "", objects: [] }]);
+      ws.view.hint = !first;
       return ok(ws, 200 + rows * 0.5);
     }
     if (path === "/api/workspace") return ws ? ok(ws) : err(409, "no-project", "No project is open.");
+    if (path === "/api/view") { if (!ws) return err(409, "no-project", "No project is open."); ws.view = { ...ws.view, ...(body as object) }; views.set(ws.project.name, ws.view); return ok(ws.view, 20); }
     if (path === "/api/positions") { if (ws) Object.assign(ws.positions, (body as { positions: object }).positions); return ok({ ok: true }, 20); }
-    if (path === "/api/simulate") { if (!ws) return err(409, "no-project", "No project is open."); overlay = simulate(ws); return ok(overlay, 600); }
+    const chap = /^\/api\/chapter\/(.+)$/.exec(path);
+    if (chap && ws) {   // the manual's chapter: the component's sub-system, sheet 2 for a breaker (so the viewer's start sheet shows)
+      const n = ws.components.find((x) => x.id === decodeURIComponent(chap[1]));
+      if (!n?.sub) return err(404, "not-found", "No chapter of the wiring manual draws it.");
+      return ok({ scope: `subsystem:${n.sub}`, title: `Sub-system ${n.sub}`, sheet: n.kind === "breaker" ? 2 : 1, sheets: 2 }, 60);
+    }
+    if (path === "/api/simulate") { if (!ws) return err(409, "no-project", "No project is open."); const o = simulate(ws, parts, body as object ?? {}); overlay = "need_source" in o ? null : o; return ok(o, 600); }
+    const dg = /^\/api\/diagram\?scope=(.+)$/.exec(path);
+    if (dg && ws) {   // two small A3 sheets, one per page, whatever the scope
+      const scope = decodeURIComponent(dg[1]), id = scope.slice(scope.indexOf(":") + 1).split(/[~,]/)[0];
+      if (!(scope.startsWith("subsystem:") ? ws.components.some((n) => n.sub === id) : ws.components.some((n) => n.id === id))) return err(400, "bad-request", `Unknown component '${id}'.`);
+      const sheet = (n: number) => `<svg xmlns="http://www.w3.org/2000/svg" width="420mm" height="297mm" viewBox="0 0 420 297"><rect width="420" height="297" fill="#fff"/>` +
+        `<rect x="10" y="10" width="400" height="277" fill="none" stroke="#000" stroke-width="0.5"/><rect x="150" y="100" width="40" height="30" fill="none" stroke="#000" stroke-width="0.5"/>` +
+        `<text x="170" y="117" font-size="4" text-anchor="middle">${id}</text><polyline points="190,115 260,115" fill="none" stroke="#000" stroke-width="0.35"/>` +
+        `<text x="20" y="280" font-size="3.5">Sheet ${n} of 2</text></svg>`;
+      return ok({ title: scope.startsWith("selection") ? "Selection" : id, scope, sheets: [sheet(1), sheet(2)] }, 200);
+    }
     const dr = /^\/api\/drawing\/(.+)$/.exec(path);
     if (dr && ws) {   // one run per wire end on the component (the real server also walks through connector pins and splices)
       const id = decodeURIComponent(dr[1]), to = q.get("to") ?? "", n = ws.components.find((x) => x.id === id);
@@ -235,19 +279,11 @@ export function install(q: URLSearchParams) {
       return ok({ id, name: n.name, kind: n.kind, location: n.zone, rating_A: /(\d+(?:\.\d+)?) A/.exec(n.name) && /breaker|fuse/.test(n.kind) ? Number(/(\d+(?:\.\d+)?) A/.exec(n.name)![1]) : null,
         connectors: pins.length > 12 ? [{ id: "Firewall side", pins: pins.slice(0, Math.ceil(pins.length / 2)) }, { id: "Cabin side", pins: pins.slice(Math.ceil(pins.length / 2)) }] : pins.length ? [{ id: "J1", pins }] : [], issues: ws.issues.filter((i) => i.objects.some((o) => o === `component:${id}` || o === `protective:${id}` || o.startsWith(`pin:${id}/`))), ...(sim ? { sim } : {}) }, 200);
     }
-    const edit = /^\/api\/(component|wire)\/(.+)$/.exec(path);
-    if (edit && method === "POST" && ws) {
-      const id = decodeURIComponent(edit[2]), b = body as Record<string, unknown>;
-      if (edit[1] === "wire") { const w = ws.conductors.find((x) => x.id === id); if (w) Object.assign(w, b); }
-      else { const n = ws.components.find((x) => x.id === id); if (n) { if (typeof b.name === "string") n.name = b.name; if (typeof b.kind === "string") n.kind = b.kind;
-        if (typeof b.rating_A === "number") n.name = n.name.replace(/\d+(?:\.\d+)? A/, `${b.rating_A} A`); } }
-      return ok(structuredClone(ws), 150);
-    }
     if (path === "/api/sources" && method === "POST" && ws) {
       const b = body as { attach: string; type: string; nominal_V: number; r_int_ohm?: number; i_limit_A?: number; capacity_Ah?: number; name?: string };
       const id = `SRC-${ws.sources.length + 1}`, nm = b.name || `${{ battery: "Battery", dcdc: "DC/DC", bench: "Bench supply" }[b.type] ?? "Source"} ${b.nominal_V} V`;
       ws.sources.push({ id, name: nm, attach: b.attach, type: b.type, nominal_V: b.nominal_V, r_int_ohm: b.r_int_ohm ?? (b.type === "battery" ? 0.01 : null), i_limit_A: b.i_limit_A ?? null, capacity_Ah: b.capacity_Ah ?? null });
-      ws.components.push({ id, name: nm, kind: b.type, zone: "", subsystem: "", pins: 0, rank: 0, sev: "" });
+      ws.components.push({ id, name: nm, kind: b.type, zone: "", subsystem: "", sub: "", pins: 0, rank: 0, sev: "" });
       ws.edges.push({ id: `${id}~${b.attach}`, a: id, b: b.attach, wires: [], cls: [], label: `${b.nominal_V} V` });
       return ok(structuredClone(ws), 150);
     }
@@ -257,7 +293,7 @@ export function install(q: URLSearchParams) {
       ws.sources = ws.sources.filter((x) => x.id !== id); ws.components = ws.components.filter((x) => x.id !== id); ws.edges = ws.edges.filter((x) => x.a !== id);
       return ok(structuredClone(ws), 150);
     }
-    if (path === "/api/export") return ok({ folder: `${ws?.project.root}\\out`, files: ["X-WING.svg", "X-TAIL.svg"] }, 400);
+    if (path === "/api/export") return ok({ job: "mock", state: "done", n: 1, N: 1, current: "", failed: [], folder: `${ws?.project.root}\\out`, files: { manual: ["wiring-manual.pdf"], review: ["wiring-manual-review.pdf"], diagram: ["drawings/component-X-WING.pdf"], drawings: ["wiring-diagrams.pdf", "drawings/component-X-WING.pdf", "drawings/component-X-TAIL.pdf"] }[(body as { kind: string }).kind] ?? ["checklist.html", "checklist.xlsx"] }, 400);
     if (path === "/api/reveal") return ok({ ok: true });
     return err(404, "not-found", `Nothing at ${method} ${path}.`);
   }, q.has("slow") ? 500 : 40);

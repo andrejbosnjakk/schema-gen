@@ -67,5 +67,5 @@
  ],
  "title": "Issue",
  "type": "object",
- "x-schema-version": "0.5"
+ "x-schema-version": "0.6"
 }

@@ -88,13 +88,27 @@ def ends(st: Any, rk: dict[str, int]) -> list[tuple[str, str]]:
     return out
 
 
+def peers(st: Any) -> dict[str, list[str]]:
+    """Per component, the components its wires land on, followed through splices and harness pins: what shift-click may add to it (D117)."""
+    from ..drawing.scope import walk
+    net, conds, comp = st.ctx.net, st.m.conductors, st.ctx.comp
+    out: dict[str, set[str]] = defaultdict(set)
+    for c in st.m.components:
+        if c.kind == "splice": continue
+        for i, e in net.by_dev[c.raw]:
+            for r in walk(net, i, e):
+                far = comp.get(conds[r[-1][0]].end(3 - r[-1][1]).device)
+                if far and far.id != c.id and far.kind != "splice": out[c.id].add(far.id)
+    return {k: sorted(v) for k, v in out.items()}
+
+
 def wire_cls(c: Any) -> str:
     return c.can or c.kind
 
 
 def workspace(st: Any) -> dict[str, Any]:
     """Everything the main screen needs (cached until the next reload)."""
-    if st._ws is not None: return dict(st._ws, positions=positions(st))
+    if st._ws is not None: return dict(st._ws, positions=positions(st), view=view(st))
     m, ctx = st.m, st.ctx
     rk = {c.id: rank(st, c) for c in m.components}
     csev, wsev = severities(st)
@@ -108,8 +122,10 @@ def workspace(st: Any) -> dict[str, Any]:
         if cd.subsystem:
             for e in (1, 2): subs[st.cid(cd.end(e).device)][cd.subsystem] += 1
     sub_of = {k: v.most_common(1)[0][0] for k, v in subs.items()}
-    nodes = [dict(id=c.id, name=c.name or c.id, kind=kind_of(st, c), zone=c.zone, subsystem=sub_of.get(c.id, ""), pins=hpins.get(c.id) or pins[c.id],
-                  rank=rk[c.id], sev=csev.get(c.id, "")) for c in m.components if c.kind != "splice"]
+    pr, cat = peers(st), category(st)
+    nodes = [dict(id=c.id, name=c.name or c.id, kind=kind_of(st, c), zone=c.zone, subsystem=sub_of.get(c.id, ""), sub=cat.get(c.raw, ""),
+                  pins=hpins.get(c.id) or pins[c.id],
+                  rank=rk[c.id], sev=csev.get(c.id, ""), peers=pr.get(c.id, [])) for c in m.components if c.kind != "splice"]
     ab = ends(st, rk)
     wires, bundles = [], defaultdict(list)
     for i, c in enumerate(m.conductors):
@@ -127,7 +143,7 @@ def workspace(st: Any) -> dict[str, Any]:
         edges.append(dict(id=f"{a}~{b}", a=a, b=b, wires=[m.conductors[i].id for i in idx], cls=[k for k, _ in cnt.most_common()],
                           label=f"{len(idx)} wires" if len(idx) > 1 else m.conductors[idx[0]].label))  # the map counts; the card of the line draws them
     for s in st.sources:
-        nodes.append(dict(id=s["id"], name=s.get("name") or s["id"], kind=s.get("type", "battery"), zone="", subsystem="", pins=0, rank=0, sev=""))
+        nodes.append(dict(id=s["id"], name=s.get("name") or s["id"], kind=s.get("type", "battery"), zone="", subsystem="", sub="", pins=0, rank=0, sev=""))
         edges.append(dict(id=f"{s['id']}~{s['attach']}", a=s["id"], b=s["attach"], wires=[], cls=[], label=f"{float(s['nominal_V']):g} V"))
     by = "subsystem" if any(n["subsystem"] for n in nodes) else "zone"
     groups: dict[str, list[str]] = defaultdict(list)
@@ -138,8 +154,40 @@ def workspace(st: Any) -> dict[str, Any]:
         project=dict(name=st.cfg.root.name, root=str(st.cfg.root), version=__version__, warnings=st.L.warnings),
         components=nodes, edges=edges, conductors=wires, issues=[issue(k, i) for k, i in enumerate(st.issues)],
         zones=[dict(id=g, name=zname.get(g, g) if by == "zone" else g, members=v) for g, v in sorted(groups.items())],
-        sources=st.sources, palette={k: HEX.get(v[:2], "#888") for k, v in st.cfg.colours.items()})
-    return dict(st._ws, positions=positions(st))
+        sources=st.sources, palette={k: HEX.get(v[:2], "#888") for k, v in st.cfg.colours.items()}, categories=categories(st, nodes))
+    return dict(st._ws, positions=positions(st), view=view(st))
+
+
+def category(st: Any) -> dict[str, str]:
+    """The sub-system key a component is coloured by on the map, as the manual draws it: its own, else the power distribution it is
+    in (D126: a bus or breaker), else the sub-system owning most of its wires (D130: a switch or relay of none); {raw: key}."""
+    from ..drawing.scope import adopted
+    ad = adopted(st)
+    return {c.raw: c.key or (c.power[0] if c.power else "") or ad.get(c.raw, "") for c in st.m.components}
+
+
+def categories(st: Any, nodes: list[dict[str, Any]]) -> dict[str, Any]:
+    """What the map can be coloured by: the systems in `systems:` order, each with the sub-systems the map uses (in their order there),
+    then any system code the configuration does not name; the zones in `zones:` order, then any other zone a component names."""
+    used, names = {n["sub"] for n in nodes if n["sub"]}, {s.key: s for s in st.m.subsystems}
+    sysd = st.cfg.raw.get("systems") or {} if isinstance(getattr(st.cfg, "raw", None), dict) else {}
+    systems = []
+    for code in list(sysd) + sorted({k.split("-")[0] for k in used} - set(sysd)):
+        conf = list((sysd.get(code) or {}).get("subsystems") or {})
+        subs = sorted((k for k in used if k.split("-")[0] == code), key=lambda k: (conf.index(k[len(code) + 1:]) if k[len(code) + 1:] in conf else len(conf), k))
+        if subs: systems.append(dict(code=code, name=str((sysd.get(code) or {}).get("name") or next((names[k].system_name for k in subs if k in names), "") or code),
+                                     subs=[dict(key=k, name=names[k].name if k in names and names[k].name else k) for k in subs]))
+    zused, zname = {n["zone"] for n in nodes if n["zone"]}, {z.id: z.name for z in st.m.zones}
+    zorder = list(st.cfg.raw.get("zones") or {} if isinstance(getattr(st.cfg, "raw", None), dict) else {})
+    zones = [dict(id=z, name=zname.get(z) or z) for z in sorted(zused, key=lambda z: (zorder.index(z) if z in zorder else len(zorder), z))]
+    return dict(systems=systems, zones=zones)
+
+
+def view(st: Any) -> dict[str, Any]:
+    """The map's view for this project, kept in the user's settings (not the project): colour by sub-system or zone, the first-open line seen."""
+    from . import userdata
+    v = userdata.project_view(st.cfg.root)
+    return dict(colour=v.get("colour") if v.get("colour") in ("subsystem", "zone") else "subsystem", hint=bool(v.get("hint")))
 
 
 # ---------------------------------------------------------------- positions (view state, not wire data)

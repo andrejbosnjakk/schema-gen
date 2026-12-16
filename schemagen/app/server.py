@@ -7,7 +7,6 @@ Edits are stored as change sets in <project>/changes/ (git-friendly; undo remove
 """
 from __future__ import annotations
 
-import re
 import subprocess
 import threading
 import webbrowser
@@ -269,7 +268,6 @@ class State:
 
 
 SEV = {"error": 0, "warning": 1, "info": 2}
-WIRE_FIELDS = {"label": "label", "name": "name", "gauge": "awg", "current": "amps", "notes": "notes"}
 SOURCE_TYPES = ("battery", "dcdc", "bench")
 OPEN_PATHS = ("/api/health", "/api/session", "/api/settings", "/api/open", "/api/import", "/api/close", "/api/recent/remove")
 
@@ -350,9 +348,7 @@ def create_app(project: str | Path | None = None, background: bool = False) -> F
     # ---------------------------------------------------------------- 1.0: session and projects
     @app.get("/api/health")
     def health() -> dict[str, Any]:
-        from ..renderers.wireviz import drawings
-        return dict(ready=S.st is None or S.st.ready.is_set(), version=__version__, graphviz=app.state.graphviz, drawings=drawings(),
-                    error=S.st.error if S.st else "")
+        return dict(ready=S.st is None or S.st.ready.is_set(), version=__version__, graphviz=app.state.graphviz, error=S.st.error if S.st else "")
 
     def info(st: State) -> dict[str, Any]:
         return dict(name=st.cfg.root.name, root=str(st.cfg.root), version=__version__, warnings=st.L.warnings if st.ready.is_set() and not st.failure else [])
@@ -363,12 +359,13 @@ def create_app(project: str | Path | None = None, background: bool = False) -> F
         recent = [r for r in s["recent"] if isinstance(r, dict) and Path(str(r.get("path", ""))).joinpath("schemagen.yml").is_file()]
         st = S.st
         return dict(project=info(st) if st and st.ready.is_set() and not st.failure else None, recent=recent, tour_done=bool(s["tour_done"]),
-                    theme=s["theme"] if s["theme"] in ("light", "dark") else "light")
+                    theme=s["theme"] if s["theme"] in ("light", "dark") else "light", shift_hint=bool(s["shift_hint"]))
 
     @app.post("/api/settings")
     def settings(body: dict[str, Any] = Body(...)) -> dict[str, Any]:  # noqa: B008
-        b = _keys(body, {"tour_done", "theme"})
-        if "tour_done" in b and not isinstance(b["tour_done"], bool): raise AppError("bad-request", "tour_done must be true or false.")
+        b = _keys(body, {"tour_done", "theme", "shift_hint"})
+        for k in ("tour_done", "shift_hint"):
+            if k in b and not isinstance(b[k], bool): raise AppError("bad-request", f"{k} must be true or false.")
         if "theme" in b and b["theme"] not in ("light", "dark"): raise AppError("bad-request", "theme must be light or dark.")
         userdata.save_settings(**b)
         return dict(ok=True)
@@ -421,11 +418,36 @@ def create_app(project: str | Path | None = None, background: bool = False) -> F
     def workspace() -> dict[str, Any]:
         return ws.workspace(cur())
 
-    # ---------------------------------------------------------------- 1.0: cards and edits
+    @app.post("/api/view")
+    def view(body: dict[str, Any] = Body(...)) -> dict[str, Any]:  # noqa: B008
+        """The open project's map view, remembered per project: what it is coloured by, whether the first-open line was dismissed."""
+        b = _keys(body, {"colour", "hint"})
+        if "colour" in b and b["colour"] not in ("subsystem", "zone"): raise AppError("bad-request", "colour must be subsystem or zone.")
+        if "hint" in b and not isinstance(b["hint"], bool): raise AppError("bad-request", "hint must be true or false.")
+        st = cur()
+        userdata.save_project_view(st.cfg.root, **b)
+        return ws.view(st)
+
+    # ---------------------------------------------------------------- 1.0: cards (read-only since 1.3e, D131)
     @app.get("/api/card/component/{cid:path}")
     def card_component(cid: str) -> dict[str, Any]:
         out = ws.component_card(cur(), cid)
         if out is None: raise AppError("not-found", f"There is no component {cid}.")
+        return out
+
+    @app.get("/api/diagram")
+    def diagram(scope: str) -> dict[str, Any]:
+        from . import diagrams as dg
+        return dg.sheets(cur(), scope)
+
+    @app.get("/api/chapter/{cid:path}")
+    def chapter(cid: str) -> dict[str, Any]:
+        """The wiring manual's chapter that draws the component, and its sheet there (the card's "Open its chapter in the manual")."""
+        from . import diagrams as dg
+        st = cur()
+        if cid not in st.ctx.comp_by_id: raise AppError("not-found", f"There is no component {cid}.")
+        out = dg.chapter(st, cid)
+        if out is None: raise AppError("not-found", f"No chapter of the wiring manual draws {cid}.")
         return out
 
     @app.get("/api/drawing/{cid:path}")
@@ -441,55 +463,6 @@ def create_app(project: str | Path | None = None, background: bool = False) -> F
         if out is None: raise AppError("not-found", f"There is no wire {wid}.")
         return out
 
-    @app.post("/api/component/{cid:path}")
-    def edit_component(cid: str, body: dict[str, Any] = Body(...)) -> dict[str, Any]:  # noqa: B008
-        st = cur()
-        b = _keys(body, {"name", "kind", "rating_A"})
-        c = st.ctx.comp_by_id.get(cid)
-        if c is None: raise AppError("not-found", f"There is no component {cid}.")
-        from ..core.model import KINDS
-        pd = next((p for p in st.m.protective_devices if p.id == cid), None)
-        ops = []
-        if "name" in b:
-            if not isinstance(b["name"], str) or not b["name"].strip(): raise AppError("bad-request", "The name cannot be empty.")
-            if b["name"].strip() != c.name: ops.append(ch.Op(op="component", id=cid, field="name", old=c.name, new=b["name"].strip(), row={"device": c.raw}))
-        kind = c.kind
-        if "kind" in b:
-            if b["kind"] not in KINDS or b["kind"] == "harness":
-                raise AppError("bad-request", f"kind must be one of {', '.join(k for k in KINDS if k != 'harness')}.")
-            if c.kind == "harness": raise AppError("bad-request", f"{cid} is a harness connector; its kind comes from the project settings.")
-            kind = b["kind"]
-            if kind != c.kind: ops.append(ch.Op(op="component", id=cid, field="kind", old=c.kind, new=kind, row={"device": c.raw}))
-        if "rating_A" in b:
-            r = _num(b["rating_A"], "rating_A")
-            if kind not in ("breaker", "fuse"): raise AppError("bad-request", f"{cid} is not a breaker or fuse, so it has no rating.")
-            if r != (pd.rating_a if pd else None):
-                ops.append(ch.Op(op="component", id=cid, field="rating_A", old=pd.rating_a if pd else None, new=r))
-                if pd and pd.rating_a and r:  # the sheet keeps the rating in the name ("Breaker 'XPDR' 15 A"): rename in the same change set
-                    named = next((o for o in ops if o.field == "name"), None)
-                    base = named.new if named else c.name
-                    renamed = re.sub(rf"(?<![\d.]){re.escape(f'{pd.rating_a:g}')}(\s*)A(?![A-Za-z])", lambda m: f"{r:g}{m[1]}A", base)
-                    if renamed != base:
-                        if named: named.new = renamed
-                        else: ops.append(ch.Op(op="component", id=cid, field="name", old=c.name, new=renamed, row={"device": c.raw}))
-        if ops: st.save(ch.new_set(f"edit {cid} in the app", ops, author="app", slug="app-component"))
-        return ws.workspace(st)
-
-    @app.post("/api/wire/{wid:path}")
-    def edit_wire(wid: str, body: dict[str, Any] = Body(...)) -> dict[str, Any]:  # noqa: B008
-        st = cur()
-        b = _keys(body, set(WIRE_FIELDS))
-        r = next((x for x in st.L.records if text_of(x.data.get("id")) == wid), None)
-        if r is None: raise AppError("not-found", f"There is no wire {wid}.")
-        if "current" in b: b["current"] = _num(b["current"], "current", positive=False)
-        if "gauge" in b and not isinstance(b["gauge"], (str, int)): raise AppError("bad-request", "gauge must be text such as 20 or 20 AWG.")
-        ops = []
-        for k, v in b.items():
-            f, new = WIRE_FIELDS[k], "" if v is None else v
-            if text_of(new) != text_of(r.data.get(f)): ops.append(ch.Op(op="set", id=wid, field=f, old=text_of(r.data.get(f)), new=new))
-        if ops: st.save(ch.new_set(f"edit {wid} in the app", ops, author="app", slug="app-edit"))
-        return ws.workspace(st)
-
     @app.post("/api/positions")
     def positions(body: dict[str, Any] = Body(...)) -> dict[str, Any]:  # noqa: B008
         b = _keys(body, {"positions"})
@@ -501,13 +474,20 @@ def create_app(project: str | Path | None = None, background: bool = False) -> F
     # ---------------------------------------------------------------- 1.0: simulate and app sources
     @app.post("/api/simulate")
     def simulate(body: dict[str, Any] = Body(default={})) -> dict[str, Any]:  # noqa: B008
+        """Runs the pre-flight, then the simulation: {need_source} when nothing may power the system (the app asks first).
+        batteries: use the batteries the sheet only names (results marked assumed); set: {switch or relay id: "on" | "off"}."""
         st = cur()
+        b = _keys(body, {"batteries", "set"})
+        sets = b.get("set") or {}
+        if not isinstance(sets, dict) or any(v not in ("on", "off") or k not in st.ctx.comp_by_id for k, v in sets.items()):
+            raise AppError("bad-request", "set must be an object {switch or relay id: \"on\" or \"off\"}.")
         from ..sim.overlay import overlay
-        try: st.overlay = overlay(st.m, st.cfg, st.sources, st.measured, st.ctx)
+        try: res = overlay(st.m, st.cfg, st.sources, st.measured, st.ctx, batteries=bool(b.get("batteries")), sets=sets)
         except Exception as e:  # noqa: BLE001
             convert(e, "simulate")  # logs the cause
             raise AppError("sim-failed", "The simulation failed. The details are in the log file.", retry=True) from None
-        return st.overlay
+        st.overlay = None if "need_source" in res else res
+        return res
 
     @app.post("/api/sources")
     def add_source(body: dict[str, Any] = Body(...)) -> dict[str, Any]:  # noqa: B008
@@ -534,41 +514,40 @@ def create_app(project: str | Path | None = None, background: bool = False) -> F
         return ws.workspace(st)
 
     # ---------------------------------------------------------------- 1.0: export
-    @app.post("/api/export")
+    jobs: dict[str, Any] = {}
+
+    @app.post("/api/export", status_code=202)
     def export(body: dict[str, Any] = Body(...)) -> dict[str, Any]:  # noqa: B008
+        """Starts the export as a job and answers at once with its id; GET /api/export/{job} shows the progress."""
         st = cur()
-        b = _keys(body, {"kind"})
+        b = _keys(body, {"kind", "scope"})
         kind, out = b.get("kind"), st.cfg.out
-        import contextlib, io
-        if kind not in ("drawings", "pinout", "faults", "wirelist"): raise AppError("bad-request", "kind must be drawings, pinout, faults or wirelist.")
-        if kind == "drawings":
-            from ..renderers.wireviz import DRAWINGS_MISSING, drawings
-            if not drawings()["available"]: raise AppError("graphviz-missing", DRAWINGS_MISSING)  # before anything is written
-            from ..cli.draw import draw
-            import shutil, tempfile
-            stage = Path(tempfile.mkdtemp(prefix="schemagen-drawings-"))  # rendered aside: a failed render leaves nothing in out/
-            try:
-                with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()): draw(st.cfg.root, all_=True, out=stage)
-                files = sorted(str(p.relative_to(stage)).replace("\\", "/") for p in stage.rglob("*") if p.is_file())
-                for f in files:
-                    (out / f).parent.mkdir(parents=True, exist_ok=True)
-                    shutil.move(str(stage / f), str(out / f))
-            finally: shutil.rmtree(stage, ignore_errors=True)
-            return dict(folder=str(out), files=files)
-        before = {p: p.stat().st_mtime for p in out.rglob("*") if p.is_file()} if out.exists() else {}
-        out.mkdir(parents=True, exist_ok=True)
-        if kind == "pinout":
-            from ..exporters import pinout as po
-            po.write_xlsx(st.m, out / "checklist.xlsx", st.ctx); po.write_html(st.m, out / "checklist.html", st.ctx, st.cfg.root.name)
-        elif kind == "faults":
-            from ..sim import report
-            report.run(st.cfg.root, faults=True, out=out / "faults", infer=True)
-        elif kind == "wirelist":
-            from ..exporters.views import wirelist_xlsx
-            from ..renderers.project import Project
-            wirelist_xlsx(Project(st.cfg), out / "wirelist.xlsx")
-        files = sorted(str(p.relative_to(out)).replace("\\", "/") for p in out.rglob("*") if p.is_file() and before.get(p) != p.stat().st_mtime)
-        return dict(folder=str(out), files=files)
+        if kind not in ("manual", "review", "diagram", "drawings", "overview", "pinout", "faults", "wirelist"):
+            raise AppError("bad-request", "kind must be manual, review, diagram, drawings, overview, pinout, faults or wirelist.")
+        if kind == "diagram" and not isinstance(b.get("scope"), str): raise AppError("bad-request", "Give the scope of the diagram, such as component:ECU.")
+        if any(j.state == "running" for j in jobs.values()): raise AppError("busy", "An export is already running. Wait for it or cancel it.")
+        from . import diagrams as dg
+        if kind == "diagram":
+            from ..drawing.scope import members, parse
+            try: members(st, parse(b["scope"]))  # an unknown scope is refused now, not by the job (drawing it is the slow part)
+            except ValueError as e: raise AppError("bad-request", f"{str(e).rstrip('.').capitalize()}.") from None
+        job = dg.Job(lambda j: _export_work(st, kind, b.get("scope"), out, j), out)
+        jobs.clear(); jobs[job.id] = job
+        return job.status()
+
+    def _job(jid: str) -> Any:
+        if jid not in jobs: raise AppError("not-found", "There is no such export.")
+        return jobs[jid]
+
+    @app.get("/api/export/{jid}")
+    def export_status(jid: str) -> dict[str, Any]:
+        return _job(jid).status()
+
+    @app.post("/api/export/{jid}/cancel")
+    def export_cancel(jid: str) -> dict[str, Any]:
+        j = _job(jid)
+        j.cancel()
+        return j.status()
 
     @app.post("/api/reveal")
     def reveal(body: dict[str, Any] = Body(...)) -> dict[str, Any]:  # noqa: B008
@@ -693,6 +672,31 @@ def create_app(project: str | Path | None = None, background: bool = False) -> F
         def nopage() -> HTMLResponse:
             return HTMLResponse("<!doctype html><title>schemagen</title><p>The frontend is not built: run <code>npm run build</code> in frontend/.</p>")
     return app
+
+
+def _export_work(st: State, kind: str, scope: str | None, out: Path, job: Any) -> tuple[list[str], list[str]]:
+    """What an export job does (docs/api.md, Export): the files written (relative to `out`) and the components that could not be drawn."""
+    if kind in ("manual", "review", "diagram", "drawings", "overview"):
+        from . import diagrams as dg
+        if kind == "manual": return dg.export_manual(st, out, job.progress)
+        if kind == "review": return [dg.export_review(st, out, job.progress)[0].name], []
+        if kind == "drawings": return dg.export_all(st, out, job.progress)
+        if kind == "overview": return dg.export_overview(st, out, job.progress), []
+        job.progress(0, 1, str(scope))
+        return dg.export_one(st, str(scope), out), []
+    before = {p: p.stat().st_mtime for p in out.rglob("*") if p.is_file()} if out.exists() else {}
+    out.mkdir(parents=True, exist_ok=True)
+    if kind == "pinout":
+        from ..exporters import pinout as po
+        po.write_xlsx(st.m, out / "checklist.xlsx", st.ctx); po.write_html(st.m, out / "checklist.html", st.ctx, st.cfg.root.name)
+    elif kind == "faults":
+        from ..sim import report
+        report.run(st.cfg.root, faults=True, out=out / "faults", infer=True)
+    elif kind == "wirelist":
+        from ..exporters.views import wirelist_xlsx
+        from ..renderers.project import Project
+        wirelist_xlsx(Project(st.cfg), out / "wirelist.xlsx")
+    return sorted(str(p.relative_to(out)).replace("\\", "/") for p in out.rglob("*") if p.is_file() and before.get(p) != p.stat().st_mtime), []
 
 
 def bus_tree(st: State, op: Any) -> list[dict[str, Any]]:

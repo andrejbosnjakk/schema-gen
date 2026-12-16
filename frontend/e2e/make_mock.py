@@ -13,9 +13,19 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from schemagen.app.server import State  # noqa: E402
+from schemagen.app.workspace import categories, category  # noqa: E402
 
 RANK = {"battery": 0, "dcdc": 0, "source": 0, "breaker": 1, "fuse": 1, "relay": 1, "switch": 1, "bus": 2, "ground": 2, "harness": 3}
 SEV = {"error": 3, "warning": 2, "info": 1, "": 0}
+
+
+def add_categories(st: State, nodes: list[dict]) -> None:
+    """Each node's sub-system key and zone as the server gives them (workspace.category), for the map's colours."""
+    by_id = {c.id: c for c in st.m.components}
+    cat = category(st)
+    for n in nodes:
+        c = by_id.get(n["id"])
+        n["sub"], n["zone"] = (cat.get(c.raw, ""), c.zone) if c else ("", "")
 
 
 def main(out: Path) -> None:
@@ -82,11 +92,13 @@ def main(out: Path) -> None:
         if n["kind"] == "harness": continue
         ss = [x for x in subs[n["id"]] if x and x != "CAN bus"] or [x for x in subs[n["id"]] if x]
         z = "Power generation and storage" if n["kind"] == "bus" else max(set(ss), key=ss.count) if ss else ""
-        n["zone"] = n["subsystem"] = z
+        n["subsystem"] = z
         if z: zones[z].append(n["id"])
+    add_categories(st, nodes)
     ws = dict(project=dict(name="Kestrel E2", root="examples/aircraft", version=ix["project"]["version"], warnings=ix["project"]["warnings"]),
               components=nodes, edges=edges, conductors=wires, issues=issues,
-              zones=[dict(id=re.sub(r"\W+", "-", z.lower()), name=z, members=m) for z, m in zones.items()], positions={}, sources=[], palette=ix["palette"])
+              zones=[dict(id=re.sub(r"\W+", "-", z.lower()), name=z, members=m) for z, m in zones.items()], positions={}, sources=[], palette=ix["palette"],
+              categories=categories(st, nodes), view=dict(colour="subsystem", hint=False))
     out.write_text(json.dumps(ws, ensure_ascii=False, indent=0), encoding="utf-8")
     print(f"{len(nodes)} components, {len(wires)} wires, {len(edges)} bundles, {len(issues)} issues, {len(zones)} zones -> {out}")
 

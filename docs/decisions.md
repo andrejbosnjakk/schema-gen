@@ -796,11 +796,173 @@ may show again next launch. Replay from the help menu works at any time and reco
   the same node on another sheet (pagination) uses the same rule for its continuation flags. `verify` reads `covers`, so the round trip still counts every
   conductor; the node's own drawing lists them.
 - Why: a load on the aircraft's ground bus got 15 to 25 flags, which hid the wires that matter.
+- Amendment (stage 1 of the readable drawings): a bus or ground that is itself in scope (or in a selection) gets no summary flag; every one of its wires
+  is drawn.
 
 ## D112. Layout, pagination and routing of the built-in engine
 - Choice: purpose-built layered layout, no graph library (`layout.py`, `route.py`): columns from the walk out of the scope, rows by barycentre and
   pool-adjacent-violators on the 5 mm grid, tracks per channel with a dogleg for exact row swaps, wires through symbols are never allowed (a loop becomes two
-  off-sheet flags). Pagination cuts between columns (continuation flags) when too wide, between connectors or through the middle when too tall.
+  off-sheet flags). Pagination cuts between columns when too wide (continuation flags): the first sheet takes the scope's components and as many neighbouring columns as fit the
+  width, then the columns to the right and to the left, each as wide as fits; between connectors or through the middle when too tall. A sheet is drawn
+  with its rows stretched up to 2x and its channels widened to use the area (the grid and the 2.5 mm text stay).
 - Why: deterministic, fast (one drawing in milliseconds) and every rule is checkable on the geometry (`checks.report`). Known weak: crossings on big
   harness connectors, and a controller with many pins splits into unrelated mini-sheets.
 
+
+## D113. The app draws with its own engine; components are selected with shift-click
+- Choice: the app's wiring diagrams come from `schemagen/drawing/` (`GET /api/diagram?scope=`, SVG sheets in a viewer, always on white paper), not from
+  WireViz. A card's "Wiring diagram" button and a shift-click selection on the map (added at the owner's request on 2026-11-16; D106 had left selection
+  out of 1.1) open the viewer for `component:`, `connection:` or `selection:`. Export writes `drawings/<scope>.pdf` for one diagram, and for "Wiring
+  diagrams" one PDF per component and harness connector plus one book `wiring-diagrams.pdf` with the symbol sheet first. The WireViz export left the
+  app (the CLI `schemagen draw` keeps it), so the app no longer needs Graphviz.
+- Why: the drawings must serve a physical rewire (D106), the old row drawing and its print sheet did not, and one engine keeps the viewer, the PDFs and
+  the CLI identical.
+
+## D114. Wire table on every drawing, colour in the drawing, plain flag words
+- Choice: every sheet carries a wire table (label, wire in words, from, to, tick box) under the drawing when it fits, else on table sheets after the drawing
+  sheets of the same drawing; wire text carries the unit (`20 AWG`); wires are drawn in their colour (black casing, coloured core) in the app and in exports;
+  flags say `to ...` and `continues on sheet N: ...`; an unwired terminal of a part that is not in scope has a dashed lead. `docs/screens/drawings` and the
+  symbol sheet gained a third page, `How to read these drawings`.
+- Why: the aircraft is rewired by students who are not electricians (D106): they work wire by wire from the table, label both ends and tick it.
+
+## D115. Geometry rules from a real project, and a drawing that fails does not stop the export
+- Choice: the checks above became rules (D114's drawings met a real project: jumpers inside one connector ran through the block, `22 AWG` was printed twice, a battery
+  with three terminals crashed the layout). `export_all` logs a drawing that raises, writes the rest and the book, and answers `failed: [component ids]`.
+- Why: a defect on one sheet must not cost the whole set, and every defect the owner finds should become a check that runs over every scope.
+
+## D116. No wire-table rows for the wires behind a summary flag
+- Choice: the wire table of a drawing lists only the conductors it draws as a wire or a flag. The conductors a summary flag stands for
+  (`+ 59 more wires on GND-BUS (drawing GND-BUS)`) get no row; the flag names the bus's drawing, which draws and lists every one of them. The verifier
+  accepts a scope wire that is neither drawn nor listed only up to the count the summary flags give. Replaces the row rule of D114 for covered wires.
+- Why: on the real LV list a contactor drawing carried two extra table sheets of ground-bus wires and every breaker drawing the other breakers on its
+  bus strip; the owner found them unnecessary, and a table that lists wires the sheet does not show is harder to work from.
+
+## D117. Shift-click draws one component's wiring; only what it is wired to can be added
+- Choice: the first shift-click picks the component the drawing is about. The components its wires land on (followed through splices and harness
+  pins: `peers` on each map node) are outlined as suggestions, every other card is dimmed, and shift-clicking one of those only says it is not wired
+  to the first. `selection:A` is all of A's wiring (as `component:A`); `selection:A,B,C` is A's runs that reach B or C, like `connection:` with several
+  ends, titled `A to B, C`. Shift-clicking the first pick again starts over. The verifier checks one-component selections; several are filtered like
+  a connection and not checked, as before for connections.
+- Why: the owner found that selecting unrelated components gave disjointed sheets; the purpose is the full wiring of the clicked component, narrowed
+  to the parts it actually connects to. Replaces the "every member in full" meaning of a selection (D113).
+
+## D118. The assurance report: is the wiring sound, layer by layer
+- Choice: the diagrams export writes `assurance.html` (exporters/assurance.py) with four layers: 1 the sheet agrees with itself (the rules),
+  2 every wire lands on a real pin of the right type (datasheet cards: `pin-not-in-part` for connectors a card marks `complete: true`,
+  `pin-type-clash` for swapped CAN lines or CAN on power or ground, plus the existing pin rules, and the share of wire ends a card describes),
+  3 it works electrically (the scenarios and a fault sweep, with every assumed value listed), 4 what is built matches the drawings (named, checked
+  by check-drawings and the continuity sheets). A layer passes only with no error and nothing resting on an assumption. `schemagen check` prints
+  the datasheet coverage line.
+- Why: the owner asked how he can know that the wiring will give a working aircraft. No tool proves that; the report says what is checked, what
+  fails and what is still assumed, so the gaps are visible instead of silent.
+
+## D119. The overview reroutes its worst wires once everything is placed
+- Choice: after every wire of an overview page is routed (parts and page size fixed), each wire with REROUTE_MIN (4) or more crossings is taken off
+  and searched again with a crossing priced REROUTE_X (12) cells, most crossings first, two rounds; the new route is kept only when it crosses fewer
+  wires. Deterministic. Real LV list: 1351 -> 1139, 112 -> 104 and 2582 -> 1955 crossings on the three pages, same page sizes, about 30 s as before.
+- Why: wires were routed one at a time, so an early wire took a lane without knowing the later ones; raising the crossing price for every wire
+  halved crossings but made the pages larger and the drawing 2.5x slower.
+
+## D120. A wiring manual by system and sub-system (owner, 2026-12-01, after a meeting with an airline maintenance organisation)
+- Choice: schemagen organises the wiring like a wiring diagram manual: every component has a system, a sub-system and a zone (the Components
+  tab, docs/subsystems.md); the existing harness connectors are the disconnects between zones (no new ones now, more are rows in the sheet);
+  every wire belongs to the sub-system it serves, ground returns and CAN segments included (no DATA or GND sub-system), and lies in one bundle.
+- Why: their practice. A drawing per component gave 702 sheets on the real project; a set per sub-system is what a technician looks up, and a
+  bundle sheet is what is built or removed between two disconnects.
+
+## D121. Ownership is derived from the runs, hubs never own
+- Choice: one run walk (`Net.runs`, also behind the drawings) through splices, harness pins and in-line hubs (breakers, switch and relay
+  contacts); buses, breakers, fuses, splices, disconnects, switches, relays, terminators and controllers never own. Owner: the load for power,
+  the returning device for grounds, the sensor or actuator for signals, the nearest such device (a leg to a shared splice is the leg's device);
+  a controller's own supply is the controller's; feeders and links take the sub-system of the sources upstream; a CAN segment the nearest node
+  away from the bus start of direction.py (ties: first stub in the wire list). Two sub-systems left: `owner-ambiguous`, never a guess. A
+  Subsystem column in the wire sheet overrides.
+- Why: these are the rules the owner gave (D-C); the nearest-device step was added because a device's own return leg to a shared ground
+  splice would otherwise be ambiguous too.
+
+## D122. Wire ID = bundle, sub-system, label, gauge; computed, never stored
+- Choice: `labels.scheme`, default `{bundle}-{subsystem}-{number}-{gauge}` (CPT2-DSP-W051-20); the Label column stays the sequential number.
+  Missing parts print `TBD` (`wire-id-provisional`); links get none; the ID is in capitals so labels differing only in case collide
+  (`wire-id-duplicate`); `schemagen labels --printed` records printed IDs in the ledger and `printed-label-changed` flags a later change.
+- Why: decisions D-A and D-B of the owner; the wires are not in the aircraft yet, so nothing printed has to be kept.
+
+## D123. Section title rows are headers; the Components tab gives the sub-systems
+- Choice: with a Components tab (System / Sub-system / ID columns) section title rows of the readable sheet are only visual headers (kept on
+  export). Without one, 1.2 behaviour stays as a fallback with a load warning: the section title is each wire's sub-system and the Wire ID rules
+  are silent. Explicit columns win over the ID; disagreement is `component-id-mismatch`; placeholders (`???`) are blanks; nothing is guessed.
+- Why: the section titles of the real sheet are seven old groupings, not the team's taxonomy; the team component list is inconsistent, so
+  schemagen reports instead of repairing it.
+
+## D124. The team's component list is read as it is; your own file wins
+- Choice: `components.list` names a component list owned by another team (every tab, header in the first 10 rows, name / ID / System /
+  Sub-system / model columns by header text). Devices are matched by the same name, the ID's code, or a model code in the device name; a
+  near match is only reported, with its candidates (`component-unassigned`). `components.skip` is a regex for rows not read.
+  `components.mine` is a file the project owner keeps (Component, Zone, ID, System, Sub-system; a dropdown value `CPT - Cockpit` reads as
+  `CPT`) that wins over the list and the Components tab. Hubs are matched by their exact name only and are asked for a zone only.
+- Why: the project owner cannot edit the team list and does not know every grouping; work must go on with gaps, which become questions
+  for the list's owners instead of tasks for him.
+
+## D125. Zone boundaries in the manual: a dashed line through each disconnect (first step)
+- Choice: on a sub-system sheet, every disconnect whose halves face different zones gets a dashed vertical line between its halves,
+  over the drawing area, with the two zone codes at the top. The layout is not banded by zone; a part whose zone is the other side's
+  (or whose box crosses the line) is named in the sheet's notes.
+- Why: the owner wants zones split by dashed lines with the disconnects as brackets; this shows it on the existing layout at once. A
+  layout banded by zone is the next step if the misplaced parts are too many (first measurement: 15 of 41 lined sheets on the real project).
+
+## D126. Power distribution belongs to the sub-system of the bus it feeds, and is drawn as a one-line diagram
+- Choice: wires from a source through breakers, contactors and master switching to a bus, bus-to-bus and bus-to-strip links, the
+  conductor from a bus to each breaker or fuse on it, and the coil feeds of the relays on those paths belong to the bus's sub-system
+  (its own, else its sources', else the nearest keyed bus's; supersedes D121's "feeders take the sub-system of the sources"). That
+  sub-system's drawing is one sheet per bus: what feeds it on rows to the left, a row per breaker to the right ending in a flag to
+  the load's sub-system; a bus link is a flag pair naming the other bus and its sheet; then a sheet per relay's coil circuit and one
+  for the returns. A sheet that does not fit A3 goes on to the next by branches, nearest the bus first. Everywhere else a breaker or
+  fuse is drawn with both terminals: the load side wired, the line side a flag to its bus's sheet.
+- Why: an expert reviews a manual by following power from the source; the strip links and source feeders were owner-ambiguous
+  (41 on the real project before this rule) and the generic layered layout spread a bus over sheets far wider than A3.
+
+## D127. Shift-click follows a chain: each pick is wired to one already picked
+- Choice: after the first shift-click, a component may be added when it is wired to any pick so far (its `peers`), not only to the
+  first; the map outlines what every pick is wired to. `selection:A,B,C` with several picks draws the wiring between the picks: each
+  pick's runs that reach another pick (A to B and B to C for a chain; A to B and A to C as before when both hang on A). Shift-clicking
+  a pick again removes it and every pick that was only joined to the first through it; the first one again starts over. The title
+  stays `A to B, C`.
+- Why: the owner picked the 24 V battery, then its breaker, and could not go on to the contactor behind the breaker, so the breaker
+  looked wired to nothing. Power and signal paths are chains; the drawing of a pick has to be able to reach the end of one.
+  Extends D117 (the first pick is still the one the sheet is about and the only one drawn in full when picked alone).
+
+## D128. Pass-throughs: named feed-throughs between two zones, with no connector
+- Choice: `pass_throughs: {ID: {name, zones: [A, B], open}}` in schemagen.yml. A wire whose ends are in A and B passes through it:
+  no `zone-crossing`, bundle = the pass-through's ID (open or not), and a pass-through that is not open is marked on the wire in
+  the drawings. For `disconnect-zone-mismatch` two zones a pass-through joins count as one: a half whose wires lead on through
+  it into the next zone is no mismatch. Zones joined by nothing stay findings.
+- Why: the owner (09-12) declared the firewall grommets and the tail run as pass-throughs and the middle and back cabin as one
+  open space; on the real project they cover all 51 raw zone crossings. One bundle per pass-through, rather than the start
+  zone's, keeps a wire's bundle independent of which end the sheet lists first.
+
+## D129. The trunk to a shared splice belongs to the sub-system with the most legs on it
+- Choice: a power or return wire whose nearest devices are all on one side, behind a splice they share, and in several
+  sub-systems (rule 7 of the owner) goes to the sub-system with the most legs on that splice; a tie goes to the sub-system
+  whose leg comes first in the wire list. A wire straight between two devices of two sub-systems stays `owner-ambiguous`.
+- Why: a trunk to a shared splice is one wire in one bundle; leaving it without an owner put a `TBD` in its Wire ID and
+  the wire on no sub-system's sheet. The majority is the sub-system that needs the trunk most; wire-list order makes ties
+  repeatable (1.3d, part D). On the real project it settles the supply trunk of a shared sensor splice; the ten that stay
+  are direct wires between devices and two sensor returns that reach the splice through a harness connector.
+
+## D130. A switch, relay, fuse or breaker of no sub-system is drawn in the sub-system that owns most of its wires
+- Choice: in the wiring manual, a switch, relay, fuse, breaker or terminator with no sub-system and no bus feed (`power`) is a member
+  of the sub-system that owns most of its wires (ties: the first key); a flag to it names that drawing. A flag whose far end is in no
+  sub-system at all (a harness pin, a splice, a hub) names the drawing of the wire it goes on in; a wire of no owner leads to
+  `unassigned`. Applied to the drawings only: the component stays unassigned in the model and the rules.
+- Why: the team's component list leaves most panel switches without a sub-system (10 on the real project). They were drawn in no
+  chapter with all their wires, so a flag such as "to POWERTRAIN switch, pin 5" led to no sheet that shows pin 5 (1.3d, part A:
+  every flag must name a sheet that exists and draws the wire).
+
+## D131. Cards are read-only; the wire sheet is where a change is made
+- Choice: the component, wire and connection cards show and do not edit. Their footer names the rows to change ("Edit in your wire
+  sheet: row L73"; a component lists the labels of its wires' rows). `POST /api/component/{id}` and `POST /api/wire/{id}` are gone,
+  with their tests and the app's edit fields. A source added with + Source stays removable on its card: it lives only in the app.
+  The change-set ops (`component`, `set`) stay, so change sets saved by earlier versions still apply, and `/api/edit` stays for
+  scripts.
+- Why: the wire sheet is the team's source of truth and is shared outside the app. An edit made in a card lived only in the app's
+  change sets: the sheet and the drawings sent for review could disagree with what the app showed, and nobody else saw the change.
+  The owner asked for a simpler app (1.3e, part C); pointing at the row keeps one place to edit.

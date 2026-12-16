@@ -142,14 +142,8 @@ def _judge_net(ctx: Ctx) -> tuple[list[Flip], list[int]]:
             away = False
         elif kind == "CAN":
             ts = [x for x in term_nodes.get(n.id, []) if x in adj]
-            if len(ts) >= 2:
-                cands = sorted(ts, key=lambda x: owner.get(x, ""))
-                start = next((x for x in cands if owner.get(x) == can_start.get(n.id) or owner.get(x) in can_start.values()), None)
-                if start is None:  # the terminator end most conductors already agree with
-                    def score(s: NodeKey) -> int:
-                        d = _bfs([s], adj)
-                        return sum(1 for i in n.conductors if d.get(net.node(i, 1), -1) < d.get(net.node(i, 2), -1))
-                    start = max(cands, key=score)
+            start = _can_start(ctx, n, adj, can_start)
+            if start is not None:
                 starts, why = [start], f"CAN in bus order from terminator {owner.get(start, start[0])}"
                 free |= {i for i in n.conductors if net.node(i, 1) in ts or net.node(i, 2) in ts}  # terminator leads
             else:
@@ -177,6 +171,36 @@ def _judge_net(ctx: Ctx) -> tuple[list[Flip], list[int]]:
             if (da > db) if away else (da < db):
                 out.append(Flip(i, conds[i].id, conds[i].label, why))
     return sorted(out, key=lambda f: f.index), sorted(unk)
+
+
+def adjacency(ctx: Ctx, idx: list[int]) -> dict[NodeKey, list[NodeKey]]:
+    """Node graph of the conductors idx (an edge per conductor)."""
+    adj: dict[NodeKey, list[NodeKey]] = {}
+    for i in idx:
+        a, b = ctx.net.node(i, 1), ctx.net.node(i, 2)
+        adj.setdefault(a, []).append(b); adj.setdefault(b, []).append(a)
+    return adj
+
+
+def can_start(ctx: Ctx, n: Any) -> NodeKey | None:
+    """The terminator node a CAN net's bus order starts from (also the start of ownership along the bus); None without two terminations."""
+    opts: dict[str, Any] = (getattr(ctx.cfg, "direction", None) or {})
+    return _can_start(ctx, n, adjacency(ctx, n.conductors), opts.get("can_start", {}) or {})
+
+
+def _can_start(ctx: Ctx, n: Any, adj: dict[NodeKey, list[NodeKey]], given: dict[str, str]) -> NodeKey | None:
+    net = ctx.net
+    ts = [x for b in ctx.can_buses if b.net_id == n.id for x in b.terminators if x in adj]
+    if len(ts) < 2: return None
+    owner: dict[NodeKey, str] = {x: ctx.comp[x[0]].id for x in ts if len(x) == 3 and x[0] in ctx.comp}
+    cands = sorted(ts, key=lambda x: owner.get(x, ""))
+    start = next((x for x in cands if owner.get(x) == given.get(n.id) or owner.get(x) in given.values()), None)
+    if start is None:  # the terminator end most conductors already agree with
+        def score(s: NodeKey) -> int:
+            d = _bfs([s], adj)
+            return sum(1 for i in n.conductors if d.get(net.node(i, 1), -1) < d.get(net.node(i, 2), -1))
+        start = max(cands, key=score)
+    return start
 
 
 def _supplies(ctx: Ctx, raw: str) -> bool:

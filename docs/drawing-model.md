@@ -112,7 +112,7 @@ anchors of the from and to end, `pair`/`shield` from `extra.pair`/`extra.shield`
 **SceneFlag** `{id, model, kind: "off_sheet", at, target, target_item, text, label, gauge, colour, hex, cls, weight, covers?}`: `at` is the
 anchor on the drawn node, `target` the pin ref of the conductor's other end, `target_item` its item id, `text` "→ " plus
 `pinout.far_text` (display names, through splices and harness pins to where it lands). A bus or ground node with 4 or more such flags gets
-**one summary flag** instead (D111): `text` "+ 22 more wires on GND-BUS (see its own drawing)", `covers` the list of `{id, at, target, label, gauge,
+**one summary flag** instead (D111): `text` "+ 22 more wires on GND-BUS", `covers` the list of `{id, at, target, label, gauge,
 colour}` of the conductors it stands for (`at`, `target`, ... of the flag itself are the first one's). Splice flags stay individual.
 
 ## Geometry
@@ -122,7 +122,7 @@ model id it represents, "" for decoration).
 
 ```
 {version: 1, drawing: {title, scope, project, revision, date, drawn_by, source},
- sheets: [{n, of, size: "A3"|"A4", w_mm, h_mm, grid_mm: 5, symbols, wires, texts, flags, notes, legend, title_block}]}
+ sheets: [{n, of, size: "A3"|"A4", w_mm, h_mm, grid_mm: 5, symbols, wires, texts, flags, notes, legend, title_block, rules, table}]}
 ```
 
 Sheets are landscape: A3 420 x 297, A4 297 x 210. `notes` are texts; `legend` and `title_block` are free dicts the layout fills
@@ -135,7 +135,7 @@ Sheets are landscape: A3 420 x 297, A4 297 x 210. `notes` are texts; `legend` an
 | prim | `{kind, stroke, fill?, dash?, ...}`; kinds `line {x1,y1,x2,y2}`, `polyline {points, closed?}`, `rect {x,y,w,h}`, `circle {cx,cy,r}`, `arc {cx,cy,r,a0,a1}` (degrees from +x, clockwise), `path {d}` (SVG data; avoid). `stroke`: `none`, `thin` 0.18, `normal` 0.35, `thick` 0.5 mm; `fill`: `none`/`black`/`white`. Absolute sheet coordinates |
 | wire | `{id, model: "conductor:<id>", label, gauge, colour, hex, weight, points: [[x,y],...], a, b, pair, shield, fault}`; points orthogonal and on the grid; the first point is on `a`, the last on `b`; `a`/`b` are anchor or flag ids on the same sheet |
 | text | `{s, x, y, w, h, size_mm, align: left/centre/right, model, role}`; (x, y, w, h) is the bounding box, `size_mm` >= 2.5, boxes do not overlap |
-| flag | `{id, model: "conductor:<id>", x, y, w, h, text, target, sheet, kind, side?, covers?}`; `side` L/R is the edge the wire enters (at the middle of that edge); `covers` as in the scene (summary flag); `off_sheet`: a scene flag, `target` the pin ref it leads to, `sheet` null; `continuation`: the conductor goes on at `sheet`, `target` is the pin ref of the conductor's other end (not the anchor of the flag's own wire), `text` says in words what it connects to |
+| flag | `{id, model: "conductor:<id>", x, y, w, h, text, target, sheet, kind, side?, covers?, narrow?}`; `side` L/R is the edge the wire enters (at the middle of that edge); `covers` as in the scene (summary flag); `narrow` true: the text is broken at the narrowest width (a component drawing that fits the sheet as a net of wires only so; without it the drawing would be terminal strips); `off_sheet`: a scene flag, `target` the pin ref it leads to, `sheet` null; `continuation`: the conductor goes on at `sheet`, `target` is the pin ref of the conductor's other end (not the anchor of the flag's own wire), `text` says in words what it connects to |
 
 An off-sheet flag is reached by a short wire (stub) from its anchor to the flag; a conductor that continues on another sheet
 appears on each sheet as a wire from its anchor to a continuation flag. Every flag is the end of exactly one wire.
@@ -199,3 +199,71 @@ a dogleg), wire text `label  gauge colour` above a horizontal stretch (twice on 
 between connectors of the scope's components, else through the middle. A wire is drawn on every sheet that shows both its ends; a splice, bus or ground
 shows a continuation flag for each other conductor drawn elsewhere (a summary flag when 4 or more). Twisted pair and shield notation is not drawn (the model
 has no such data); the reference drawings are in `docs/screens/drawings/` (golden SVGs, `python -m schemagen.drawing.reference`).
+
+## Wire table, wire text, flag text (readable drawings)
+
+- `sheet.table = {sheet, rows}` (since the wrap round only the conductors first drawn on that sheet, see the last section): one row per conductor the sheet shows as a wire or a flag (none for the conductors behind a summary flag: the bus's own drawing lists them, D116): `{id, label, gauge, colour, a, b, frm, to}`,
+  `a`/`b` the pin refs of its two ends (a flagged conductor: the drawn end and the far end), `frm`/`to` those ends in words (`EFIS, J1, pin 2 (GND)`,
+  `splice SP-1`, `ground bus GND-BUS`; a far end that continues on another sheet ends in `(sheet N)`). Rows are in the natural order of the label.
+  `sheet` is the sheet the table is drawn on: the sheet itself when it fits under the drawing, else a table sheet after the last drawing sheet (no symbols,
+  no wires; its notes say which sheets' rows it holds). The table is drawn as `texts` plus `rules` (prims, drawn under the symbols); the renderers draw
+  `rules` like any prims. The colour column spells the code out (`GNWH` = green / white stripe, names in `exporters/palette.py`), the gauge column says `AWG`.
+  `verify.table(g)` (part of `verify.roundtrip`) compares each sheet's rows with the netlist of that sheet alone.
+- Wire text is `W052 20 AWG BK` (label, gauge with its unit, colour code). The notes box gives a worked example from the sheet, the colour codes used on it in words,
+  and where the wire table is.
+- Wires are drawn in their colour (`hex`) inside a black casing, in the app, the SVG and the PDF; the code text stays, so a black-and-white print reads the same.
+- Flag text is plain words: an off-sheet flag `to X-FW cockpit side 11`, a continuation `continues on sheet 2: X-FW cockpit side 11`; the contract's `text` still
+  holds the long form. A terminal of a part that is not in scope and has no wire on the sheet has a dashed lead (a stub that cannot be taken for a wire).
+
+## Rules the checks enforce (`checks.report`)
+
+`wire_through_symbol`: no wire segment enters the interior of any symbol or flag (the wire's own end symbol included; a wire reaches its anchor from outside).
+`wire_overlaps`: two different conductors never share a collinear stretch (stubs of one conductor may). `gauge_unit`: a gauge is a plain number and the unit appears
+once in any text (the scene strips a `AWG` the sheet already wrote; a gauge that is not a number, such as `TBD`, is printed as written). Label overlaps are
+`text_overlaps`, `text_symbol_overlaps` and `wire_text_overlaps`. A wire whose two ends are on one component is drawn as two off-sheet flags, each naming the other
+end. The in-line symbols of two terminals (breaker, fuse, terminator, battery) are used only for parts that list at most two terminals; others are blocks.
+
+## Names, flags, hubs, title block, determinism (round 1.2)
+
+- **Names.** A box (component, harness connector, bar, breaker, ...) is headed by the Name column of the wire list (the code when there is no name); the code
+  stands small underneath only when it differs from the name. Flags and table cells name a far end by display name: `Battery 14 V, + terminal`, `EFIS, J1, pin 2`.
+- **Flags say where the far end is.** An off-sheet flag reads `to <far end> (drawing VCU, sheet 3)`: the drawing (a component id; its PDF is `component-<id>.pdf`)
+  that shows the far end and a sheet of it that shows the conductor. Past a splice the far end is the first terminal the run lands on (`... +2 more via <splice>`).
+  A continuation flag reads `continues on sheet 2: <far end> (drawing VCU)` (the drawing it is in); a summary flag `+ 59 more wires on GND-BUS (drawing GND-BUS, sheet 1)`.
+  A drawing does not know how the others are paginated, so `export_all` draws every drawing twice: the first pass writes `sheet 44` (two digits: the layout measures
+  every flag as if it said so, so both passes lay out alike), `drawing.index.index_of` reads where each conductor went, the second pass writes the real sheets
+  (`engine.draw(..., where=)`; without `where` a flag names the drawing only).
+- **Hubs are terminal strips** (`drawing/hub.py`). A bus, ground bus or splice in scope with at least 12 legs, mostly to different parts, is drawn as a bar with
+  one stub per wire (wire text on the stub) ending in a flat one-line flag naming the far end. Nothing is routed. Splices and harness pins the runs go through, and a
+  part's pin that carries other conductors too, are small bars of their own with a stub per conductor; a conductor between two bars is drawn at both ends and each flag
+  names the other end's sheet. Pages are filled to the foot of the sheet in order; a last page with fewer than 4 wires takes some from the one before.
+- **Packing** (`layout.paginate`): a drawing that is too tall is cut into as many sheets as its height needs, at connector boundaries nearest to equal shares, so
+  several connectors of one component share a sheet and no sheet but the last is thin.
+- **Title block.** REV is `revision:` of schemagen.yml, else the first 8 hex digits of the sha256 of the source wire list (the same hash the SOURCE field carries).
+  DATE is `date:` of schemagen.yml, else the modification date of the source file (the newest file of the wirelist folder); never the clock. The PDF's creation and
+  modification date are that date. Geometry JSON and PDF bytes are identical for identical input.
+
+## Wrapping, the wire table, the book (round 1.2, wrap)
+
+- **Nothing is cut off.** A text that does not fit goes on to further lines: table cells (the row grows by a line of 4.5 mm per line), flags (the narrowest of
+  50..150 mm in steps of 5 that needs two lines, more lines only if the text needs them; a flag is 10 mm high for two lines, 20 for three or four, so the wire
+  still attaches on the grid), box names and pin names (`MAXW` = 60 mm), the headings of strip bars (at hyphens), notes and title-block cells (the title block is
+  35 mm high; a value or the title goes on to a second line). `style.wrap_all(text, width_mm, size, bold)` is the one wrapper (font metrics of the drawings;
+  a word wider than a line is broken inside, after a hyphen if there is one). The verifier reports any text ending in `..` as `text_truncated`.
+- **A flag names one sheet**: the sheet of the other drawing that draws the conductor at the terminal the flag leads to (`index.index_of` maps
+  (drawing, conductor, terminal) to sheets; `Where` takes the terminal as third argument), never a range. A summary flag names the first sheet.
+- **The wire table lists every conductor once per drawing**, under the first sheet that draws it (`sheet.table.rows` holds only those rows; `table.sheet` is
+  the sheet the table is drawn on). Chosen over one table per sheet because a conductor between two parts of one drawing, or through splices and harness
+  pins, was listed on every sheet that touched it, which cost about half the strip sheets their room; chosen over one table at the end of the drawing because
+  the rows keep their `Sheet n` heading, so a person on a sheet finds its wires and the verifier checks each row against the sheet it names. Drawings
+  that fit one sheet keep the table under the drawing. A strip drawing's table follows its strips: from the free room under the last strip sheet on, then
+  table sheets; strips are filled to the foot of the sheet. The columns are sized per drawing (`table.columns`): the label column as wide as the longest label.
+  The SEE column holds `(drawing X, sheet N)`. The verifier's rule: every drawn label has exactly one row in the drawing, under the first sheet that draws it
+  and the row agrees with the lines of that sheet; a wire of the scope that is neither drawn nor in a table is accepted only up to the count of the
+  summary flags (`+ N more wires`).
+- **Contents of the book** (`drawing/toc.py`): `wiring-diagrams.pdf` is the symbol sheets, then the contents pages (title block `Contents`), then every drawing,
+  in alphabetical order of display name, so the page numbers are real. A line: name (a long one goes on to a second line), the id in grey when it differs from
+  the name, the number of sheets, the book page the drawing starts on. `export_all` writes the contents from the first pass's sheet counts and, should a count
+  differ in the second pass, writes the book again with the real ones. Per-component PDFs have no contents. The verifier (`verify/toc.py`) reads the contents
+  pages and checks every entry against the book (name, id shown only when it differs, sheet count, the page of the drawing's first sheet), the order, and that
+  each drawing has exactly one entry.

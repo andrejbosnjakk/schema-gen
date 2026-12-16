@@ -17,74 +17,39 @@ const pop = (p: Page) => p.locator(".driver-popover.sg-tour");
 const title = (p: Page) => pop(p).locator(".driver-popover-title");
 const count = (p: Page) => pop(p).locator(".sg-tour-count");
 
-test("A: the tour closes cards between steps, marks W045, and the simulate and source steps have two phases", async ({ page }) => {
+test("A: the tour is the five steps of the first-open line; cards close between steps; Simulate has two phases", async ({ page }) => {
   await open(page);
   await page.getByRole("button", { name: "Help" }).click();
   await page.getByRole("menuitem", { name: "Replay the tour" }).click();
-  await expect(title(page)).toHaveText("Your whole system, one picture");
-  await expect(pop(page)).not.toContainText("left to right");
-  await expect(pop(page)).toContainText("grouped by subsystem");
-  await pop(page).getByRole("button", { name: "Next" }).click();
-  await expect(title(page)).toHaveText("Click a component");
-  await expect(pop(page)).not.toContainText("current");
+  await expect(title(page)).toHaveText("Colour by sub-system or zone");
+  await expect(count(page)).toHaveText("1 of 5");
+  await page.getByRole("group", { name: "Colour the map by" }).getByRole("button", { name: "Zone", exact: true }).click();
+  await expect(title(page)).toHaveText("Click a part for its details");
   await node(page, "CB-XPDR").click();
   await expect(title(page)).toHaveText("Everything about one part");
+  await expect(pop(page)).toContainText("rows to change in your wire sheet");
   await expect(page.locator(".scrim .dialog")).toBeVisible();
   await pop(page).getByRole("button", { name: "Next" }).click();     // Next with the card still open: the card is closed first
-  await expect(title(page)).toHaveText("What is wrong");
+  await expect(title(page)).toHaveText("Shift-click to follow a circuit");
   await expect(page.locator(".scrim .dialog")).toHaveCount(0);
-  await pop(page).getByRole("button", { name: "Next" }).click();
-  await expect(title(page)).toHaveText("The sheet you know");
-  await expect(page.locator(".scrim .dialog")).toHaveCount(0);
-  await expect(pop(page)).not.toContainText("18 AWG");
-  const row = page.locator("[role=row][data-id=W045]");
-  await expect(row).toBeVisible();
-  await expect(row).toHaveClass(/sel/);
-  const drawer = (await page.locator(".tbody").boundingBox())!, r = (await row.boundingBox())!;
-  expect(r.y).toBeGreaterThanOrEqual(drawer.y - 1); expect(r.y + r.height).toBeLessThanOrEqual(drawer.y + drawer.height + 1);
-  await row.click();                                                  // a row click selects; it opens nothing
-  await expect(title(page)).toHaveText("Does it work with power on?");
-  await expect(page.locator(".scrim .dialog")).toHaveCount(0);
-  await expect(count(page)).toHaveText("6 of 8");
-  // simulate: phase 1 waits for the press; phase 2 explains the result and waits for Next
-  await expect(pop(page)).toContainText("Press Simulate");
+  await node(page, "MAIN-BATTERY").click({ modifiers: ["Shift"] });
+  await expect(title(page)).toHaveText("Simulate to check power");
+  await expect(count(page)).toHaveText("4 of 5");
   const sim = page.locator("[data-tour=simulate]"), w0 = (await sim.boundingBox())!.width;
   await sim.click();
   expect((await sim.boundingBox())!.width).toBe(w0);                  // "Simulating…" keeps the button, and so the spotlight, the same size
   await expect(title(page)).toHaveText("What the simulation shows");
-  await expect(count(page)).toHaveText("6 of 8");
+  await expect(pop(page)).toContainText("Grey parts have no power");
   await page.waitForTimeout(1500);
   await expect(title(page)).toHaveText("What the simulation shows");   // it does not move on by itself
-  const clear = async () => {
-    const p = (await pop(page).boundingBox())!, s = (await page.locator("[data-tour=sim-summary]").boundingBox())!;
-    expect(hit(p, s), "popover over the summary").toBe(false);
-    expect(hit(p, (await node(page, "BB-CABIN-BUS").boundingBox())!), "popover over the cabin bus").toBe(false);
-    expect(hit(p, (await page.locator('.zone-node[data-id="zone:Cabin"]').boundingBox())!), "popover over the cabin zone").toBe(false);
-    const v = page.viewportSize()!; expect(p.x + p.width).toBeLessThanOrEqual(v.width); expect(p.y + p.height).toBeLessThanOrEqual(v.height);
-  };
-  await shot(page, "tour-sim-result"); await clear();
+  const p = (await pop(page).boundingBox())!, s = (await page.locator("[data-tour=sim-summary]").boundingBox())!;
+  expect(hit(p, s), "popover over the summary").toBe(false);
+  await shot(page, "tour-sim-result");
   await pop(page).getByRole("button", { name: "Next" }).click();
-  await expect(title(page)).toHaveText("Try a fix");
-  await expect(count(page)).toHaveText("7 of 8");
-  await page.locator("[data-tour=add-source]").click();
-  await expect(pop(page)).toBeHidden();                               // steps aside while placing
-  await expect(page.getByText("Click a bus or component to attach the source")).toBeVisible();
-  await page.keyboard.press("Escape");                                // cancelled: the tour comes back
-  await expect(pop(page)).toBeVisible();
-  await expect(title(page)).toHaveText("Try a fix");
-  await page.locator("[data-tour=add-source]").click();
-  await node(page, "BB-CABIN-BUS").click();                           // no stale card in the way
-  await page.locator(".scrim .dialog").getByRole("button", { name: "Add source" }).click();
-  await expect(title(page)).toHaveText("Press Simulate again");
-  await expect(count(page)).toHaveText("7 of 8");
-  await shot(page, "tour-source-again");
-  await sim.click();
-  await expect(title(page)).toHaveText("The cabin bus has power");
-  await page.waitForTimeout(1200);
-  await expect(title(page)).toHaveText("The cabin bus has power");
-  await clear(); await shot(page, "tour-source-result");
-  await pop(page).getByRole("button", { name: "Next" }).click();
-  await expect(title(page)).toHaveText("Now your own wiring");
+  await expect(title(page)).toHaveText("Export the wiring manual");
+  await expect(count(page)).toHaveText("5 of 5");
+  await pop(page).getByRole("button", { name: "Done" }).click();
+  await expect(pop(page)).toHaveCount(0);
 });
 
 // ---- B and C: selection ----
@@ -98,7 +63,7 @@ test("B: Esc, a click on empty canvas and the same issue again clear the selecti
   await expect(page.locator(".node-card.hl")).toHaveCount(2);
   expect(await page.locator(".bundle.dim").count()).toBeGreaterThan(0);
   await page.keyboard.press("Escape");
-  expect(await dimmed()).toBe(0);
+  await expect.poll(dimmed).toBe(0);
   await page.locator("[role=row][data-id]").nth(3).click();
   await expect(page.locator(".node-card.hl")).toHaveCount(2);
   const blank = await page.evaluate(() => {
@@ -109,7 +74,7 @@ test("B: Esc, a click on empty canvas and the same issue again clear the selecti
   });
   expect(blank).not.toBeNull();
   await page.mouse.click(blank!.x, blank!.y);
-  expect(await dimmed()).toBe(0);
+  await expect.poll(dimmed).toBe(0);
   await issue.click(); await expect(issue).toHaveClass(/sel/);
   await issue.click(); await expect(issue).not.toHaveClass(/sel/);    // the same issue again
   await page.locator("[role=row][data-id]").nth(3).click();
@@ -117,7 +82,8 @@ test("B: Esc, a click on empty canvas and the same issue again clear the selecti
   await page.getByRole("button", { name: "Back to the start screen" }).click();
   await page.getByRole("button", { name: "Open the example project" }).click();
   await expect(page.locator(".node-card").first()).toBeVisible();
-  expect(await dimmed()).toBe(0);
+  await page.mouse.move(2, 2);   // the pointer is left where the button was, possibly over a card, whose hover marks its circuit
+  await expect.poll(dimmed).toBe(0);
   await expect(page.locator(".issue.sel")).toHaveCount(0);
 });
 
@@ -202,9 +168,8 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) for (const t of ["light", "dar
     await expect(dlg.locator(".dw-row .dw-wire").first()).toBeVisible(); // the run: pin, wire, where it lands
     await expect(dlg.locator(".dw-row .dw-at").first()).toBeVisible();
     await expect(dlg.locator(".pin-sub").first()).toBeVisible();
-    await expect(dlg.getByRole("button", { name: "Edit" })).toBeVisible();
-    await expect(dlg.getByRole("button", { name: "Save", exact: true })).toHaveCount(0);
-    await expect(dlg.getByLabel("Name")).toHaveCount(0);
+    await expect(dlg.locator("footer .sheet-rows")).toContainText("Edit in your wire sheet");   // read-only (D131)
+    await expect(dlg.getByRole("button", { name: "Edit", exact: true })).toHaveCount(0);
     // header, then issues (when there are any), then the table
     const order = await dlg.evaluate((d) => ["header", ".card-kind", ".card-issues", ".pin-table"].map((s) => d.querySelector(s)?.getBoundingClientRect().top ?? -1));
     expect(order.filter((y) => y >= 0)).toEqual([...order.filter((y) => y >= 0)].sort((a, c) => a - c));
@@ -215,13 +180,6 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) for (const t of ["light", "dar
     expect(cut).toBe(0);
     expect(await dlg.evaluate((d) => d.scrollWidth <= d.clientWidth && document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await shot(page, `card-xfw-${w}-${t}`);
-    await dlg.getByRole("button", { name: "Edit" }).click();            // the fields appear in place; Cancel and Save only now
-    await expect(dlg.getByLabel("Name")).toBeVisible();
-    await expect(dlg.getByRole("button", { name: "Cancel" })).toBeVisible();
-    await expect(dlg.getByRole("button", { name: "Edit" })).toHaveCount(0);
-    await shot(page, `card-xfw-edit-${w}-${t}`);
-    await dlg.getByRole("button", { name: "Cancel" }).click();
-    await expect(dlg.getByLabel("Name")).toHaveCount(0);
     await page.keyboard.press("Escape");
     await node(page, "CB-XPDR").click({ force: true });                 // a breaker (2 pins)
     await expect(page.getByRole("dialog").locator(".pin").first()).toBeVisible();
@@ -235,7 +193,7 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) for (const t of ["light", "dar
     await page.locator("[role=row][data-id=W045]").locator(".link").click();   // a wire: facts first
     const wd = page.getByRole("dialog");
     await expect(wd.locator(".meta")).toContainText("Gauge");
-    await expect(wd.getByRole("button", { name: "Edit" })).toBeVisible();
+    await expect(wd.locator("footer .sheet-rows")).toHaveText("Edit in your wire sheet: row W045");
     await shot(page, `card-wire-${w}-${t}`);
   });
 }
@@ -289,24 +247,14 @@ test("F: + Source lands near its bus, clear of cards and labels, with its edge d
 });
 
 // ---- G: export menu ----
-test("G: the Export menu order and wording; Harness drawings is disabled when Graphviz is missing", async ({ page }) => {
+test("G: Component diagrams is always in the Export menu and saves the set", async ({ page }) => {
   await open(page);
   await page.getByRole("button", { name: "Export" }).click();
-  const items = page.getByRole("menuitem");
-  expect(await items.allInnerTexts()).toEqual(["Wire sheet\nXLSX, your sheet written back", "Wiring checklist\nprintable, per component", "Fault sweep\nHTML report", "Harness drawings\nSVG"]);
-  await page.keyboard.press("Escape");
-  await page.goto("/?mock=1&open=1&nodrawings=1");
-  await expect(page.locator(".node-card").first()).toBeVisible();
-  await page.getByRole("button", { name: "Export" }).click();
-  const hd = page.getByRole("menuitem", { name: /Harness drawings/ });
-  await expect(hd).toHaveAttribute("aria-disabled", "true");
-  await expect(hd).toContainText("needs Graphviz and WireViz");
-  await expect(hd).toHaveAttribute("title", /not part of schemagen/);
-  await shot(page, "export-menu-nodrawings");
-  await hd.click({ force: true });
-  await expect(page.getByRole("menu")).toBeVisible();                // nothing happened
-  await page.waitForTimeout(500);
-  await expect(page.locator(".toast")).toHaveCount(0);
+  const diagrams = page.getByRole("menuitem", { name: /Component diagrams/ });
+  await expect(diagrams).not.toHaveAttribute("aria-disabled", "true");
+  await shot(page, "export-menu");
+  await diagrams.click();
+  await expect(page.locator(".toast.ok")).toContainText("Component diagrams: 3 files saved.");
 });
 
 // ---- H: back to the start screen ----

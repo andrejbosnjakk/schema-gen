@@ -1,5 +1,39 @@
 {
  "$defs": {
+  "Bundle": {
+   "additionalProperties": false,
+   "description": "The wires inside one zone between disconnects or device connectors.",
+   "properties": {
+    "conductors": {
+     "items": {
+      "type": "string"
+     },
+     "title": "Conductors",
+     "type": "array"
+    },
+    "ends": {
+     "items": {
+      "type": "string"
+     },
+     "title": "Ends",
+     "type": "array"
+    },
+    "id": {
+     "title": "Id",
+     "type": "string"
+    },
+    "zone": {
+     "default": "",
+     "title": "Zone",
+     "type": "string"
+    }
+   },
+   "required": [
+    "id"
+   ],
+   "title": "Bundle",
+   "type": "object"
+  },
   "Bus": {
    "additionalProperties": false,
    "properties": {
@@ -71,6 +105,11 @@
      "title": "Id",
      "type": "string"
     },
+    "ident": {
+     "default": "",
+     "title": "Ident",
+     "type": "string"
+    },
     "kind": {
      "default": "device",
      "enum": [
@@ -102,8 +141,30 @@
      "title": "Part",
      "type": "string"
     },
+    "power": {
+     "items": {
+      "type": "string"
+     },
+     "title": "Power",
+     "type": "array"
+    },
     "raw": {
      "title": "Raw",
+     "type": "string"
+    },
+    "ref": {
+     "default": "",
+     "title": "Ref",
+     "type": "string"
+    },
+    "subsystem": {
+     "default": "",
+     "title": "Subsystem",
+     "type": "string"
+    },
+    "system": {
+     "default": "",
+     "title": "System",
      "type": "string"
     },
     "zone": {
@@ -123,6 +184,16 @@
    "additionalProperties": false,
    "description": "One physical conductor.",
    "properties": {
+    "bundle": {
+     "default": "",
+     "title": "Bundle",
+     "type": "string"
+    },
+    "bundle_id": {
+     "default": "",
+     "title": "Bundle Id",
+     "type": "string"
+    },
     "bus": {
      "default": "",
      "title": "Bus",
@@ -219,6 +290,11 @@
      "title": "Notes",
      "type": "string"
     },
+    "owner": {
+     "default": "",
+     "title": "Owner",
+     "type": "string"
+    },
     "protection": {
      "default": "",
      "title": "Protection",
@@ -243,6 +319,11 @@
     },
     "to": {
      "$ref": "#/$defs/Terminal"
+    },
+    "wire_id": {
+     "default": "",
+     "title": "Wire Id",
+     "type": "string"
     },
     "zone": {
      "default": "",
@@ -315,6 +396,11 @@
   "ConnectorDef": {
    "additionalProperties": false,
    "properties": {
+    "complete": {
+     "default": false,
+     "title": "Complete",
+     "type": "boolean"
+    },
     "extra": {
      "additionalProperties": true,
      "title": "Extra",
@@ -366,6 +452,11 @@
       "far"
      ],
      "title": "Side",
+     "type": "string"
+    },
+    "zone": {
+     "default": "",
+     "title": "Zone",
      "type": "string"
     }
    },
@@ -486,6 +577,11 @@
      "title": "Label",
      "type": "string"
     },
+    "printed": {
+     "default": false,
+     "title": "Printed",
+     "type": "boolean"
+    },
     "reason": {
      "default": "",
      "title": "Reason",
@@ -498,6 +594,11 @@
       "retired"
      ],
      "title": "Status",
+     "type": "string"
+    },
+    "wire_id": {
+     "default": "",
+     "title": "Wire Id",
      "type": "string"
     }
    },
@@ -1189,6 +1290,41 @@
    "title": "Splice",
    "type": "object"
   },
+  "Subsystem": {
+   "additionalProperties": false,
+   "description": "A sub-system used by the project: key SYS-SUB, codes and names (systems: in schemagen.yml).",
+   "properties": {
+    "code": {
+     "default": "",
+     "title": "Code",
+     "type": "string"
+    },
+    "key": {
+     "title": "Key",
+     "type": "string"
+    },
+    "name": {
+     "default": "",
+     "title": "Name",
+     "type": "string"
+    },
+    "system": {
+     "default": "",
+     "title": "System",
+     "type": "string"
+    },
+    "system_name": {
+     "default": "",
+     "title": "System Name",
+     "type": "string"
+    }
+   },
+   "required": [
+    "key"
+   ],
+   "title": "Subsystem",
+   "type": "object"
+  },
   "Switch": {
    "additionalProperties": false,
    "properties": {
@@ -1296,6 +1432,13 @@
  "additionalProperties": false,
  "description": "The whole project.",
  "properties": {
+  "bundles": {
+   "items": {
+    "$ref": "#/$defs/Bundle"
+   },
+   "title": "Bundles",
+   "type": "array"
+  },
   "buses": {
    "items": {
     "$ref": "#/$defs/Bus"
@@ -1370,7 +1513,7 @@
    "type": "array"
   },
   "schema_version": {
-   "default": "0.5",
+   "default": "0.6",
    "title": "Schema Version",
    "type": "string"
   },
@@ -1379,6 +1522,13 @@
     "$ref": "#/$defs/Splice"
    },
    "title": "Splices",
+   "type": "array"
+  },
+  "subsystems": {
+   "items": {
+    "$ref": "#/$defs/Subsystem"
+   },
+   "title": "Subsystems",
    "type": "array"
   },
   "switches": {
@@ -1398,5 +1548,5 @@
  },
  "title": "Model",
  "type": "object",
- "x-schema-version": "0.5"
+ "x-schema-version": "0.6"
 }

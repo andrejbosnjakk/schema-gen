@@ -30,6 +30,20 @@ def update(m: Model, reason: str = "", today: str | None = None) -> tuple[LabelL
     return LabelLedger(entries=entries), msgs
 
 
+def printed(m: Model, led: LabelLedger, labels: list[str]) -> tuple[LabelLedger, list[str]]:
+    """Mark the Wire IDs of these labels (all with a Wire ID when none is given) as printed: a later change raises printed-label-changed."""
+    entries = [e.model_copy() for e in led.entries]
+    by = {e.label: e for e in entries if e.status == "active"}
+    msgs = []
+    for c in m.conductors:
+        if not c.wire_id or (labels and c.label not in labels): continue
+        e = by.get(c.label)
+        if e is None: e = LabelEntry(label=c.label, conductor=c.id, status="active"); entries.append(e); by[c.label] = e
+        if (e.wire_id, e.printed) != (c.wire_id, True): msgs.append(f"printed {c.label} as {c.wire_id}")
+        e.conductor, e.wire_id, e.printed = c.id, c.wire_id, True
+    return LabelLedger(entries=entries), msgs
+
+
 def retire(led: LabelLedger, label: str, reason: str, today: str | None = None) -> LabelLedger:
     out = [e.model_copy() for e in led.entries]
     for e in out:

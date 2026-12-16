@@ -86,6 +86,8 @@ class Cover(TypedDict):
     label: str
     gauge: str
     colour: str
+    text: str                     # where the other end is, in words
+    drawing: str                  # id of the component whose drawing shows that end
 
 
 class _SceneFlag(TypedDict):
@@ -105,6 +107,7 @@ class _SceneFlag(TypedDict):
 
 
 class SceneFlag(_SceneFlag, total=False):
+    drawing: str                  # id of the component whose drawing shows the far end (named in the text with its sheet)
     covers: list[Cover]           # summary flag: the conductors it stands for (D111); `at`, `target`, label ... are the first one's
 
 
@@ -195,14 +198,16 @@ class _Flag(TypedDict):
 
 
 class Flag(_Flag, total=False):
+    drawing: str                  # continuation: the drawing the sheet number belongs to (this one)
     side: Literal["L", "R"]       # the edge the wire enters (middle of the edge)
     covers: list[Cover]           # summary flag: the conductors it stands for
+    narrow: bool                  # the text broken at the narrowest width (a drawing that only fits the sheet so)
 
 
 class Sheet(TypedDict):
     n: int
     of: int
-    size: Literal["A3", "A4"]
+    size: str                     # "A3", "A4" or a custom "<w>x<h>" in mm (the overview)
     w_mm: float
     h_mm: float
     grid_mm: float
@@ -243,6 +248,14 @@ def from_json(s: str) -> Geometry:
     return g  # type: ignore[return-value]
 
 
+def dims(size: str) -> tuple[float, float] | None:
+    """(w, h) in mm of a sheet size: "A3", "A4", or a custom sheet written "<w>x<h>" (the overview: as big as its content); None when unknown."""
+    if size in SHEETS: return SHEETS[size]
+    w, _, h = size.partition("x")
+    try: return (float(w), float(h)) if w and h and float(w) > 0 and float(h) > 0 else None
+    except ValueError: return None
+
+
 def _on(v: float, grid: float) -> bool:
     return abs(v / grid - round(v / grid)) < 1e-6
 
@@ -260,8 +273,8 @@ def validate(g: Geometry) -> list[str]:
     if not sheets: out.append("no sheets")
     for sh in sheets:
         p = f"sheet {sh.get('n')}"
-        size = SHEETS.get(sh.get("size", ""))
-        if size is None: out.append(f"{p}: size {sh.get('size')!r} is not A3 or A4")
+        size = dims(sh.get("size", ""))
+        if size is None: out.append(f"{p}: size {sh.get('size')!r} is not A3 or A4 (or <w>x<h>)")
         elif (sh["w_mm"], sh["h_mm"]) != size: out.append(f"{p}: {sh['size']} is {size[0]:g} x {size[1]:g} mm, not {sh['w_mm']:g} x {sh['h_mm']:g}")
         if sh.get("of") != len(sheets): out.append(f"{p}: of is {sh.get('of')}, the drawing has {len(sheets)} sheets")
         grid = sh.get("grid_mm") or 0
