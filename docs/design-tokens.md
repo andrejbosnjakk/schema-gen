@@ -34,6 +34,7 @@ Neutral greys plus one accent; red / amber / green only for status.
 | `--text`, `--text-2`, `--text-3` | primary, secondary, faint |
 | `--accent`, `--accent-hover`, `--accent-soft`, `--on-accent` | the one accent: primary buttons, selection, links |
 | `--ok`, `--warn`, `--err` and `--ok-soft`, `--warn-soft`, `--err-soft` | status only |
+| `--cat-1` … `--cat-8`, `--cat-tint` | the map's categories (colour by sub-system or zone, 1.3e): a stripe on the card's left edge and the card tinted with `--cat-tint` of it. One hue per system or zone in this fixed order (checked for colour-blind separation of neighbours in both themes; no red, amber or green, which are status); a system's sub-systems are its hue mixed toward `--text` (`diagram/category.ts`). `contrast.mjs` checks the card text on every tint and every stripe on the surface. No category: grey dashed outline, never a hue. While a simulation is shown, status wins and only the stripe stays. |
 | `--focus` | focus ring |
 | `--scrim` | backdrop behind popups |
 | `--shadow-pop` | popups and menus only; nothing else has a shadow |

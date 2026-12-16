@@ -2,7 +2,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { act, canRetry, get, post, say, upload } from "./api";
 import { CardDialog } from "./cards";
-import { Diagram, Legend, type Focus } from "./diagram/Diagram";
+import { CatLegend, Diagram, Legend, type Focus } from "./diagram/Diagram";
+import type { ColourBy } from "./diagram/category";
 import { Issues, SkeletonRows, Wires } from "./panels";
 import { SimSummary } from "./simulate";
 import { classVoltage, SourceDialog } from "./source";
@@ -29,6 +30,7 @@ export function App() {
   const [selWire, setSelWire] = useState<string | null>(null), [selIssue, setSelIssue] = useState<number | null>(null);
   const [reveal, setReveal] = useState<{ id: string; n: number } | null>(null);   // the Wires drawer scrolls to this wire
   const [focus, setFocus] = useState<Focus | null>(null);
+  const [mark, setMark] = useState<{ key: string; ids: string[] } | null>(null);   // a legend row's components, highlighted on the map
   const [card, setCard] = useState<CardTarget | null>(null);
   const [picked, setPicked] = useState<string[]>([]);              // components shift-clicked on the map, in click order
   const [diagram, setDiagram] = useState<string | null>(null);      // the scope the wiring diagram viewer shows
@@ -49,7 +51,7 @@ export function App() {
     toast({ tone: "err", text: say(e), action: retry && canRetry(e) ? { label: "Retry", run: retry } : undefined }), [toast]);
 
   const applyTheme = (t: Theme) => { setTheme(t); document.documentElement.dataset.theme = t; };
-  const clearSel = () => { setSelWire(null); setSelIssue(null); setFocus(null); setPicked([]); };
+  const clearSel = () => { setSelWire(null); setSelIssue(null); setFocus(null); setPicked([]); setMark(null); };
   const show = (w: Workspace) => { setWs(w); clearSel(); setToasts([]); setIssuesOpen(true); setWiresOpen(true); setSim(null); setCard(null); setDiagram(null); setPick(false); setSrcAt(null); };
   /** An edit came back as a Workspace: swap it in without touching the view, and the simulation no longer matches it. */
   const edited = useCallback((w: Workspace) => { setWs(w); setSim((s) => s && { ...s, stale: true }); }, []);
@@ -104,6 +106,11 @@ export function App() {
     post("/api/recent/remove", { path }).then(() => setSession((s) => s && { ...s, recent: s.recent.filter((r) => r.path !== path) }), (e) => fail(e));
   };
 
+  /** Colour the map by sub-system or zone; remembered for this project. */
+  const colourBy = (c: ColourBy) => {
+    setMark(null); setWs((w) => w && { ...w, view: { ...w.view, colour: c } }); act("colour-" + c);
+    post("/api/view", { colour: c }).catch(() => { /* kept for this session */ });
+  };
   const toggleTheme = () => { const t = theme === "light" ? "dark" : "light"; applyTheme(t); post("/api/settings", { theme: t }).catch(() => { /* kept for this session */ }); };
 
   const simulate = () => {
@@ -252,9 +259,13 @@ export function App() {
       <main className="canvas" aria-busy={busy}>
         {!issuesOpen && counts && <button className="issues-chip" onClick={() => setIssuesOpen(true)} data-tour="issues">
           {counts.error > 0 && <span className="dot error" aria-hidden="true" />}Issues <span className="count">{counts.all}</span></button>}
-        {ws && !busy ? <Diagram ws={ws} focus={focus} selWire={selWire} picked={picked} onPick={togglePicked} onCard={openCard} onWire={(id) => { if (!pick) openWire(id); }} onLink={(a, b) => { if (!pick) { setCard({ type: "link", id: a, to: b }); act("card-open"); } }} onClear={clearSel} overlay={sim} picking={pick} /> : <DiagramSkeleton />}
+        {ws && !busy ? <Diagram colourBy={ws.view.colour} mark={mark?.ids ?? null} ws={ws} focus={focus} selWire={selWire} picked={picked} onPick={togglePicked} onCard={openCard} onWire={(id) => { if (!pick) openWire(id); }} onLink={(a, b) => { if (!pick) { setCard({ type: "link", id: a, to: b }); act("card-open"); } }} onClear={clearSel} overlay={sim} picking={pick} /> : <DiagramSkeleton />}
         {ws && !busy && <div className="canvas-tools">
-          <button className="btn" data-tour="add-source" aria-pressed={pick} onClick={() => setPick((p) => !p)}><Glyph name="plus" />Source</button></div>}
+          <div className="seg" role="group" aria-label="Colour the map by" data-tour="colour-by"><span className="seg-label">Colour</span>
+            {([["subsystem", "Sub-system"], ["zone", "Zone"]] as const).map(([k, l]) => <button key={k} className="seg-btn" aria-pressed={ws.view.colour === k} onClick={() => colourBy(k)}
+              title={k === "zone" ? "Colour each part by the zone it is in" : "Colour each part by the sub-system it belongs to"}>{l}</button>)}</div>
+          <button className="btn" data-tour="add-source" aria-pressed={pick} onClick={() => setPick((p) => !p)} title="Add a power source for the simulation (not written to your sheet)"><Glyph name="plus" />Source</button></div>}
+        {ws && !busy && <CatLegend ws={ws} by={ws.view.colour} mark={mark?.key ?? null} onMark={(key, ids) => { setMark(key === null ? null : { key, ids }); if (key !== null) act("legend-mark"); }} />}
         {picked.length > 0 && !pick && !busy && <div className="sel-bar anim-pop" role="status">
           <span>{(() => { const nm = ws?.components.find((c) => c.id === picked[0])?.name ?? picked[0];
             return picked.length === 1 ? `${nm}: all wires · shift-click a highlighted component to narrow; keep going along the chain` : `${nm} to ${picked.length - 1} ${picked.length === 2 ? "component" : "components"}`; })()}</span>

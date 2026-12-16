@@ -117,6 +117,7 @@ test("B: Esc, a click on empty canvas and the same issue again clear the selecti
   await page.getByRole("button", { name: "Back to the start screen" }).click();
   await page.getByRole("button", { name: "Open the example project" }).click();
   await expect(page.locator(".node-card").first()).toBeVisible();
+  await page.mouse.move(2, 2);   // the pointer is left where the button was, possibly over a card, whose hover marks its circuit
   await expect.poll(dimmed).toBe(0);
   await expect(page.locator(".issue.sel")).toHaveCount(0);
 });

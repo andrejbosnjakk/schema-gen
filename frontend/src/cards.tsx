@@ -7,6 +7,19 @@ import { SkeletonRows } from "./panels";
 import { KindIcon } from "./theme";
 import type { CardTarget, ComponentCard, Issue, OverlayItem, Source, Wire, WireCard, Workspace } from "./types";
 import { Dialog, DialogFooter, DialogTitle } from "./ui";
+import { categories, stripe } from "./diagram/category";
+
+/** The component's sub-system and zone, each with the colour chip the map gives it. */
+function Places({ ws, id }: { ws: Workspace; id: string }) {
+  const n = ws.components.find((x) => x.id === id);
+  if (!n) return null;
+  const one = (by: "subsystem" | "zone", label: string) => {
+    const c = categories(ws.categories, by).of(n);
+    return <span className="card-place" data-by={by}><span className={`cat-chip${c ? "" : " none"}`} style={c ? { "--cat-c": stripe(c) } as React.CSSProperties : undefined} aria-hidden="true" />
+      <span className="faint">{label}</span>{c ? <>{c.name} <span className="faint">{c.key}</span></> : <span className="faint">none</span>}</span>;
+  };
+  return <p className="card-places">{one("subsystem", "Sub-system")}{one("zone", "Zone")}</p>;
+}
 
 const KINDS = ["device", "load", "sensor", "controller", "switch", "relay", "battery", "dcdc", "breaker", "fuse", "terminator", "splice", "bus"];
 const text = (v: string | number | null | undefined) => (v === null || v === undefined ? "" : String(v));
@@ -80,7 +93,7 @@ function LinkView({ target, onSwitch, onDiagram }: Props) {
   </Shell>;
 }
 
-function ComponentView({ target, stale, onSwitch, onSaved, onError, onDiagram }: Props) {
+function ComponentView({ target, ws, stale, onSwitch, onSaved, onError, onDiagram }: Props) {
   const [c, err, reload] = useCard<ComponentCard>(`/api/card/component/${encodeURIComponent(target.id)}`);
   const [d] = useCard<Drawing>(`/api/drawing/${encodeURIComponent(target.id)}`);   // its wiring, drawn: replaces the pin table
   const [name, setName] = useState(""), [kind, setKind] = useState(""), [rating, setRating] = useState("");
@@ -108,7 +121,8 @@ function ComponentView({ target, stale, onSwitch, onSaved, onError, onDiagram }:
   return <Shell title={c ? c.name || c.id : titleSkel} footer={c && <>{!edit && d && <button className="btn" onClick={() => onDiagram(`component:${target.id}`)}>Wiring diagram</button>}<EditFooter {...{ edit, setEdit, reset, save, dirty, bad, busy }} /></>}>
     {err ? <Failed err={err} retry={reload} /> : !c ? <div className="card-skel" aria-busy="true"><SkeletonRows n={3} /><SkeletonRows n={5} /></div> : <>
       <p className="card-kind"><span className="kind-chip"><KindIcon kind={c.kind} size={14} />{c.kind}</span>
-        <span className="faint">{c.id}{c.location ? ` · ${c.location}` : ""}</span></p>
+        <span className="faint">{c.id}</span></p>
+      <Places ws={ws} id={c.id} />
       <Status sim={c.sim} stale={stale} />
       <Issues list={c.issues} />
       {edit && <div className="fields">

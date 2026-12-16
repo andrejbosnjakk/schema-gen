@@ -419,6 +419,16 @@ def create_app(project: str | Path | None = None, background: bool = False) -> F
     def workspace() -> dict[str, Any]:
         return ws.workspace(cur())
 
+    @app.post("/api/view")
+    def view(body: dict[str, Any] = Body(...)) -> dict[str, Any]:  # noqa: B008
+        """The open project's map view, remembered per project: what it is coloured by, whether the first-open line was dismissed."""
+        b = _keys(body, {"colour", "hint"})
+        if "colour" in b and b["colour"] not in ("subsystem", "zone"): raise AppError("bad-request", "colour must be subsystem or zone.")
+        if "hint" in b and not isinstance(b["hint"], bool): raise AppError("bad-request", "hint must be true or false.")
+        st = cur()
+        userdata.save_project_view(st.cfg.root, **b)
+        return ws.view(st)
+
     # ---------------------------------------------------------------- 1.0: cards and edits
     @app.get("/api/card/component/{cid:path}")
     def card_component(cid: str) -> dict[str, Any]:

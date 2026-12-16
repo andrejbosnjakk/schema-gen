@@ -32,6 +32,7 @@ Any non-2xx answer has this body, and the server never crashes or returns a bare
 | POST | `/api/open` | `{path}` or `{example: true}` | `Workspace` |
 | POST | `/api/import` | multipart, field `file` (.xlsx or .csv) | `Workspace` |
 | GET | `/api/workspace` | | `Workspace` of the open project (error `no-project` if none) |
+| POST | `/api/view` | `{colour?: "subsystem"\|"zone", hint?: boolean}` | `View`: the open project's map view, kept per project folder in the user settings file (not the project) |
 
 - `{example: true}` copies the shipped example (`examples/aircraft`) to the user's projects folder
   (`%LOCALAPPDATA%\schemagen\projects\Example aircraft`) the first time and opens that copy, since the install folder is
@@ -55,9 +56,14 @@ interface Workspace {
   positions: Record<string, [number, number]>;              // user-dragged positions, by component id
   sources: Source[];             // sources added in the app (see below)
   palette: Record<string, string>;  // function class -> hex
+  categories: {systems: {code: string; name: string; subs: {key: string; name: string}[]}[];   // what the map can be coloured by:
+               zones: {id: string; name: string}[]};   // systems and zones in schemagen.yml order, then any other code in use
+  view: View;                    // {colour: "subsystem" | "zone", hint: boolean}: what the map is coloured by; first-open line dismissed
 }
 interface Node { id: string; name: string; kind: string;   // "battery" / "dcdc" also for components the simulation treats as sources (part data or sim.sources name match)
                  zone: string; subsystem: string; pins: number;
+                 sub: string;    // the sub-system key the map colours it by, as the manual draws it: its own, else its bus's (D126), else D130's
+
                  rank: number;   // power-flow column: 0 sources, 1 protection, 2 buses, 3 harness connectors, 4 loads
                  sev: "" | "error" | "warning" | "info" }
 interface Edge { id: string; a: string; b: string; wires: string[]; cls: string[]; label: string }  // a -> b in power order; label e.g. "3 × 14 V"

@@ -16,6 +16,8 @@
   --logo: #111418; --text: #15171c; --text-2: #575d68; --text-3: #8a8f99;
   --accent: #2f5fd0; --accent-hover: #264fb3; --accent-soft: #ebf0fc; --on-accent: #ffffff;
   --ok: #1d7a43; --warn: #a15c00; --err: #c8323c; --ok-soft: #e7f4ec; --warn-soft: #fcf0dc; --err-soft: #fcebec;
+  /* categories (sub-system or zone on the map): validated CVD order, kept apart from the status red / amber / green */
+  --cat-1: #2f6fd6; --cat-2: #a0397a; --cat-3: #8a4fd8; --cat-4: #d6368a; --cat-5: #d8702e; --cat-6: #00949e; --cat-7: #7f7d12; --cat-8: #3d97d6; --cat-tint: 10%;
   --focus: rgba(47, 95, 208, 0.45); --scrim: rgba(17, 19, 24, 0.28);
   --shadow-pop: 0 12px 32px -4px rgba(17, 19, 24, 0.14), 0 2px 6px rgba(17, 19, 24, 0.06);
   color-scheme: light;
@@ -26,6 +28,7 @@
   --logo: #ffffff; --text: #e7e9ec; --text-2: #a3a9b3; --text-3: #6c727d;
   --accent: #6d8ff0; --accent-hover: #86a2f4; --accent-soft: #1f2a45; --on-accent: #0c1222;
   --ok: #4fbf7a; --warn: #e0a243; --err: #f0707a; --ok-soft: #16281e; --warn-soft: #2e2415; --err-soft: #34191c;
+  --cat-1: #5b8cf0; --cat-2: #bb5596; --cat-3: #a07ef0; --cat-4: #e05a9c; --cat-5: #d9803f; --cat-6: #00a3ab; --cat-7: #959229; --cat-8: #4aa0dc; --cat-tint: 16%;
   --focus: rgba(109, 143, 240, 0.55); --scrim: rgba(5, 6, 8, 0.56);
   --shadow-pop: 0 12px 32px -4px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.04);
   color-scheme: dark;

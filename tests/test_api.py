@@ -131,6 +131,25 @@ def test_workspace_shape(ac):
     assert (d / "layout.json").is_file() and c.get("/api/workspace").json()["positions"]["CB-XPDR"] == [10, 20.5]
 
 
+
+def test_map_categories_and_view(ac, home):
+    """1.3e A: each part's sub-system as the manual draws it (D126 buses and breakers, D130 adopted switches), the systems and zones
+    to colour by, and the colour choice kept per project in the user's settings."""
+    c, d = ac
+    w = c.get("/api/workspace").json()
+    sub = {n["id"]: n["sub"] for n in w["components"]}
+    assert sub["EFIS"] == "AVI-DSP" and sub["BB-PANEL-BUS-STRIP"] == "EPS-DST" and sub["SW-MAP-LT"] == "LGT-INT" and sub["X-FW"] == ""
+    cat = w["categories"]
+    assert [s["code"] for s in cat["systems"]][:3] == ["EPS", "AVI", "LGT"]
+    assert cat["systems"][0]["subs"][0] == {"key": "EPS-PWR", "name": "Power generation and storage"}
+    assert [z["id"] for z in cat["zones"]] == ["CPT", "MOT", "WNG", "TAL"] and w["view"] == {"colour": "subsystem", "hint": False}
+    assert c.post("/api/view", json={"colour": "zone"}).json() == {"colour": "zone", "hint": False}
+    err(c.post("/api/view", json={"colour": "rainbow"}), "bad-request", 400)
+    assert TestClient(create_app(d)).get("/api/workspace").json()["view"]["colour"] == "zone"   # a new session of the same project
+    import json
+    assert json.loads((home / "settings.json").read_text(encoding="utf-8"))["projects"][str(d)] == {"colour": "zone"} and not (d / "layout.json").exists()
+
+
 def test_cards(ac):
     c, _ = ac
     k = c.get("/api/card/component/CB-XPDR").json()

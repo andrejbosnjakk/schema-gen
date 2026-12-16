@@ -5,7 +5,7 @@ export interface ProjectInfo { name: string; root: string; version: string; warn
 export interface Recent { name: string; path: string; opened: string }
 export interface Session { project: ProjectInfo | null; recent: Recent[]; tour_done: boolean; theme: "light" | "dark" }
 
-export interface Node { id: string; name: string; kind: string; zone: string; subsystem: string; pins: number; rank: number; sev: Sev; peers?: string[] }
+export interface Node { id: string; name: string; kind: string; zone: string; subsystem: string; sub: string; pins: number; rank: number; sev: Sev; peers?: string[] }
 export interface Edge { id: string; a: string; b: string; wires: string[]; cls: string[]; label: string }
 export interface Wire {
   id: string; label: string; name: string; from: string; to: string; a: string; b: string;
@@ -15,9 +15,13 @@ export interface Wire {
 export interface Issue { k: number; rule: string; severity: "error" | "warning" | "info"; title: string; message: string; fix: string; objects: string[] }
 export interface Zone { id: string; name: string; members: string[] }
 export interface Source { id: string; name: string; attach: string; type: string; nominal_V: number; r_int_ohm: number | null; i_limit_A: number | null; capacity_Ah: number | null }
+/** What the map can be coloured by: the systems with their sub-systems (keys SYS-SUB), and the zones. */
+export interface Categories { systems: { code: string; name: string; subs: { key: string; name: string }[] }[]; zones: { id: string; name: string }[] }
+export interface View { colour: "subsystem" | "zone"; hint: boolean }   // per project: what the map is coloured by, whether the first-open line was dismissed
 export interface Workspace {
   project: ProjectInfo; components: Node[]; edges: Edge[]; conductors: Wire[]; issues: Issue[];
   zones: Zone[]; positions: Record<string, [number, number]>; sources: Source[]; palette: Record<string, string>;
+  categories: Categories; view: View;
 }
 export interface OverlayItem { status: "ok" | "warn" | "error"; reason: string }
 export interface SimGroup { title: string; objects: string[]; status: "ok" | "warn" | "error" }

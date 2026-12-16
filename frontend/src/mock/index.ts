@@ -51,7 +51,7 @@ export function build(target: number, name: string, extraIssues: Issue[] = []): 
   const zone = new Map<string, string>();
   const wires: Wire[] = [];
   const add = (id: string, nm: string, kind: string, rank: number, z: string) => {
-    comps.set(id, { id, name: nm, kind, zone: z, subsystem: z, pins: 0, rank, sev: "" }); zone.set(id, z);
+    comps.set(id, { id, name: nm, kind, zone: z, subsystem: z, sub: "", pins: 0, rank, sev: "" }); zone.set(id, z);
   };
   const gauge = (a: number) => (a > 20 ? "8 AWG" : a > 7 ? "16 AWG" : a > 3 ? "18 AWG" : a > 1 ? "20 AWG" : "22 AWG");
   const wire = (a: string, b: string, cls: string, current: number | null, harness = "") => {
@@ -140,7 +140,8 @@ export function build(target: number, name: string, extraIssues: Issue[] = []): 
   for (const e of edges) { const a = comps.get(e.a)!, b = comps.get(e.b)!; a.peers = [...(a.peers ?? []), e.b]; b.peers = [...(b.peers ?? []), e.a]; }  // what shift-click may add
   const zones = [...new Set(zone.values())].map((z) => ({ id: z.toLowerCase().replace(/\s+/g, "-"), name: z, members: [...zone].filter(([, v]) => v === z).map(([k]) => k) }));
   return { project: { name, root: `C:\\Users\\you\\AppData\\Local\\schemagen\\projects\\${name}`, version: "1.0.0", warnings: [] },
-    components: [...comps.values()], edges, conductors: wires, issues, zones, positions: {}, sources: [], palette: PALETTE };
+    components: [...comps.values()], edges, conductors: wires, issues, zones, positions: {}, sources: [], palette: PALETTE,
+    categories: { systems: [], zones: zones.map((z) => ({ id: z.name, name: z.name })) }, view: { colour: "subsystem", hint: false } };
 }
 
 /** A plausible overlay for `ws`: buses reachable from a source are powered; every error issue is a group; breakers load by their wires' current. */
@@ -173,7 +174,8 @@ function simulate(ws: Workspace): Overlay {
 /** Route the app's calls to the in-memory server. */
 export function install(q: URLSearchParams) {
   const big = Number(q.get("wires")) || 120;
-  const example = () => (q.has("wires") ? build(big, "Kestrel E2") : structuredClone(aircraft) as Workspace);
+  const views = new Map<string, Workspace["view"]>();   // per project, as the server keeps them in the user's settings
+  const example = () => { const w = q.has("wires") ? build(big, "Kestrel E2") : structuredClone(aircraft) as Workspace; w.view = views.get(w.project.name) ?? w.view; return w; };
   let ws: Workspace | null = q.has("open") ? example() : null;
   let failOpen = q.get("fail") === "open";
   let overlay: Overlay | null = null;
@@ -202,6 +204,7 @@ export function install(q: URLSearchParams) {
       return ok(ws, 200 + rows * 0.5);
     }
     if (path === "/api/workspace") return ws ? ok(ws) : err(409, "no-project", "No project is open.");
+    if (path === "/api/view") { if (!ws) return err(409, "no-project", "No project is open."); ws.view = { ...ws.view, ...(body as object) }; views.set(ws.project.name, ws.view); return ok(ws.view, 20); }
     if (path === "/api/positions") { if (ws) Object.assign(ws.positions, (body as { positions: object }).positions); return ok({ ok: true }, 20); }
     if (path === "/api/simulate") { if (!ws) return err(409, "no-project", "No project is open."); overlay = simulate(ws); return ok(overlay, 600); }
     const dg = /^\/api\/diagram\?scope=(.+)$/.exec(path);
@@ -257,7 +260,7 @@ export function install(q: URLSearchParams) {
       const b = body as { attach: string; type: string; nominal_V: number; r_int_ohm?: number; i_limit_A?: number; capacity_Ah?: number; name?: string };
       const id = `SRC-${ws.sources.length + 1}`, nm = b.name || `${{ battery: "Battery", dcdc: "DC/DC", bench: "Bench supply" }[b.type] ?? "Source"} ${b.nominal_V} V`;
       ws.sources.push({ id, name: nm, attach: b.attach, type: b.type, nominal_V: b.nominal_V, r_int_ohm: b.r_int_ohm ?? (b.type === "battery" ? 0.01 : null), i_limit_A: b.i_limit_A ?? null, capacity_Ah: b.capacity_Ah ?? null });
-      ws.components.push({ id, name: nm, kind: b.type, zone: "", subsystem: "", pins: 0, rank: 0, sev: "" });
+      ws.components.push({ id, name: nm, kind: b.type, zone: "", subsystem: "", sub: "", pins: 0, rank: 0, sev: "" });
       ws.edges.push({ id: `${id}~${b.attach}`, a: id, b: b.attach, wires: [], cls: [], label: `${b.nominal_V} V` });
       return ok(structuredClone(ws), 150);
     }
