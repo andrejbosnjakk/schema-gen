@@ -1,6 +1,7 @@
 """schemagen command line. `<project>` is a schemagen.yml or the folder that holds it.
 
     schemagen draw <project> [X-BH ...] [--all] [--split none|side|function|auto] [--no-render] [--no-interfaces]
+    schemagen draw <project> --manual [--edition review] [-o DIR]
     schemagen check <project> [--format text|json|sarif] [-o FILE]
     schemagen fix direction <project> [--apply]
     schemagen export <project> -o wires.xlsx | DIR | wires.csv | model.json
@@ -46,6 +47,8 @@ def main(argv=None):
     d.add_argument("--no-interfaces", action="store_true", help="no interface drawings for conductors outside the harness drawings")
     d.add_argument("--scope", help="one drawing of a scope with the built-in engine (no WireViz): component:ID, connection:A~B, harness:ID, selection:A,B, subsystem:NAME, system")  # noqa: E501
     d.add_argument("--manual", action="store_true", help="the wiring manual: a drawing per sub-system in one bookmarked PDF (<out>/wiring-manual.pdf)")
+    d.add_argument("--edition", choices=["review"], help="with --manual: the review edition (<out>/wiring-manual-review.pdf): cover, how to read, zones, "
+                   "the sub-system chapters, what is to be assigned and the open findings around the same sheets")
     d.add_argument("--sheet", choices=["A3", "A4"], default="A3", help="with --scope: sheet size (landscape)")
     d.add_argument("-o", "--output", help="with --scope: .pdf or .svg file (default: <out>/<scope>.pdf)")
     c = sub.add_parser("check", help="run the rules")
@@ -96,6 +99,9 @@ def main(argv=None):
     sc.add_argument("-o", "--output", default="schemas")
     a = ap.parse_args(argv)
     from . import commands
+    if a.cmd == "draw" and a.manual and a.edition == "review":
+        from .draw import draw_review
+        return draw_review(a.config, a.output)
     if a.cmd == "draw" and a.manual:
         from .draw import draw_manual
         return draw_manual(a.config, a.output)

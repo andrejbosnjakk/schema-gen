@@ -70,10 +70,13 @@ def expected(st: Any, sc: Scene) -> set[Entry]:
     else:
         S, _ = members(st, sc["scope"])
         start = {net.node(i, e) for c in S for i, e in net.by_dev[c.raw]}
+        key = sc["scope"]["ids"][0] if sc["scope"]["kind"] == "subsystem" else ""
+        stop = {i for c in S if key and key in c.power for i, _ in net.by_dev[c.raw] if conds[i].owner != key}  # a distribution sheet: what a hub feeds is a flag
         nodes, todo, walked = set(start), deque(start), set(start)
         while todo:
             n: NodeKey = todo.popleft()
             for j, k in net.at[n]:
+                if j in stop: continue
                 far = net.node(j, 3 - k)
                 if far not in nodes:
                     nodes.add(far)
@@ -81,7 +84,7 @@ def expected(st: Any, sc: Scene) -> set[Entry]:
         for n in walked:  # a breaker or fuse a drawn wire reaches is drawn with both sides (D126)
             for j, k in net.at[n]:
                 d = conds[j].end(3 - k).device
-                if net.role(d) == "breaker": nodes.update(net.node(i, e) for i, e in net.by_dev[d])
+                if j not in stop and net.role(d) == "breaker": nodes.update(net.node(i, e) for i, e in net.by_dev[d])
     out: set[Entry] = set()
     for i, c in enumerate(conds):
         if net.node(i, 1) in nodes or net.node(i, 2) in nodes:
@@ -95,9 +98,10 @@ def diff(got: set[Entry], want: set[Entry]) -> list[str]:
     return sorted([f"missing: {fmt(e)}" for e in want - got] + [f"extra: {fmt(e)}" for e in got - want])
 
 
-def table(g: Geometry) -> list[str]:
+def table(g: Geometry, wid: dict[str, str] | None = None) -> list[str]:
     """Differences between the wire tables and the netlist of the drawing: every conductor drawn as a wire or a flag has one row in all (same conductor,
-    label, gauge, colour and both ends), under a sheet that draws it; the conductors only a summary flag stands for have none."""
+    label, gauge, colour and both ends), under a sheet that draws it; the conductors only a summary flag stands for have none. wid: conductor -> the Wire ID
+    a row shows in place of the label (the manual's tables)."""
     out: list[str] = []
     sheets: list[Any] = list(g["sheets"])
     if not any("table" in sh for sh in sheets): return out      # a geometry without tables (hand-made)
@@ -109,10 +113,12 @@ def table(g: Geometry) -> list[str]:
     summ = {f["id"] for sh in sheets for f in sh["flags"] if f.get("covers")}
     shown |= {w["model"].removeprefix("conductor:") for sh in sheets for w in sh["wires"] if w["a"] not in summ and w["b"] not in summ}
     behind = {c["id"] for sh in sheets for f in sh["flags"] for c in f.get("covers") or []} - shown   # only a summary flag speaks of them (D116)
-    out += [f"table {d}" for d in diff(got, {e for e in netlist(g) if e[0] not in behind})]  # type: ignore[arg-type]
+    want = {(e[0], e[1], e[2], (wid or {}).get(e[0], e[3]), *e[4:]) for e in netlist(g) if e[0] not in behind}
+    out += [f"table {d}" for d in diff(got, want)]  # type: ignore[arg-type]
     return out
 
 
 def roundtrip(st: Any, sc: Scene, g: Geometry) -> list[str]:
     """Differences between what the geometry draws and what the model says for the scene's scope; [] = identical. Includes the wire tables."""
-    return diff(netlist(g), expected(st, sc)) + table(g)
+    wid = {x["model"].removeprefix("conductor:"): x["wire_id"] for x in [*sc["wires"], *sc["flags"]] if x.get("wire_id")}  # type: ignore[misc]
+    return diff(netlist(g), expected(st, sc)) + table(g, wid)

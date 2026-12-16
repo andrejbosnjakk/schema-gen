@@ -29,7 +29,7 @@ def issues(loaded):
 
 def test_size_and_kinds(loaded):
     m = loaded.model
-    assert 110 <= len(m.conductors) <= 140
+    assert 110 <= len(m.conductors) <= 150
     kinds = Counter(c.kind for c in m.components)
     assert kinds["harness"] == 3 and kinds["bus"] == 5 and kinds["breaker"] >= 15
     assert {"switch", "relay", "fuse", "splice", "device"} <= set(kinds)
@@ -52,7 +52,7 @@ def test_lv_never_orange(loaded):
 
 def test_exactly_the_deliberate_mistakes(issues):
     from test_subsystems import NEW  # the 1.3 planted cases: tests/test_subsystems.py
-    planted = {"conductor:W128"}  # the ELT remote wire's gauge is TBD (one of the 1.3 cases): gauge-tbd, and gauge-change at X-TL
+    planted = {"conductor:W128", "conductor:W145"}  # W128: gauge TBD (a 1.3 case: gauge-tbd, gauge-change at X-TL); W145: open-end (1.3d)
     bad = [(i.rule, i.objects) for i in issues if i.severity in ("error", "warning") and i.rule not in NEW and not planted & set(i.objects)]
     assert sorted(bad) == [
         ("gauge-protection", ["conductor:W045", "protective:CB-LANDING-LT"]),  # 1: 22 AWG under a 10 A breaker (6 A landing light)

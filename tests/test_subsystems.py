@@ -48,12 +48,12 @@ def test_every_rule_fires_on_its_planted_case_only(ac):
     f = found(ac)
     assert f["component-unassigned"] == {"component:OAT-PROBE"}
     assert f["component-id-mismatch"] == {"component:COOLANT-TEMPERATURE-SENSOR"}
-    assert f["owner-ambiguous"] == {"conductor:W132", "conductor:W133", "component:ELEVATOR-TRIM-SERVO", "component:ELT"}
+    assert f["owner-ambiguous"] == {"conductor:W149", "component:CABIN-LIGHT", "component:MAP-LIGHT"}  # W132/W133 settle by D129 (W148)
     assert f["zone-crossing"] == {"conductor:W094", "conductor:W095", "conductor:W134"}  # the coolant pump in the wrong zone, the fire detector
     assert f["disconnect-zone-mismatch"] == {"connector:X-FW"}
     assert f["wire-id-duplicate"] == {"conductor:W124", "conductor:w124"}
     assert f["printed-label-changed"] == {"conductor:W051"}
-    assert f["wire-id-provisional"] == {f"conductor:{x}" for x in ("W094", "W095", "W128", "W132", "W133", "W134")}  # follows from the cases above
+    assert f["wire-id-provisional"] == {f"conductor:{x}" for x in ("W094", "W095", "W128", "W134", "W149")}  # follows from the cases above
 
 
 def test_components_tab_fills_from_the_id_and_reads_names_as_codes(ac):
@@ -185,13 +185,13 @@ def test_team_component_list(ac, tmp_path):
     assert fan_wires and diff - fan_wires == {"W136", "W137"}  # and the panel strip's links lose their bundle: a team list gives a zone only by ID
     assert all(a[k][0] == b[k][0] and not b[k][1] for k in ("W136", "W137"))
     f = found(L)
-    strip = {"component:BB-PANEL-BUS-STRIP", "component:CB-PANEL-LT", "component:CB-SPARE"}  # zone-only rows: no ID for the team list to carry
+    strip = {f"component:{x}" for x in ("BB-PANEL-BUS-STRIP", "CB-PANEL-LT", "CB-SPARE", "SW-MAP-LT")}  # zone-only rows: no ID for the team list to carry
     assert f["component-unassigned"] - found(ac)["component-unassigned"] == {f"component:{x}" for x in fan} | strip
     msg = next(i.message for i in run_rules(L.model, L.cfg) if i.rule == "component-unassigned" and f"component:{next(iter(fan))}" in i.objects)
     assert "Cabin ventilation fan unit" in msg
     from openpyxl import Workbook
     mine = Workbook(); mine.active.append(["Device", "ID", "Zone"]); mine.active.append(["Cabin fan", "CAB-CMF-CPT-FAN-Cabin fan", None])
-    for dev in ("Panel bus strip", "Breaker 'PANEL LT' 3 A", "Breaker 'SPARE' 5 A"): mine.active.append([dev, None, "CPT"])
+    for dev in ("Panel bus strip", "Breaker 'PANEL LT' 3 A", "Breaker 'SPARE' 5 A", "Switch 'MAP LT'"): mine.active.append([dev, None, "CPT"])
     mine.save(d / "mine.xlsx")
     (d / "schemagen.yml").write_text((d / "schemagen.yml").read_text(encoding="utf-8").replace("skip: 'Fuel cell'", "skip: 'Fuel cell', mine: mine.xlsx"),
                                      encoding="utf-8")

@@ -85,6 +85,59 @@ def export_manual(st: Any, out: Path, progress: Callable[[int, int, str], None] 
     return export_all(st, out, progress, manual_scopes(st), "wiring-manual.pdf", by_key=True)
 
 
+def export_review(st: Any, out: Path, progress: Callable[[int, int, str], None] = lambda n, N, cur: None) -> tuple[Path, int]:
+    """`<out>/wiring-manual-review.pdf`: the manual's sheets with the review edition's front and back matter (drawing/review.py), in its order: cover,
+    how to read, zones, power distribution, the other sub-systems in `systems:` order, to be assigned (the list, then the unassigned chapter), zone
+    crossings (when there are some), open findings. Every page says its page of the book; bookmarks per part, chapter and sheet. Returns (file, pages)."""
+    from ..drawing import power as P
+    from ..drawing import review as R
+    from ..drawing import zonemap
+    from ..drawing.scope import UNASSIGNED
+    scopes = manual_scopes(st)
+    sysorder = list((st.cfg.raw.get("systems") or {}).keys())
+    rank = lambda sc: (sysorder.index(sc[10:].split("-")[0]) if sc[10:].split("-")[0] in sysorder else len(sysorder), _natural(sc))  # noqa: E731
+    power = [sc for sc in scopes if P.applies(st, dict(scope=dict(kind="subsystem", ids=[sc[10:]])))]
+    rest = sorted((sc for sc in scopes if sc not in power and sc != f"subsystem:{UNASSIGNED}"), key=rank)
+    late = [sc for sc in scopes if sc == f"subsystem:{UNASSIGNED}"]
+    M, where = meta(st.cfg), {}
+    for n, sc in enumerate(scopes):    # first pass: where each drawing puts each conductor, so that a flag names the sheet of its far end
+        progress(n, 2 * len(scopes), sc); where.update(I.index_of(draw(st, sc, "A3", M, I.guess)))
+    sheets_of: I.Where = lambda d, cid, ref: where.get((d, cid, ref)) or where.get((d, cid, ""), [])  # noqa: E731
+    gs: dict[str, Any] = {}
+    for n, sc in enumerate(power + rest + late):
+        progress(len(scopes) + n, 2 * len(scopes), sc); gs[sc] = draw(st, sc, "A3", M, sheets_of)
+    info = dict(next(iter(gs.values()))["drawing"]) if gs else dict(M, project=st.cfg.root.name)
+    zone = [("Zone map", zonemap.zone_map(st, info)), ("Disconnects and pass-throughs", zonemap.disconnect_pages(st, info))] if zonemap.zones(st) else []
+    cross = zonemap.crossing_pages(st, info) if zonemap.zones(st) and zonemap.crossings(st) else []
+    assign, found = R.assign_pages(st, info), R.finding_pages(st, info)
+    # (part, [(chapter or "", sheets)]); the cover and how-to-read are one page each
+    book: list[tuple[str, list[tuple[str, list[Any]]]]] = [("Cover", [("", [None])]), ("How to read", [("", [None])])]
+    if zone: book.append(("Zones", zone))
+    if power: book.append(("Power distribution", [(gs[sc]["drawing"]["title"], gs[sc]["sheets"]) for sc in power]))
+    if rest: book.append(("Sub-systems", [(gs[sc]["drawing"]["title"], gs[sc]["sheets"]) for sc in rest]))
+    book.append(("To be assigned", [("List", assign), *((gs[sc]["drawing"]["title"], gs[sc]["sheets"]) for sc in late)]))
+    if cross: book.append(("Zone crossings to resolve", [("", cross)]))
+    book.append(("Open findings", [("", found)]))
+    total, at, starts = sum(len(s) for _, cs in book for _, s in cs), 1, []
+    for part, cs in book: starts.append((part, at)); at += sum(len(s) for _, s in cs)
+    front = {"Cover": R.cover(st, info, starts), "How to read": R.reading(st, info)}
+    out.mkdir(parents=True, exist_ok=True)
+    path = out / "wiring-manual-review.pdf"
+    b = Book(path, f"{info.get('project', '')}: wiring manual, review edition", M["date"])
+    page = 0
+    for part, cs in book:
+        b.mark(part, 0)
+        for ch, sheets in cs:
+            if ch: b.mark(ch, 1)
+            for sh in sheets:
+                page += 1
+                sh = sh or front[part]
+                R.restamp(sh, page, total)
+                if ch and len(sheets) > 1: b.mark(f"Sheet {sh['n']}", 2)
+                b.add(dict(version=1, drawing=info, sheets=[sh]))  # type: ignore[arg-type,typeddict-item,list-item]
+    return path, b.close()
+
+
 def export_all(st: Any, out: Path, progress: Callable[[int, int, str], None] = lambda n, N, cur: None, scopes: list[str] | None = None,
                book_name: str = "wiring-diagrams.pdf", by_key: bool = False) -> tuple[list[str], list[str]]:
     """A PDF per component and harness connector that has wires (`<out>/drawings/`) and `<out>/wiring-diagrams.pdf`: the symbol sheet, the table of contents

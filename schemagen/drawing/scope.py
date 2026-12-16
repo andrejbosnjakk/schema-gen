@@ -62,6 +62,17 @@ def parse(text: str) -> Scope:
     return Scope(kind=kind, ids=ids, text=kind if kind == "system" else f"{kind}:{(sep or '').join(ids)}")  # type: ignore[typeddict-item]
 
 
+def adopted(st: Any) -> dict[str, str]:
+    """D130: a switch, relay, fuse, breaker or terminator with no sub-system and no bus feed is drawn in the sub-system that owns most of its
+    wires (ties: the first key), so its terminals are on one sheet with their wires; {component raw: key}."""
+    out: dict[str, str] = {}
+    for c in st.m.components:
+        if c.kind in HUBS - {"bus"} and not c.key and not c.power:
+            n = Counter(o for o in (st.m.conductors[i].owner for i, _ in st.ctx.net.by_dev.get(c.raw, [])) if o)
+            if n: out[c.raw] = min(n, key=lambda k: (-n[k], k))
+    return out
+
+
 def members(st: Any, sc: Scope) -> tuple[list[Component], list[Component]]:
     """The scope's components (drawn in full) and the components its runs must reach: for a connection the other end, for a selection of
     several components the ones after the first (the drawing is the wiring between the picks, D117, D127); else none."""
@@ -75,9 +86,9 @@ def members(st: Any, sc: Scope) -> tuple[list[Component], list[Component]]:
     if k in ("connection", "selection") and len(ids) > 1: return [comp(ids[0])], [comp(i) for i in ids[1:]]
     if k == "subsystem" and any(c.key for c in st.m.components):  # docs/subsystems.md: the components of that sub-system key (or code)
         wired = {t.device for cd in st.m.conductors for t in (cd.from_, cd.to)}
-        want = ids[0]
+        want, ad = ids[0], adopted(st)
         out = [c for c in st.m.components if c.kind not in ("splice", "harness") and c.raw in wired
-               and (c.key == want or want in c.power or (want == UNASSIGNED and not c.key and c.kind not in HUBS)
+               and (c.key == want or want in c.power or ad.get(c.raw) == want or (want == UNASSIGNED and not c.key and c.kind not in HUBS)
                     or (c.subsystem and c.subsystem == want and "-" not in want))]
         if not out: raise ValueError(f"no component in subsystem {want!r}")
         return out, []
@@ -166,8 +177,12 @@ def scene(st: Any, scope: str | Scope) -> Scene:
         if sw["id"] in thru: sw["through"] = thru[sw["id"]]  # type: ignore[typeddict-unknown-key]  # a pass-through it crosses (D128): named in its label
     fl0 = [_flag(st, j, e) for j, e in flags.items()]
     if sc["kind"] == "subsystem" and any(c.key for c in st.m.components):  # a flag leads to the far end's sub-system drawing (the manual)
-        key = {c.id: c.key or (c.power[0] if c.power else UNASSIGNED if c.kind not in HUBS | {"splice", "harness"} else "") for c in st.m.components}
-        for f in fl0: f["drawing"] = key.get(f["drawing"], "")
+        ad = adopted(st)
+        key = {c.id: c.key or ad.get(c.raw) or (c.power[0] if c.power else UNASSIGNED if c.kind not in HUBS | {"splice", "harness"} else "") for c in st.m.components}  # noqa: E501
+        for (j, e), f in zip(flags.items(), fl0):     # a far end of no sub-system (a harness pin, a splice, a hub): the drawing of the wire it goes on in
+            on = net.at[net.node(j, 3 - e)]
+            f["drawing"] = (key.get(f["drawing"], "") or next((conds[k].owner for k, _ in on if k != j and conds[k].owner not in ("", power)), "")
+                            or (UNASSIGNED if any(not conds[k].owner for k, _ in on) else ""))     # a wire of no sub-system is drawn with the unassigned
     fl = _collapse(st, flags, fl0, {j: net.node(j, e) for j, e in flags.items()}, in_scope)
     if sc["kind"] == "subsystem" and any(c.key for c in st.m.components):
         wid = {c.id: c.wire_id for c in conds}

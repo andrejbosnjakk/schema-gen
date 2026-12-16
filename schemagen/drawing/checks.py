@@ -329,7 +329,20 @@ def gauge_unit(g: Geometry) -> list[Finding]:
     return out
 
 
-CHECKS = (text_overlaps, text_symbol_overlaps, wire_through_symbol, wire_text_overlaps, off_grid, wire_overlaps, gauge_unit, out_of_sheet, min_text)
+def dangling(g: Geometry) -> list[Finding]:
+    """A terminal drawn with neither a wire nor a flag on its sheet (1.3d). A spare pin has no anchor, and a lead drawn dashed says
+    that terminal has no wire on this drawing: neither is a finding."""
+    out: list[Finding] = []
+    for sh in g["sheets"]:
+        ends = {x for w in sh.get("wires", []) for x in (w["a"], w["b"])}
+        for s in sh.get("symbols", []):
+            dash = {xy for p in s["prims"] if p.get("dash") and p["kind"] == "line" for xy in ((p["x1"], p["y1"]), (p["x2"], p["y2"]))}
+            out += [_f("dangling", sh, [a["model"]], f"terminal {a['model'].removeprefix('pin:')} has no wire or flag on this sheet")
+                    for a in s["anchors"] if a["id"] not in ends and (a["x"], a["y"]) not in dash]
+    return out
+
+
+CHECKS = (text_overlaps, text_symbol_overlaps, wire_through_symbol, wire_text_overlaps, off_grid, wire_overlaps, gauge_unit, out_of_sheet, min_text, dangling)
 
 
 def report(g: Geometry) -> Any:

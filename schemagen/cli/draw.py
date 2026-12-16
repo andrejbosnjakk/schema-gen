@@ -67,6 +67,19 @@ def draw_manual(config, output=None):
     return 1 if failed else 0
 
 
+def draw_review(config, output=None):
+    """The review edition of the wiring manual (1.3d): <out>/wiring-manual-review.pdf. Returns the exit code."""
+    import time
+    from pathlib import Path
+    from ..app.diagrams import export_review
+    from ..app.server import State
+    st = State(config)
+    t = time.perf_counter()
+    p, pages = export_review(st, Path(output) if output else st.cfg.out, lambda n, N, cur: print(f'{n}/{N} {cur}', file=sys.stderr) if not n % 10 else None)
+    print(f"wiring manual, review edition: {pages} pages, {time.perf_counter() - t:.0f} s -> {p}")
+    return 0
+
+
 def draw(cfg_path, harnesses=(), all_=False, no_render=False, out=None, split=None, interfaces=True):
     from pathlib import Path
     cfg = load_config(cfg_path)

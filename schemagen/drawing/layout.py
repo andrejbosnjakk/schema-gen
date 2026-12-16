@@ -267,7 +267,8 @@ def place(page: Elem, size: str = "A3", fside: dict[str, str] | None = None, spr
     ring = [w for w, ns, k0, k1, rev in paths if w in page["wires"] and (owner[w["a"]] == owner[w["b"]] or any(m.act.get(k, "") not in ("", "R" if o.col > m.col else "L") for m, k, o in ((ns[0], k0, ns[-1]), (ns[-1], k1, ns[0]))))]  # noqa: E501
     if ring:   # a wire that would have to run back through a symbol (a loop in the wiring, or both ends on one part): two off-sheet flags, each naming the other end
         ids = {w["id"] for w in ring}
-        stubs: list[Elem] = [dict(id=f"flag:{w['id']}:{e}", model=w["model"], kind="off_sheet", at=at, target=to, target_item="", text="→ " + _words(page, to) + I.suffix(_own(page), [page.get("n", 1)]), drawing=_own(page), label=w["label"], gauge=w["gauge"],  # noqa: E501
+        own = _own(page) or (page["scope"]["ids"][0] if page["scope"]["kind"] == "subsystem" else "")   # a sub-system drawing of the manual is named by its key
+        stubs: list[Elem] = [dict(id=f"flag:{w['id']}:{e}", model=w["model"], kind="off_sheet", at=at, target=to, target_item="", text="→ " + _words(page, to) + I.suffix(own, [page.get("n", 1)]), drawing=own, label=w["label"], gauge=w["gauge"],  # noqa: E501
                    colour=w["colour"], hex=w["hex"], cls=w["cls"], weight=w["weight"], stub=e) for w in ring for e, at, to in ((1, w["a"], w["b"]), (2, w["b"], w["a"]))]  # noqa: E501
         return place(dict(page, wires=[w for w in page["wires"] if w["id"] not in ids], flags=page["flags"] + stubs), size, None, spread, reserve)
     # ---- rows

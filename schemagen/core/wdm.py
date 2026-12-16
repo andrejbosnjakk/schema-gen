@@ -331,6 +331,12 @@ def _owner(ctx: Ctx, i: int, landings: Callable[[int, int], list[tuple[int, str]
     near = {r for r, v in dist.items() if v == min(dist.values(), default=0)}  # a leg straight to a device is that device's
     keys = {key.get(r, "") for r in near} - {""}
     if len(keys) == 1: return keys.pop(), []
+    if c.kind != "signal" and len(keys) > 1 and min(dist.values()) > 1 and sum(any(r in near for _, r in sd) for sd in sides) == 1:
+        legs: dict[str, list[int]] = {}  # the trunk to a shared splice (D129): sub-system -> first wire-list row of each leg
+        for j, k in (r[-1] for e in (1, 2) for r in net.runs(i, e)):
+            dv = m.conductors[j].end(3 - k).device
+            if dv in near and key.get(dv): legs.setdefault(key[dv], []).append(j)
+        if legs: return min(legs, key=lambda s: (-len(set(legs[s])), min(legs[s]))), []
     return "", ids(near) if keys else []
 
 

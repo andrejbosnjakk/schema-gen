@@ -225,6 +225,24 @@ sub("Stall warning")
 head("Stall warning switch")
 w("Stall warning", "Stall warning switch", "pin 1", "EFIS", "J2, pin 11", "signal", 0.01, 22, 2.2)  # through the wing root pass-through WRT
 
+# ---------------------------------------------------------------- 1.3d: the review edition's planted cases (README.md)
+sub("Map light")
+head("Map light")
+fed("Map light", MAIN, "Breaker 'MAP LT' 3 A", 22, 0.5)
+w("Map light switch feed", "Breaker 'MAP LT' 3 A", "load side", "Switch 'MAP LT'", "pin 1", "14 V", 0.5, 22, 0.4)  # the switch has no sub-system
+w("Map light supply", "Switch 'MAP LT'", "pin 2", "Map light", "pin 1", "14 V", 0.5, 22, 0.8)
+w("Map light return", "Map light", "pin 2", GB, "stud", "GND", 0.5, 22, 0.8)
+w("Map light dimmer provision", "Map light", "pin 3", TL, "cockpit side, pin 5", "signal", 0.01, 22, 3.6)  # nothing on the tail side yet
+sub("Battery monitoring")
+head("Battery temperature sensor")
+w("Battery temperature", "Battery temperature sensor", "lead 1", "EFIS", "J2, pin 12", "signal", 0.01, 22, 0.9)  # no bus feeds it
+w("Battery temperature reference", "Battery temperature sensor", "lead 2", "EFIS", "J2, pin 13", "signal", 0.01, 22, 0.9)
+sub("Shared return (D129)")
+head("ELT")
+w("ELT chassis return", "ELT", "pin 3", "Tail ground splice", "splice", "GND", 0.05, 22, 0.3)  # two ELT legs on the splice: the trunk is the ELT's
+head("Cabin light")
+w("Cabin light dimmer link", "Cabin light", "pin 3", "Map light", "pin 4", "signal", 0.01, 22, 0.6)  # planted: two devices, two sub-systems
+
 # ---------------------------------------------------------------- Components tab (docs/subsystems.md): system, sub-system, zone per device
 # (device, component ID, explicit System, Sub-system, Zone columns); most rows give only the ID, which fills the rest
 DST = "EPS-DST-CPT"
@@ -282,6 +300,10 @@ COMPONENTS: list[tuple[str, str, str, str, str]] = [
     ("Breaker 'SPARE' 5 A", "", "", "", "CPT"),
     ("Panel light", "LGT-INT-CPT-PL-Panel light", "", "", ""),
     ("Stall warning switch", "AVI-DSP-WNG-SWS-Stall warning switch", "", "", ""),
+    ("Breaker 'MAP LT' 3 A", f"{DST}-CB19-Map light breaker", "", "", ""),
+    ("Map light", "LGT-INT-CPT-ML-Map light", "", "", ""),
+    ("Switch 'MAP LT'", "", "", "", "CPT"),     # a zone only: drawn in the sub-system that owns its wires (D130)
+    ("Battery temperature sensor", f"{DST}-BTS-Battery temperature sensor", "", "", ""),
 ]
 
 

@@ -639,7 +639,8 @@ def notes(lines: list[str], size: str = "A3") -> tuple[list[Prim], list[Text]]:
 
 def title_block(meta: dict[str, str], sheet: dict[str, Any]) -> tuple[list[Prim], list[Text]]:
     """The sheet frame and the title block (project, drawing title, scope, sheet n of m, revision, date, drawn by, source file).
-    meta: title, scope, project, revision, date, drawn_by, source (missing keys are left blank); sheet: n, of, size. A value or the title that does not fit
+    meta: title, scope, project, revision, date, drawn_by, source (missing keys are left blank); sheet: n, of, size, book: (page, pages) of a book
+    when the sheet says its page of the book too. A value or the title that does not fit
     its cell goes on to a second line; nothing is cut off."""
     a = areas(sheet["size"])
     B = _B({"model": ""}, 0, 0)
@@ -658,7 +659,8 @@ def title_block(meta: dict[str, str], sheet: dict[str, Any]) -> tuple[list[Prim]
     if text_w(title, SIZE_TITLE, True) <= 97: B.text(title, x + 1.5, y + 5, "left", "title", SIZE_TITLE)
     else:
         for i, t in enumerate(wrap_all(title, 97, SIZE, True)): B.text(t, x + 1.5, y + 3.0 + 4.0 * i, "left", "title", SIZE)
-    cell(100, 0, 40, "SHEET", f"{sheet['n']} of {sheet['of']}")
+    if sheet.get("book"): cell(100, 0, 40, "SHEET · PAGE", f"{sheet['n']} of {sheet['of']} · {sheet['book'][0]} of {sheet['book'][1]}")   # the review edition
+    else: cell(100, 0, 40, "SHEET", f"{sheet['n']} of {sheet['of']}")
     cell(0, 10, 55, "PROJECT", meta.get("project", ""))
     cell(55, 10, 85, "SCOPE", meta.get("scope", ""))
     cell(0, r2, 24, "REV", meta.get("revision", ""))

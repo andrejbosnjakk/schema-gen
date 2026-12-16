@@ -90,7 +90,7 @@
 <text x="310" y="129" font-size="3.436" text-anchor="middle" data-model="conductor:W069">to OAT probe, pin 2 (drawing</text>
 <text x="310" y="133.5" font-size="3.436" text-anchor="middle" data-model="conductor:W069">OAT-PROBE)</text>
 <g data-model="conductor:W007"><polygon points="70,150 73,145 142,145 145,150 142,155 73,155" fill="#fff" stroke="#000" stroke-width="0.35" stroke-linejoin="round"/></g>
-<text x="107.5" y="149" font-size="3.436" text-anchor="middle" data-model="conductor:W007">+ 19 more wires on BB-GROUND-BUS</text>
+<text x="107.5" y="149" font-size="3.436" text-anchor="middle" data-model="conductor:W007">+ 20 more wires on BB-GROUND-BUS</text>
 <text x="107.5" y="153.5" font-size="3.436" text-anchor="middle" data-model="conductor:W007">(drawing BB-GROUND-BUS)</text>
 <g data-model="conductor:W052"><polygon points="280,150 283,145 332,145 335,150 332,155 283,155" fill="#fff" stroke="#000" stroke-width="0.35" stroke-linejoin="round"/></g>
 <text x="307.5" y="149" font-size="3.436" text-anchor="middle" data-model="conductor:W052">to EFIS, J1, pin 2 (drawing</text>

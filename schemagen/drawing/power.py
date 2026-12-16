@@ -107,7 +107,9 @@ def _sheet(st: Any, sc: Elem, es: list[tuple[str, Elem]], root: str, nums: dict[
         if u in up or u == root: continue
         up.add(u); q.extend(sorted(adj[u]))
     own = [e for _, e in es]
-    if sib: pg = dict(pg, flags=[f for f in pg["flags"] if not (f["id"].startswith("cont:") and owner[f["at"]] == root and L._cid(f) in sib and f not in own)])
+    held = {a for w in pg["wires"] for a in (w["a"], w["b"])} | {f["at"] for f in pg["flags"] if f in own}
+    kept = lambda f: f["at"] not in held and sym.get(owner[f["at"]]) not in ("bus", "ground")  # noqa: E731   (a terminal drawn with nothing else on it)
+    if sib: pg = dict(pg, flags=[f for f in pg["flags"] if not (f["id"].startswith("cont:") and owner[f["at"]] == root and L._cid(f) in sib and f not in own and not kept(f))])  # noqa: E501
     gnd = lambda f: sym.get(owner[f["at"]]) == "ground" and owner[f["at"]] != root  # noqa: E731   (a ground bus reached from another root: its other returns
     pg = dict(pg, flags=[f for f in pg["flags"] if not (f["id"].startswith("cont:") and gnd(f) and f not in own)])  # are on its own sheets)
     return dict(pg, root=root, up=sorted(up))
@@ -161,9 +163,22 @@ def _split(st: Any, sc: Elem, g: list[tuple[str, Elem]], root: str, size: str) -
     return [(ranked[:n], root), *_split(st, sc, ranked[n:], root, size)]
 
 
+def _reach(sc: Elem, es: list[tuple[str, Elem]], root: str) -> tuple[list[tuple[str, Elem]], list[tuple[str, Elem]]]:
+    """The elements joined to the root through the others, and the rest: a power sheet's rows grow from its root, so what does not reach it
+    (parts no bus reaches, on the ground bus's sheet) goes on a sheet of its own."""
+    owner = {p["anchor"]: it["id"] for it in sc["items"] for b in it["blocks"] for p in b["pins"]}
+    ends = [{owner[x] for x in ((e["a"], e["b"]) if k == "w" else (e["at"],))} for k, e in es]
+    seen, grew = {root}, True
+    while grew:
+        grew = False
+        for s in ends:
+            if s & seen and not s <= seen: seen |= s; grew = True
+    return [ke for ke, s in zip(es, ends) if s & seen], [ke for ke, s in zip(es, ends) if not s & seen]
+
+
 def pages(st: Any, sc: Elem, size: str = "A3") -> list[Elem]:
     """The sheets of a distribution scope (see the module)."""
-    parts = [q for g, root in _groups(st, sc) for q in _split(st, sc, g, root, size)]
+    parts = [q for g0, root in _groups(st, sc) for g, r in zip(_reach(sc, g0, root) if root else (g0, []), (root, "")) if g for q in _split(st, sc, g, r, size)]
     nums: dict[str, list[int]] = defaultdict(list)
     for n, (es, _) in enumerate(parts, 1):
         for _, e in es: nums[L._cid(e)].append(n)

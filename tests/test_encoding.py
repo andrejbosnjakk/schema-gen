@@ -3,7 +3,7 @@ import ast
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-NOT_TEXT = {"tarfile", "zipfile", "webbrowser", "os"}  # X.open() that opens no text stream
+NOT_TEXT = {"tarfile", "zipfile", "webbrowser", "os", "pdfplumber"}  # X.open() that opens no text stream
 
 
 def _binary(call: ast.Call) -> bool:

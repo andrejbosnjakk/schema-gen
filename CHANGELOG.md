@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.3.0-beta2 (pre-release, branch dev/1.3): the review edition of the wiring manual
+
+- `schemagen draw <project> --manual --edition review` writes `wiring-manual-review.pdf`: cover with the source file's hash and
+  the scope line, how to read, zones, power distribution, sub-systems in `systems:` order, to be assigned, zone crossings and
+  open findings, bookmarked per part, chapter and sheet, every page numbered in its chapter and in the book (docs/subsystems.md).
+- No dangling terminals: `check-drawings` reports a terminal with no wire and no dashed lead. Fixed on the way: relay coils on a
+  distribution sheet lost their flag, a harness connector's two halves could be split over two strip sheets, parts that no bus
+  reaches were dropped from a distribution sheet.
+- Every off-sheet flag names a drawing: a flag to a splice, a harness or a hub falls back to the sub-system of the wires there;
+  a switch, relay or fuse of no sub-system is drawn with the sub-system owning most of its wires (D130).
+- The scene check compares a distribution sheet with what it is meant to show (it stops at the loads' sub-systems) and a
+  wire table row with its printed Wire ID.
+- The trunk to a shared splice (power or return) belongs to the sub-system with the most legs on it; ties: the first leg in the
+  wire list (D129). A wire straight between two devices of two sub-systems stays `owner-ambiguous`.
+- Example aircraft: map light circuit (W141-W145, a pin wired on one side only) and a battery temperature sensor (W146, W147), a second ELT return
+  (W148) and a dimmer link between two sub-systems (W149).
+
 ## 1.3.0-beta1 (pre-release, branch dev/1.3): sub-systems, disconnects and bundle labels
 
 A wiring diagram manual instead of a drawing per component (D120). Part A, the model:

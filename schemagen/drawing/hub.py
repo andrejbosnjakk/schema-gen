@@ -150,17 +150,19 @@ def _layout(sc: Elem, units: dict[str, Elem], cur: list[tuple[str, Elem]], flatw
 
 def _plan(sc: Elem, units: dict[str, Elem], size: str, flatw: dict[tuple[str, str, str], float], zone: float) -> list[tuple[list[tuple[str, Elem]], bool]]:
     """The rows in order cut into pages (rows, tall): each page is filled to the foot of the area (the wire table follows the strips, so no room is kept for it);
-    a last page left with only a few rows takes some from the one before, so that no sheet carries a lone wire."""
+    a last page left with only a few rows takes some from the one before, so that no sheet carries a lone wire. The rows of one harness pin (both halves) stay
+    on one page: a half drawn without its wire would be a terminal that leads nowhere."""
     ax, ay, aw, ah = areas(size)["area"]
     order = sorted(units, key=lambda k: (not _mine(sc, units[k]["item"]), _natural(k)))
-    seq = [(k, r) for k in order for r in units[k]["rows"]]
-    pgs: list[list[tuple[str, Elem]]] = [[]]
-    for item in seq:
-        cur = pgs[-1] + [item]
-        if pgs[-1] and _layout(sc, units, cur, flatw, zone, aw)[1] > ah: pgs.append([item])
-        else: pgs[-1] = cur
-    while len(pgs) > 1 and len(pgs[-1]) < LAST and len(pgs[-2]) > LAST: pgs[-1].insert(0, pgs[-2].pop())
-    return [(pg, _layout(sc, units, pg, flatw, zone, aw)[0]) for pg in pgs]
+    pin = lambda k: units[k]["kind"] == "block" and units[k]["item"]["symbol"] == "harness" and k != units[k]["item"]["id"]  # noqa: E731
+    seq = [g for k in order for g in ([[(k, r) for r in units[k]["rows"]]] if pin(k) else [[(k, r)] for r in units[k]["rows"]])]
+    pgs: list[list[list[tuple[str, Elem]]]] = [[]]
+    flat = lambda gs: [x for g in gs for x in g]  # noqa: E731
+    for g in seq:
+        if pgs[-1] and _layout(sc, units, flat(pgs[-1] + [g]), flatw, zone, aw)[1] > ah: pgs.append([g])
+        else: pgs[-1].append(g)
+    while len(pgs) > 1 and len(flat(pgs[-1])) < LAST and len(flat(pgs[-2])) - len(pgs[-2][-1]) >= LAST: pgs[-1].insert(0, pgs[-2].pop())
+    return [(flat(pg), _layout(sc, units, flat(pg), flatw, zone, aw)[0]) for pg in pgs]
 
 
 def pages(sc: Elem, size: str, where: I.Where) -> list[Elem]:

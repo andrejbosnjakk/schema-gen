@@ -12,7 +12,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "tools"))
-from check_licences import ALLOWED, npm_licences
+from check_licences import ALLOWED, npm_licences  # noqa: E402
 from check_licences import licence as meta_licence  # noqa: E402
 
 WORK = HERE / "build" / "work" / "schemagen"

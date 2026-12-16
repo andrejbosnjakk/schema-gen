@@ -938,3 +938,21 @@ may show again next launch. Replay from the help menu works at any time and reco
 - Why: the owner (09-12) declared the firewall grommets and the tail run as pass-throughs and the middle and back cabin as one
   open space; on the real project they cover all 51 raw zone crossings. One bundle per pass-through, rather than the start
   zone's, keeps a wire's bundle independent of which end the sheet lists first.
+
+## D129. The trunk to a shared splice belongs to the sub-system with the most legs on it
+- Choice: a power or return wire whose nearest devices are all on one side, behind a splice they share, and in several
+  sub-systems (rule 7 of the owner) goes to the sub-system with the most legs on that splice; a tie goes to the sub-system
+  whose leg comes first in the wire list. A wire straight between two devices of two sub-systems stays `owner-ambiguous`.
+- Why: a trunk to a shared splice is one wire in one bundle; leaving it without an owner put a `TBD` in its Wire ID and
+  the wire on no sub-system's sheet. The majority is the sub-system that needs the trunk most; wire-list order makes ties
+  repeatable (1.3d, part D). On the real project it settles the supply trunk of a shared sensor splice; the ten that stay
+  are direct wires between devices and two sensor returns that reach the splice through a harness connector.
+
+## D130. A switch, relay, fuse or breaker of no sub-system is drawn in the sub-system that owns most of its wires
+- Choice: in the wiring manual, a switch, relay, fuse, breaker or terminator with no sub-system and no bus feed (`power`) is a member
+  of the sub-system that owns most of its wires (ties: the first key); a flag to it names that drawing. A flag whose far end is in no
+  sub-system at all (a harness pin, a splice, a hub) names the drawing of the wire it goes on in; a wire of no owner leads to
+  `unassigned`. Applied to the drawings only: the component stays unassigned in the model and the rules.
+- Why: the team's component list leaves most panel switches without a sub-system (10 on the real project). They were drawn in no
+  chapter with all their wires, so a flag such as "to POWERTRAIN switch, pin 5" led to no sheet that shows pin 5 (1.3d, part A:
+  every flag must name a sheet that exists and draws the wire).

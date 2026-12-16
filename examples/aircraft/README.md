@@ -28,7 +28,7 @@ two-seat electric aircraft; every name, value and part here is made up.
 | sensors | throttle position, motor and coolant temperature, outside air temperature |
 | CAN | one bus, EFIS to motor controller and BMS through the firewall, terminated at the panel and in the motor bay; its segments belong to three sub-systems (AVI-DSP, PRP-MCU, EPS-BMS) |
 
-Counts: 139 conductors, 81 components (37 devices, sources and controllers, 20 breakers, 1 fuse, 8 switches, 1 relay, 5 buses,
+Counts: 149 conductors, 86 components (36 devices, sources, controllers and terminators, 21 breakers, 1 fuse, 10 switches, 1 relay, 5 buses,
 9 splices, 3 harness connectors).
 
 ## The three deliberate mistakes
@@ -50,7 +50,8 @@ Each new rule of docs/subsystems.md fires on its case below and nowhere else (`t
 |---|---|---|
 | `component-unassigned` | the OAT probe's ID has `???` for its zone | |
 | `component-id-mismatch` | the coolant temperature sensor's Sub-system column says MCU, its ID says CLG (the column is used) | |
-| `owner-ambiguous` | `W132`, `W133`: the tail ground run from the shared splice serves the trim servo (FLT-TRM) and the ELT (EMG-ELT) | `wire-id-provisional` (no sub-system) |
+| `owner-ambiguous` | `W149`: the cabin light's dimmer link goes straight to the map light, CAB-CMF to LGT-INT | `wire-id-provisional` (no sub-system) |
+| shared splice trunk (D129) | `W132`, `W133`: the tail ground run from the shared splice serves the trim servo (FLT-TRM, one leg) and the ELT (EMG-ELT, two legs with `W148`): it is the ELT's | without `W148` the tie goes to the trim servo, whose leg comes first |
 | `zone-crossing` | `W134`: the fire detector in the motor bay is wired straight to the EFIS, through the firewall without a connector | `wire-id-provisional` (no bundle) |
 | `disconnect-zone-mismatch` | the coolant pump's ID puts it in the cockpit, but it is wired on the firewall connector's motor side | `zone-crossing` on its two wires `W094`, `W095` |
 | `wire-id-provisional` | `W128`: the ELT remote wire's gauge is `TBD` | `gauge-tbd`, `gauge-change` at X-TL pin 4 |
@@ -59,5 +60,18 @@ Each new rule of docs/subsystems.md fires on its case below and nowhere else (`t
 
 | power distribution (D126) | the panel bus strip on the main bus (`W135`), linked to its `PANEL LT` breaker and a `SPARE` breaker with no load (`W136`, `W137`, gauge `bus strip`); the panel light behind `PANEL LT` (`W138`) is LGT-INT | the feeders, strip links and bus-to-breaker wires all belong to EPS-DST, the bus's sub-system |
 | pass-through (D128) | `W140`: the stall warning switch in the wing is wired straight to the EFIS through `WRT`, the wing root grommet declared in `pass_throughs:` | no `zone-crossing`; bundle `WRT`; the drawing marks the crossing |
+
+## The 1.3d planted cases (the wiring manual's review edition)
+
+`tests/test_manual.py`: every sheet of the manual says what the model says, no terminal is drawn with nothing on it, every flag
+names a sheet that draws its wire.
+
+| case | what it shows |
+|---|---|
+| `W142`, `W143`: the map light switch `MAP LT` has a zone only, no sub-system | D130: it is drawn in LGT-INT, which owns both its wires, so the flag on the breaker's sheet leads to a sheet that has the switch |
+| `W145`: a map light dimmer provision wired to `X-TL` pin 5 on the cockpit side only | `open-end` (error); the tail half's pin 5 is drawn spare |
+| `W146`, `W147`: a battery temperature sensor of EPS-DST wired to the EFIS only | no bus reaches it: on the distribution drawing it gets a sheet of its own |
+| the battery contactor's coil, wired on another sheet of EPS-DST than its contacts | a continuation flag on each coil terminal |
+| the `SPARE` breaker (1.3b) | its load side has no wire and is drawn without one |
 
 The ELT antenna coax (`W131`) is `RG-400`, a named cable type: `labels.gauge_codes` turns it into `RG400` in its Wire ID.

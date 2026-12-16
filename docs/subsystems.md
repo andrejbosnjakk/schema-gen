@@ -125,6 +125,8 @@ has the sub-system in its resolved `power` field.
 5. power and returns (not signal): drop sources when a load or a returning device is left;
 6. keep the nearest candidates (fewest conductors from this one: a leg from a device to a shared splice is that
    device's); all in one sub-system: that one;
+6a. power and returns whose nearest candidates are all on one side, behind a shared splice (the trunk to it): the
+   sub-system with the most legs on the splice; ties: the one whose leg comes first in the wire list (D129);
 7. still more than one sub-system: no owner, rule `owner-ambiguous` listing the candidates.
 
 **Zone of an end**: a harness half's zone; a splice's zone (Components tab, else the zone most of the terminals
@@ -180,3 +182,17 @@ undo the change.
 
 - `subsystem:<key>`: the components whose `key` is `<key>` drawn in full, every conductor whose `owner` is `<key>`.
 - `bundle:<id>`: every conductor whose `bundle_id` is `<id>`, its end connectors and disconnect halves.
+
+## The review edition (1.3d)
+
+`schemagen draw <project> --manual --edition review` writes `wiring-manual-review.pdf`, the manual as one book for a design
+review: cover (project, revision, date, wire list name and sha256, the scope line from `manual: {scope: ...}` in
+schemagen.yml), how to read, the zone map with the disconnect and pass-through table, power distribution (the sub-systems that
+feed a bus), the other sub-systems in `systems:` order, "To be assigned" (only the unowned components and wires, one line each
+saying why, then their drawing), zone crossings (left out when there are none) and the open findings (errors, plus
+`gauge-protection`, `gauge-tbd` on a gauge that is blank or TBD, `component-unassigned` and `owner-ambiguous`). PDF bookmarks per
+part, per chapter and per sheet; every title block reads `n of N · p of P`, the sheet of its chapter and the page of the
+book. The normal manual is unchanged.
+
+A switch, relay, fuse, breaker or terminator with no sub-system and no power is drawn in the sub-system that owns most of
+its wires (D130). `schemagen check-drawings` reports a terminal with neither a wire nor a dashed lead (`dangling`).
