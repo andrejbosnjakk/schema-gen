@@ -78,12 +78,12 @@ interface Issue { k: number; rule: string; severity: "error" | "warning" | "info
 
 ## Cards (popup)
 
+Read-only since 1.3e (D131): a card shows a component or wire and names its rows in the wire sheet; changes are made there.
+
 | method | path | returns |
 |---|---|---|
 | GET | `/api/card/component/{id}` | `{id, name, kind, location, rating_A, connectors: [{id, pins: [{pin, pin_name, wire, wire_label, wire_name, name, other, gauge}]}], issues: Issue[], sim?: OverlayItem}` |
 | GET | `/api/card/wire/{id}` | `{id, label, name, from, to, gauge, voltage, current, length, colour, hex, harness, protection, status, notes, issues: Issue[], sim?: OverlayItem}` |
-| POST | `/api/component/{id}` | body `{name?, kind?, rating_A?}` → `Workspace`; stored as a change set. A new `rating_A` also renames the component when its name contains the old rating as "<old> A" ("Breaker 'XPDR' 15 A" becomes "... 10 A"), in the same change set |
-| POST | `/api/wire/{id}` | body `{label?, name?, gauge?, current?, notes?}` → `Workspace`; stored as a change set |
 | POST | `/api/positions` | body `{positions: {id: [x, y]}}` → `{ok}`; stored in `<project>/layout.json` (view state, not wire data) |
 
 Pin rows: `pin` is the pin number, or the sheet's text when there is none ("red lead", "line stud"); `pin_name` the pin's name from part

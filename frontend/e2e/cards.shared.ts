@@ -14,7 +14,7 @@ export function cardTests(open: (p: Page) => Promise<void>, kind: string) {
     for (let prev = "", i = 0; i < 20; i++) { const v = await viewport(page); if (v === prev && v !== "transform: translate(0px, 0px) scale(1);") break; prev = v ?? ""; await page.waitForTimeout(300); }   // fit-to-screen has settled
   });
 
-  test(`${kind}: a component card opens, edits and saves; the diagram updates in place`, async ({ page }) => {
+  test(`${kind}: a component card opens read-only; its footer names the rows to edit in the wire sheet`, async ({ page }) => {
     const events: string[] = [];
     await page.exposeFunction("seen", (a: string) => events.push(a));
     await page.evaluate(() => window.addEventListener("schemagen:action", (e) => (window as unknown as { seen: (a: string) => void }).seen((e as CustomEvent).detail.action)));
@@ -27,14 +27,12 @@ export function cardTests(open: (p: Page) => Promise<void>, kind: string) {
     await expect(dlg.locator(".kind-chip")).toContainText("breaker");
     await expect(dlg.locator(".pin").first()).toBeVisible();   // pins, with the skeleton gone
     await expect(dlg.locator(".card-issues li").first()).toBeVisible();
-    await expect(dlg.getByLabel("Name")).toHaveCount(0);        // read first: the fields come with Edit
-    await dlg.getByRole("button", { name: "Edit" }).click();
-    await expect(dlg.getByLabel("Rating (A)")).toHaveValue("15");
-    const name = dlg.getByLabel("Name");
-    await name.fill("Transponder breaker");
-    await dlg.getByRole("button", { name: "Save" }).click();
+    await expect(dlg.locator("input, select, textarea")).toHaveCount(0);   // read-only (D131): no fields, no Edit, no Save
+    for (const b of ["Edit", "Save", "Reset"]) await expect(dlg.getByRole("button", { name: b, exact: true })).toHaveCount(0);
+    await expect(dlg.locator("footer .sheet-rows")).toContainText(/^Edit in your wire sheet: rows? \S/);
+    await expect(dlg.locator("footer").getByRole("button", { name: "Wiring diagram" })).toBeVisible();
+    await page.keyboard.press("Escape");
     await expect(dlg).toHaveCount(0);
-    await expect(node(page, "CB-XPDR").locator(".card-name")).toHaveText("Transponder breaker");
     await page.waitForTimeout(400);
     expect(await viewport(page)).toBe(view0);                  // zoom and pan stay
     expect(await node(page, "CB-XPDR").boundingBox()).toEqual(box0);  // and the card does not move
@@ -66,7 +64,7 @@ export function cardTests(open: (p: Page) => Promise<void>, kind: string) {
     await expect(dlg).toHaveCount(1);
   });
 
-  test(`${kind}: a wire row opens the wire card; fields save`, async ({ page }) => {
+  test(`${kind}: a wire row opens the wire card, read-only, with its row in the wire sheet`, async ({ page }) => {
     const row = page.locator("[role=row][data-id]").nth(2);
     const id = await row.getAttribute("data-id");
     await row.locator(".link").click();   // the label opens the card (the row itself only selects)
@@ -74,12 +72,9 @@ export function cardTests(open: (p: Page) => Promise<void>, kind: string) {
     await expect(dlg.locator(".meta")).toContainText("Gauge");
     await expect(dlg.getByLabel("Gauge")).toHaveCount(0);
     await expect(dlg.locator(".kind-chip")).toHaveText("wire");
-    await dlg.getByRole("button", { name: "Edit" }).click();
-    await dlg.getByLabel("Notes").fill("checked on the bench");
-    await dlg.getByRole("button", { name: "Save" }).click();
-    await expect(dlg).toHaveCount(0);
-    await row.locator(".link").click();
-    await expect(page.getByRole("dialog").locator(".meta")).toContainText("checked on the bench");
+    await expect(dlg.getByRole("button", { name: "Edit", exact: true })).toHaveCount(0);
+    const label = (await row.locator(".link").textContent())!.trim();
+    await expect(dlg.locator("footer .sheet-rows")).toHaveText(`Edit in your wire sheet: row ${label}`);
     await page.keyboard.press("Escape");
     await expect(page.locator(`[role=row][data-id="${id}"] .link`)).toBeFocused();   // focus is back where it was
   });
@@ -128,22 +123,6 @@ export function cardTests(open: (p: Page) => Promise<void>, kind: string) {
     await expect(sum).toHaveCount(0);
     await expect(page.locator(".v-badge")).toHaveCount(0);
     expect(events).toEqual(expect.arrayContaining(["simulate-done", "simulate-clear"]));
-  });
-
-  test(`${kind}: after an edit the overlay is marked out of date until simulating again`, async ({ page }) => {
-    await page.locator("[data-tour=simulate]").click();
-    const sum = page.getByRole("region", { name: "Simulation results" });
-    await expect(sum).toBeVisible({ timeout: 30_000 });
-    await expect(sum).not.toContainText("out of date");
-    await page.locator("[role=row][data-id]").nth(1).locator(".link").click();
-    await page.getByRole("dialog").getByRole("button", { name: "Edit" }).click();
-    await page.getByRole("dialog").getByLabel("Notes").fill("edited after simulating");
-    await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
-    await expect(sum).toContainText("Results are out of date, simulate again");
-    await expect(page.locator(".flow.stale")).toHaveCount(1);
-    await page.locator("[data-tour=simulate]").click();
-    await expect(sum).not.toContainText("out of date", { timeout: 30_000 });
-    await expect(page.locator(".flow.stale")).toHaveCount(0);
   });
 
   test(`${kind}: + Source on the cabin bus makes its problem disappear`, async ({ page }) => {

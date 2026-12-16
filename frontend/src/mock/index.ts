@@ -271,14 +271,6 @@ export function install(q: URLSearchParams) {
       return ok({ id, name: n.name, kind: n.kind, location: n.zone, rating_A: /(\d+(?:\.\d+)?) A/.exec(n.name) && /breaker|fuse/.test(n.kind) ? Number(/(\d+(?:\.\d+)?) A/.exec(n.name)![1]) : null,
         connectors: pins.length > 12 ? [{ id: "Firewall side", pins: pins.slice(0, Math.ceil(pins.length / 2)) }, { id: "Cabin side", pins: pins.slice(Math.ceil(pins.length / 2)) }] : pins.length ? [{ id: "J1", pins }] : [], issues: ws.issues.filter((i) => i.objects.some((o) => o === `component:${id}` || o === `protective:${id}` || o.startsWith(`pin:${id}/`))), ...(sim ? { sim } : {}) }, 200);
     }
-    const edit = /^\/api\/(component|wire)\/(.+)$/.exec(path);
-    if (edit && method === "POST" && ws) {
-      const id = decodeURIComponent(edit[2]), b = body as Record<string, unknown>;
-      if (edit[1] === "wire") { const w = ws.conductors.find((x) => x.id === id); if (w) Object.assign(w, b); }
-      else { const n = ws.components.find((x) => x.id === id); if (n) { if (typeof b.name === "string") n.name = b.name; if (typeof b.kind === "string") n.kind = b.kind;
-        if (typeof b.rating_A === "number") n.name = n.name.replace(/\d+(?:\.\d+)? A/, `${b.rating_A} A`); } }
-      return ok(structuredClone(ws), 150);
-    }
     if (path === "/api/sources" && method === "POST" && ws) {
       const b = body as { attach: string; type: string; nominal_V: number; r_int_ohm?: number; i_limit_A?: number; capacity_Ah?: number; name?: string };
       const id = `SRC-${ws.sources.length + 1}`, nm = b.name || `${{ battery: "Battery", dcdc: "DC/DC", bench: "Bench supply" }[b.type] ?? "Source"} ${b.nominal_V} V`;

@@ -46,7 +46,8 @@ def test_overlay_and_rule_say_the_same_thing(ac):  # noqa: F811
     group = next(g for g in o["summary"]["groups"] if "conductor:W045" in g["objects"])
     assert issue["title"] == group["title"] == "W045 is too thin for the 10 A LANDING LT breaker"
     # the framing follows the sheet's current, not the simulated one: a listed 10 A on the 20 AWG transponder wire makes it too thin
-    w = c.post("/api/wire/W058", json={"current": 10}).json()
+    c.post("/api/edit", json={"edits": [{"id": "W058", "field": "amps", "value": 10}]})
+    w = c.get("/api/workspace").json()
     assert next(i for i in w["issues"] if "conductor:W058" in i["objects"])["title"] == "W058 is too thin for the 15 A XPDR breaker"
     o = c.post("/api/simulate", json={}).json()
     assert next(g for g in o["summary"]["groups"] if "conductor:W058" in g["objects"])["title"] == "W058 is too thin for the 15 A XPDR breaker"

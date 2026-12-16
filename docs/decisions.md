@@ -956,3 +956,13 @@ may show again next launch. Replay from the help menu works at any time and reco
 - Why: the team's component list leaves most panel switches without a sub-system (10 on the real project). They were drawn in no
   chapter with all their wires, so a flag such as "to POWERTRAIN switch, pin 5" led to no sheet that shows pin 5 (1.3d, part A:
   every flag must name a sheet that exists and draws the wire).
+
+## D131. Cards are read-only; the wire sheet is where a change is made
+- Choice: the component, wire and connection cards show and do not edit. Their footer names the rows to change ("Edit in your wire
+  sheet: row L73"; a component lists the labels of its wires' rows). `POST /api/component/{id}` and `POST /api/wire/{id}` are gone,
+  with their tests and the app's edit fields. A source added with + Source stays removable on its card: it lives only in the app.
+  The change-set ops (`component`, `set`) stay, so change sets saved by earlier versions still apply, and `/api/edit` stays for
+  scripts.
+- Why: the wire sheet is the team's source of truth and is shared outside the app. An edit made in a card lived only in the app's
+  change sets: the sheet and the drawings sent for review could disagree with what the app showed, and nobody else saw the change.
+  The owner asked for a simpler app (1.3e, part C); pointing at the row keeps one place to edit.

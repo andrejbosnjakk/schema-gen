@@ -178,3 +178,5 @@ button.dw-at { cursor: pointer; } button.dw-at:hover { border-color: var(--accen
 .cat-chip.none { background: none; border: 1px dashed var(--text-3); }
 .card-places { display: flex; flex-wrap: wrap; gap: 4px var(--s2); margin: 0; }
 .card-place { display: inline-flex; align-items: center; gap: 6px; }
+.sheet-rows { min-width: 0; color: var(--text-2); font-size: var(--fs-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sheet-rows strong { color: var(--text); font-weight: var(--fw-med); }

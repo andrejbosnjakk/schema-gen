@@ -87,13 +87,8 @@ def test_bad_bodies_and_ids(ac):
     c, _ = ac
     err(c.get("/api/card/component/NOPE"), "not-found")
     err(c.get("/api/card/wire/NOPE"), "not-found")
-    err(c.post("/api/component/NOPE", json={"name": "x"}), "not-found")
-    err(c.post("/api/wire/NOPE", json={"label": "x"}), "not-found")
-    err(c.post("/api/wire/W045", json={"bogus": 1}), "bad-request")
-    err(c.post("/api/wire/W045", json={"current": "lots"}), "bad-request")
-    err(c.post("/api/wire/W045", content=b"{not json", headers={"content-type": "application/json"}), "bad-request")
-    err(c.post("/api/wire/W045", json=[1, 2]), "bad-request")
-    err(c.post("/api/component/CB-XPDR", json={"rating_A": -3}), "bad-request")
+    err(c.post("/api/simulate", content=b"{not json", headers={"content-type": "application/json"}), "bad-request")
+    err(c.post("/api/simulate", json={"bogus": 1}), "bad-request")
     err(c.post("/api/positions", json={"positions": [1]}), "bad-request")
     err(c.post("/api/positions", json={"positions": {"CB-XPDR": ["a", 1]}}), "bad-request")
     err(c.post("/api/sources", json={"attach": "NOPE", "nominal_V": 14}), "not-found")
@@ -158,16 +153,12 @@ def test_cards(ac):
     assert w["id"] == "W045" and w["issues"] and w["from"] and w["to"]
 
 
-def test_edits_are_change_sets(ac):
+def test_cards_are_read_only(ac):
+    """D131: the cards show; the wire sheet is where a change is made. The card-edit endpoints are gone."""
     c, d = ac
-    before = (d / "wires.xlsx").read_bytes()
-    w = c.post("/api/wire/W045", json={"gauge": "18", "notes": "fixed in the app"}).json()
-    assert (d / "wires.xlsx").read_bytes() == before and (d / "changes").is_dir()
-    assert next(x for x in w["conductors"] if x["id"] == "W045")["gauge"].startswith("18")
-    assert not [i for i in w["issues"] if i["rule"] == "gauge-protection" and "conductor:W045" in i["objects"]]
-    w = c.post("/api/component/CB-XPDR", json={"rating_A": 5}).json()
-    assert not [i for i in w["issues"] if i["rule"] == "gauge-protection" and "protective:CB-XPDR" in i["objects"]]
-    assert c.get("/api/card/component/CB-XPDR").json()["rating_A"] == 5
+    for path, body in (("/api/component/CB-XPDR", {"rating_A": 5}), ("/api/wire/W045", {"gauge": "18"})):
+        assert c.post(path, json=body).status_code in (404, 405)
+    assert not (d / "changes").exists()
 
 
 # ---------------------------------------------------------------- simulate and sources

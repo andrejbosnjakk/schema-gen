@@ -7,7 +7,6 @@ Edits are stored as change sets in <project>/changes/ (git-friendly; undo remove
 """
 from __future__ import annotations
 
-import re
 import subprocess
 import threading
 import webbrowser
@@ -269,7 +268,6 @@ class State:
 
 
 SEV = {"error": 0, "warning": 1, "info": 2}
-WIRE_FIELDS = {"label": "label", "name": "name", "gauge": "awg", "current": "amps", "notes": "notes"}
 SOURCE_TYPES = ("battery", "dcdc", "bench")
 OPEN_PATHS = ("/api/health", "/api/session", "/api/settings", "/api/open", "/api/import", "/api/close", "/api/recent/remove")
 
@@ -429,7 +427,7 @@ def create_app(project: str | Path | None = None, background: bool = False) -> F
         userdata.save_project_view(st.cfg.root, **b)
         return ws.view(st)
 
-    # ---------------------------------------------------------------- 1.0: cards and edits
+    # ---------------------------------------------------------------- 1.0: cards (read-only since 1.3e, D131)
     @app.get("/api/card/component/{cid:path}")
     def card_component(cid: str) -> dict[str, Any]:
         out = ws.component_card(cur(), cid)
@@ -453,55 +451,6 @@ def create_app(project: str | Path | None = None, background: bool = False) -> F
         out = ws.wire_card(cur(), wid)
         if out is None: raise AppError("not-found", f"There is no wire {wid}.")
         return out
-
-    @app.post("/api/component/{cid:path}")
-    def edit_component(cid: str, body: dict[str, Any] = Body(...)) -> dict[str, Any]:  # noqa: B008
-        st = cur()
-        b = _keys(body, {"name", "kind", "rating_A"})
-        c = st.ctx.comp_by_id.get(cid)
-        if c is None: raise AppError("not-found", f"There is no component {cid}.")
-        from ..core.model import KINDS
-        pd = next((p for p in st.m.protective_devices if p.id == cid), None)
-        ops = []
-        if "name" in b:
-            if not isinstance(b["name"], str) or not b["name"].strip(): raise AppError("bad-request", "The name cannot be empty.")
-            if b["name"].strip() != c.name: ops.append(ch.Op(op="component", id=cid, field="name", old=c.name, new=b["name"].strip(), row={"device": c.raw}))
-        kind = c.kind
-        if "kind" in b:
-            if b["kind"] not in KINDS or b["kind"] == "harness":
-                raise AppError("bad-request", f"kind must be one of {', '.join(k for k in KINDS if k != 'harness')}.")
-            if c.kind == "harness": raise AppError("bad-request", f"{cid} is a harness connector; its kind comes from the project settings.")
-            kind = b["kind"]
-            if kind != c.kind: ops.append(ch.Op(op="component", id=cid, field="kind", old=c.kind, new=kind, row={"device": c.raw}))
-        if "rating_A" in b:
-            r = _num(b["rating_A"], "rating_A")
-            if kind not in ("breaker", "fuse"): raise AppError("bad-request", f"{cid} is not a breaker or fuse, so it has no rating.")
-            if r != (pd.rating_a if pd else None):
-                ops.append(ch.Op(op="component", id=cid, field="rating_A", old=pd.rating_a if pd else None, new=r))
-                if pd and pd.rating_a and r:  # the sheet keeps the rating in the name ("Breaker 'XPDR' 15 A"): rename in the same change set
-                    named = next((o for o in ops if o.field == "name"), None)
-                    base = named.new if named else c.name
-                    renamed = re.sub(rf"(?<![\d.]){re.escape(f'{pd.rating_a:g}')}(\s*)A(?![A-Za-z])", lambda m: f"{r:g}{m[1]}A", base)
-                    if renamed != base:
-                        if named: named.new = renamed
-                        else: ops.append(ch.Op(op="component", id=cid, field="name", old=c.name, new=renamed, row={"device": c.raw}))
-        if ops: st.save(ch.new_set(f"edit {cid} in the app", ops, author="app", slug="app-component"))
-        return ws.workspace(st)
-
-    @app.post("/api/wire/{wid:path}")
-    def edit_wire(wid: str, body: dict[str, Any] = Body(...)) -> dict[str, Any]:  # noqa: B008
-        st = cur()
-        b = _keys(body, set(WIRE_FIELDS))
-        r = next((x for x in st.L.records if text_of(x.data.get("id")) == wid), None)
-        if r is None: raise AppError("not-found", f"There is no wire {wid}.")
-        if "current" in b: b["current"] = _num(b["current"], "current", positive=False)
-        if "gauge" in b and not isinstance(b["gauge"], (str, int)): raise AppError("bad-request", "gauge must be text such as 20 or 20 AWG.")
-        ops = []
-        for k, v in b.items():
-            f, new = WIRE_FIELDS[k], "" if v is None else v
-            if text_of(new) != text_of(r.data.get(f)): ops.append(ch.Op(op="set", id=wid, field=f, old=text_of(r.data.get(f)), new=new))
-        if ops: st.save(ch.new_set(f"edit {wid} in the app", ops, author="app", slug="app-edit"))
-        return ws.workspace(st)
 
     @app.post("/api/positions")
     def positions(body: dict[str, Any] = Body(...)) -> dict[str, Any]:  # noqa: B008

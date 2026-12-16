@@ -1,5 +1,4 @@
 """Fixes from the product review of the 1.0 app (decisions D96-D104): a user's own sheet, import, export, cards, session."""
-import json
 import os
 import shutil
 from pathlib import Path
@@ -92,20 +91,6 @@ def test_card_rows_have_display_text(ac):  # noqa: F811
     assert line["wire_name"] and line["pin_name"] == ""
     kb = [p for con in c.get("/api/card/component/K-BATTERY-CONTACTOR").json()["connectors"] for p in con["pins"]]
     assert any(p["other"] == "Breaker 'BATTERY' 30 A LINE" for p in kb)  # no code in brackets
-
-
-def test_rating_edit_renames_in_the_same_change_set(ac):  # noqa: F811
-    c, d = ac
-    w = c.post("/api/component/CB-XPDR", json={"rating_A": 3}).json()
-    assert next(n for n in w["components"] if n["id"] == "CB-XPDR")["name"] == "Breaker 'XPDR' 3 A"
-    files = sorted((d / "changes").glob("*.json"))
-    assert len(files) == 1
-    ops = json.loads(files[0].read_text(encoding="utf-8"))["ops"]
-    assert {(o["field"], o["old"], o["new"]) for o in ops} == {("rating_A", 15.0, 3.0), ("name", "Breaker 'XPDR' 15 A", "Breaker 'XPDR' 3 A")}
-    assert c.get("/api/card/component/CB-XPDR").json()["rating_A"] == 3
-    c.post("/api/component/CB-XPDR", json={"name": "Transponder breaker"})  # a name without the rating is left alone
-    c.post("/api/component/CB-XPDR", json={"rating_A": 5})
-    assert next(n for n in c.get("/api/workspace").json()["components"] if n["id"] == "CB-XPDR")["name"] == "Transponder breaker"
 
 
 def test_close_session_and_recent(empty, home, tmp_path):  # noqa: F811

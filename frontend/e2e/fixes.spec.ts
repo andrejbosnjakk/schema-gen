@@ -203,9 +203,8 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) for (const t of ["light", "dar
     await expect(dlg.locator(".dw-row .dw-wire").first()).toBeVisible(); // the run: pin, wire, where it lands
     await expect(dlg.locator(".dw-row .dw-at").first()).toBeVisible();
     await expect(dlg.locator(".pin-sub").first()).toBeVisible();
-    await expect(dlg.getByRole("button", { name: "Edit" })).toBeVisible();
-    await expect(dlg.getByRole("button", { name: "Save", exact: true })).toHaveCount(0);
-    await expect(dlg.getByLabel("Name")).toHaveCount(0);
+    await expect(dlg.locator("footer .sheet-rows")).toContainText("Edit in your wire sheet");   // read-only (D131)
+    await expect(dlg.getByRole("button", { name: "Edit", exact: true })).toHaveCount(0);
     // header, then issues (when there are any), then the table
     const order = await dlg.evaluate((d) => ["header", ".card-kind", ".card-issues", ".pin-table"].map((s) => d.querySelector(s)?.getBoundingClientRect().top ?? -1));
     expect(order.filter((y) => y >= 0)).toEqual([...order.filter((y) => y >= 0)].sort((a, c) => a - c));
@@ -216,13 +215,6 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) for (const t of ["light", "dar
     expect(cut).toBe(0);
     expect(await dlg.evaluate((d) => d.scrollWidth <= d.clientWidth && document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await shot(page, `card-xfw-${w}-${t}`);
-    await dlg.getByRole("button", { name: "Edit" }).click();            // the fields appear in place; Cancel and Save only now
-    await expect(dlg.getByLabel("Name")).toBeVisible();
-    await expect(dlg.getByRole("button", { name: "Cancel" })).toBeVisible();
-    await expect(dlg.getByRole("button", { name: "Edit" })).toHaveCount(0);
-    await shot(page, `card-xfw-edit-${w}-${t}`);
-    await dlg.getByRole("button", { name: "Cancel" }).click();
-    await expect(dlg.getByLabel("Name")).toHaveCount(0);
     await page.keyboard.press("Escape");
     await node(page, "CB-XPDR").click({ force: true });                 // a breaker (2 pins)
     await expect(page.getByRole("dialog").locator(".pin").first()).toBeVisible();
@@ -236,7 +228,7 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) for (const t of ["light", "dar
     await page.locator("[role=row][data-id=W045]").locator(".link").click();   // a wire: facts first
     const wd = page.getByRole("dialog");
     await expect(wd.locator(".meta")).toContainText("Gauge");
-    await expect(wd.getByRole("button", { name: "Edit" })).toBeVisible();
+    await expect(wd.locator("footer .sheet-rows")).toHaveText("Edit in your wire sheet: row W045");
     await shot(page, `card-wire-${w}-${t}`);
   });
 }
