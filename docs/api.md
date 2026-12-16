@@ -121,29 +121,44 @@ count ("6 wires"), or the wire's own label when it is a single wire.
 
 | method | path | body | returns |
 |---|---|---|---|
-| POST | `/api/simulate` | `{}` | `Overlay` |
+| POST | `/api/simulate` | `{batteries?: boolean, set?: {id: "on" \| "off"}}` | `Overlay` or `{need_source: NeedSource}` |
 
-Runs the DC operating point with sources and loads inferred where part data is missing (and the app-added sources). A switch or
-relay without part data is taken as closed (its two power terminals joined; with any other number of terminals it stays open), and
-each such assumption is listed in `assumptions` in words ("Battery contactor (relay): no part data, so it is taken as closed (assumed)").
-A part's data or a scenario state wins over the assumption.
+First a pre-flight (`sim/preflight.py`, 1.3e) finds the sources the simulation may use: a battery with part data (a voltage), a
+source added in the app, and a DC/DC converter whose input a usable source powers (so a converter fed from outside the wire sheet is
+never a source on its own). With none, the answer is `need_source` and nothing is simulated; the app shows the dialog "Nothing can
+power this system yet" with `reason`, one sentence. `batteries: true` ("Use the batteries in the sheet") also uses the batteries the
+sheet only names, at the voltage of their name or wires; the result then has `assumed: true` and the text says so. `set` gives switch
+and relay positions ("on" closes, "off" opens; a switch without part data and with more than two power terminals closes pole by
+pole, its terminals grouped by the voltage of their wires).
+
+Then the DC operating point with loads inferred where part data is missing. A switch or relay without part data is taken as closed
+(its two power terminals joined; with any other number of terminals it stays open), and each such assumption is listed in
+`assumptions` in words ("Battery contactor (relay): no part data, so it is taken as closed (assumed)"). A part's data, a scenario
+state or `set` wins over the assumption.
 
 ```ts
+interface NeedSource { title: string; reason: string; batteries: string[]; suggest: string[] }   // suggest: the sheet's batteries and the buses, for + Source
 interface Overlay {
-  ok: boolean;                   // false while any bus that has loads is unpowered, or any error item exists
-  summary: {problems: number; trips: number; unpowered: number; text: string;   // text e.g. "3 problems, 0 trips, 1 unpowered bus"
-            groups: {title: string; objects: string[]; status: "ok" | "warn" | "error"}[]};  // one per root cause; problems = groups.length
+  ok: boolean;                   // false while any error item exists
+  summary: {problems: number; trips: number; unpowered: number; off: number; text: string;   // unpowered: buses; off: parts no source reaches
+            groups: {title: string; objects: string[]; status: "ok" | "warn" | "error" | "off"}[]};  // one per root cause; problems = the non-off groups
   buses: {id: string; voltage_V: number; nominal_V: number | null; powered: boolean}[];
   breakers: {id: string; current_A: number; rating_A: number | null; loading: number | null; trips: boolean}[];
   items: Record<string, OverlayItem>;   // key "component:ID" or "conductor:ID"; only objects with something to say
   assumptions: string[];
+  sources: {id: string; name: string; volts: number; assumed: boolean}[];   // the sources used (app sources are in the text)
+  assumed: boolean;              // a battery voltage came from the sheet
+  switches: {id: string; name: string; closed: boolean; why: "part data" | "set" | "assumed"}[];
 }
-interface OverlayItem { status: "ok" | "warn" | "error"; reason: string }  // reason: one line with its subject, e.g. "W045 is 22 AWG and carries 6 A, more than the 5 A it may carry behind the 10 A LANDING LT breaker"
+interface OverlayItem { status: "ok" | "warn" | "error" | "off"; reason: string }  // reason: one line with its subject, e.g. "W045 is 22 AWG and carries 6 A, more than the 5 A it may carry behind the 10 A LANDING LT breaker"
 ```
 
-Problems are counted as groups, one per root cause: a wire and the breaker it does not fit; a bus with no source together
-with the loads that lack supply only because of it ("no supply: Cabin bus has no source"); a trip. The text adds
-", K unpowered bus(es)" only when K > 0; an unpowered bus is also one of the problems.
+Red (error) is only for a real fault: a trip, a wire too thin, a breaker too big, an overload, a short, a load below its minimum
+voltage. A part no source reaches is `off` (grey, dashed on the map), never red. Off parts are grouped by cause, each group a
+title such as "14 parts unpowered: the AVIONICS switch is open" (the fewest switches or relays that would have to close), "…: Cabin
+bus has no power source", "…: HV DC/DC converter is not used: its input is not in your wire sheet" or "…: no usable source is wired
+to them". The text starts with the sources used ("2 sources used (…), voltage assumed from the sheet; 14 V bus is unpowered because
+… is not used (…)"), then "N problems, T trips" and ", K parts unpowered" when K > 0.
 
 Flags (status and reason): wire too thin for its breaker or current (error); wire far heavier than needed (warn: the gauge two
 steps thinner would still be allowed for its breaker; a wire without a protective device is never flagged for weight);

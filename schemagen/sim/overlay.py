@@ -1,5 +1,6 @@
-"""The app's Simulate overlay (docs/api.md, Overlay): one DC operating point with sources and loads inferred where part
-data is missing (plus the sources added in the app), then a status and a one-line reason per object.
+"""The app's Simulate overlay (docs/api.md, Overlay): one DC operating point with loads inferred where part data is missing and the
+sources the pre-flight allows (sim/preflight.py), then a status and a one-line reason per object. Red (error) is only for a real
+fault; a part no source reaches is "off", grouped by why.
 
 Wire and breaker sizes are judged against the protection table (FAA AC 43.13-1B Table 11-3, core/data/protection.yml):
 the largest protector rating for a gauge is also taken as the most current that gauge may carry.
@@ -13,7 +14,8 @@ from ..core import tables
 from ..core.context import Ctx
 from ..core.fit import device_name, gauge_fit
 from ..core.model import Model
-from .api import operating_point
+from . import preflight as pf
+from .api import run
 
 RANKS = {"ok": 0, "warn": 1, "error": 2}
 
@@ -25,11 +27,17 @@ def _table(kind: str, cfg: Any) -> list[tuple[int, float]]:
 
 
 def overlay(m: Model, cfg: Any, sources: list[dict[str, Any]] | None = None, measured: dict[str, float] | None = None,
-            ctx: Ctx | None = None) -> dict[str, Any]:
+            ctx: Ctx | None = None, batteries: bool = False, sets: dict[str, str] | None = None) -> dict[str, Any]:
+    """The overlay, or {"need_source": {title, reason, batteries, suggest}} when the pre-flight finds no source it may use (the app asks
+    first). `batteries`: use the batteries the sheet only names, at its voltage (assumed); `sets`: switch and relay positions (on / off)."""
     ctx = ctx or Ctx(m, cfg)
     scfg = dataclasses.replace(cfg, sim={**(cfg.sim or {}), "infer": True}) if cfg is not None else None
     d = tables.table("sim", scfg)
-    op = operating_point(m, scfg, {"scenario": "app", "sources": sources or []}, measured, ctx)
+    pl = pf.plan(m, cfg, ctx, sources or [], measured, batteries)
+    if pl["reason"]:
+        return dict(need_source=dict(title="Nothing can power this system yet", reason=pl["reason"], batteries=[s["name"] for s in pl["sheet"]],
+                                     suggest=pl["suggest"]))
+    op, sm = run(m, scfg, {"scenario": "app", "sources": sources or [], "use": pl["use"], "set": dict(sets or {})}, measured, ctx)
     items: dict[str, dict[str, str]] = {}
     groups: dict[str, dict[str, Any]] = {}  # one per root cause: the summary counts these
 
@@ -83,40 +91,26 @@ def overlay(m: Model, cfg: Any, sources: list[dict[str, Any]] | None = None, mea
         elif ld is not None and ld >= warn: put(key, "warn", f"{cname(p['id'])} carries {p['current_A']:.1f} A, {100 * ld:.0f} % of its {r:g} A rating", key,
                                                 f"{cname(p['id'])} is nearly full")
     unfed = set(op.unpowered)
-    bus_of = {b.id: b for b in m.buses}
-    def bname(bid: str) -> str: return bus_of[bid].raw[len(bid):].strip() or bid  # "Cabin bus" from "BB-CABIN-BUS Cabin bus"
-    on_bus: dict[str, str] = {}  # load component id -> id of the unfed bus it hangs on (through splices and breakers)
-    net = ctx.net
-    for bid in unfed:
-        todo, seen = [(i, 3 - e) for i, e in net.at[(bus_of[bid].raw,)]], set()
-        while todo:
-            i, far = todo.pop()
-            if (i, far) in seen: continue
-            seen.add((i, far))
-            t = conds[i].end(far)
-            if net.role(t.device) == "device" and t.device in ctx.comp: on_bus.setdefault(ctx.comp[t.device].id, bid)
-            elif net.role(t.device) != "bus": todo += net.next_hop(i, far)
-    for ld in op.loads:
-        if ld["off"] or ld["powered"]: continue
-        v, vmin = ld["voltage_V"], ld["v_min"]
-        key, hung = f"component:{ld['component']}", on_bus.get(ld["component"])
-        who = cname(ld["component"])
-        if hung and v < 0.5: put(key, "error", f"{who} has no supply: {bname(hung)} has no source", f"component:{hung}", f"{bname(hung)} has no power source")
-        else: put(key, "error", f"{who} has no supply: no source reaches it" if v < 0.5 else f"{who} gets {v:.2f} V, below its minimum {vmin:g} V")
-    for b in op.buses:
-        if b["id"] in unfed:
-            put(f"component:{b['id']}", "error", f"No source reaches {bname(b['id'])} ({b['loads']} load{'s' * (b['loads'] != 1)} on it)", f"component:{b['id']}",
-                f"{bname(b['id'])} has no power source")
+    for ld in op.loads:   # powered, but below its minimum: a real fault
+        if not ld["off"] and ld["powered"] is False and ld["voltage_V"] >= 0.5:
+            put(f"component:{ld['component']}", "error", f"{cname(ld['component'])} gets {ld['voltage_V']:.2f} V, below its minimum {ld['v_min']:g} V")
+    off, offg, notes = pf.account(sm, op, pl, cname)
+    for key_, it_ in off.items(): items.setdefault(key_, it_)
     errors = sum(x["status"] == "error" for x in items.values())
     trips = sum(p["trips"] for p in op.protective)
     problems = len(groups)
-    text = f"{problems} problem{'s' * (problems != 1)}, {trips} trip{'s' * (trips != 1)}" \
-        + (f", {len(unfed)} unpowered bus{'es' * (len(unfed) != 1)}" if unfed else "")
+    used = [u["name"] for u in pl["usable"]] + [str(x.get("name") or x["id"]) for x in sources or []]
+    assumed = any(u["assumed"] for u in pl["usable"])
+    dark = sum(len(g["objects"]) for g in offg)
+    text = f"{len(used)} source{'s' * (len(used) != 1)} used ({', '.join(used)}){', voltage assumed from the sheet' if assumed else ''}" \
+        + "".join(f"; {n}" for n in notes) + f". {problems} problem{'s' * (problems != 1)}, {trips} trip{'s' * (trips != 1)}" \
+        + (f", {dark} part{'s' * (dark != 1)} unpowered" if dark else "") + "."
     if op.missing: text = "Cannot simulate: " + "; ".join(op.missing)
     elif not op.converged: text = f"The simulation did not converge: {op.message}"
-    return dict(ok=op.converged and not op.missing and not unfed and not errors,
-                summary=dict(problems=problems, trips=trips, unpowered=len(unfed), text=text, groups=list(groups.values())),
+    return dict(ok=op.converged and not op.missing and not errors,
+                summary=dict(problems=problems, trips=trips, unpowered=len(unfed), off=dark, text=text, groups=list(groups.values()) + offg),
                 buses=[dict(id=b["id"], voltage_V=round(b["voltage_V"], 4), nominal_V=b["nominal_V"], powered=b["powered"]) for b in op.buses],
                 breakers=[dict(id=p["id"], current_A=round(p["current_A"], 4), rating_A=p["rating_A"], loading=p["loading"], trips=p["trips"])
                           for p in op.protective],
-                items=items, assumptions=[f"{a.what}: {a.note} ({a.provenance})" for a in op.assumptions])
+                items=items, assumptions=[f"{a.what}: {a.note} ({a.provenance})" for a in op.assumptions],
+                sources=pl["usable"], assumed=assumed, switches=pf.switches(sm, cname))

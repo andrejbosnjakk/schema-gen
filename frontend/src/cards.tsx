@@ -37,11 +37,11 @@ export function useCard<T>(path: string) {
   return [s.data, s.err, () => bump((x) => x + 1)] as const;
 }
 
-function Status({ sim, stale }: { sim?: OverlayItem; stale: boolean }) {
+function Status({ sim, stale, assumed }: { sim?: OverlayItem; stale: boolean; assumed?: boolean }) {
   if (!sim) return null;
   return <p className={`card-status ${sim.status}${stale ? " stale" : ""}`} role="status">
-    <span className={`dot ${sim.status === "error" ? "error" : sim.status === "warn" ? "warning" : ""}`} aria-hidden="true" />
-    <span>{sim.reason}{stale && " (out of date)"}</span></p>;
+    <span className={`dot ${sim.status === "error" ? "error" : sim.status === "warn" ? "warning" : sim.status === "off" ? "off" : ""}`} aria-hidden="true" />
+    <span>{sim.reason}{stale && " (out of date)"}{assumed && <span className="tag" title="The battery voltages come from the sheet, not from part data">assumed</span>}</span></p>;
 }
 
 function Issues({ list }: { list: Issue[] }) {
@@ -55,7 +55,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 }
 
 interface Props {
-  target: CardTarget; ws: Workspace; stale: boolean; onClose: () => void; onSwitch: (t: CardTarget) => void;
+  target: CardTarget; ws: Workspace; stale: boolean; assumed?: boolean; onClose: () => void; onSwitch: (t: CardTarget) => void;
   onSaved: (w: Workspace, what: string) => void; onError: (e: unknown, retry?: () => void) => void; onDiagram: (scope: string) => void;
 }
 
@@ -93,7 +93,8 @@ function LinkView({ target, onSwitch, onDiagram }: Props) {
   </Shell>;
 }
 
-function ComponentView({ target, ws, stale, onSwitch, onSaved, onError, onDiagram }: Props) {
+function ComponentView(p: Props) {
+  const { target, ws, stale, onSwitch, onSaved, onError, onDiagram } = p;
   const [c, err, reload] = useCard<ComponentCard>(`/api/card/component/${encodeURIComponent(target.id)}`);
   const [d] = useCard<Drawing>(`/api/drawing/${encodeURIComponent(target.id)}`);   // its wiring, drawn: replaces the pin table
   const [name, setName] = useState(""), [kind, setKind] = useState(""), [rating, setRating] = useState("");
@@ -123,7 +124,7 @@ function ComponentView({ target, ws, stale, onSwitch, onSaved, onError, onDiagra
       <p className="card-kind"><span className="kind-chip"><KindIcon kind={c.kind} size={14} />{c.kind}</span>
         <span className="faint">{c.id}</span></p>
       <Places ws={ws} id={c.id} />
-      <Status sim={c.sim} stale={stale} />
+      <Status sim={c.sim} stale={stale} assumed={p.assumed} />
       <Issues list={c.issues} />
       {edit && <div className="fields">
         <Field label="Name"><input className="input" value={name} onChange={(e) => setName(e.target.value)} aria-invalid={!name.trim()} autoFocus /></Field>
@@ -136,7 +137,8 @@ function ComponentView({ target, ws, stale, onSwitch, onSaved, onError, onDiagra
   </Shell>;
 }
 
-function WireView({ target, ws, stale, onSwitch, onSaved, onError }: Props) {
+function WireView(p: Props) {
+  const { target, ws, stale, onSwitch, onSaved, onError } = p;
   const [c, err, reload] = useCard<WireCard>(`/api/card/wire/${encodeURIComponent(target.id)}`);
   const [f, setF] = useState({ label: "", name: "", gauge: "", current: "", notes: "" });
   const [busy, setBusy] = useState(false), [edit, setEdit] = useState(false);
@@ -167,7 +169,7 @@ function WireView({ target, ws, stale, onSwitch, onSaved, onError }: Props) {
     footer={c && <EditFooter {...{ edit, setEdit, reset, save, dirty, bad, busy }} />}>
     {err ? <Failed err={err} retry={reload} /> : !c ? <div className="card-skel" aria-busy="true"><SkeletonRows n={3} /><SkeletonRows n={5} /></div> : <>
       <p className="card-kind"><span className="kind-chip">wire</span><span className="faint">{c.id}{c.colour ? ` · ${c.colour}` : ""}</span></p>
-      <Status sim={c.sim} stale={stale} />
+      <Status sim={c.sim} stale={stale} assumed={p.assumed} />
       {edit && <div className="fields">
         <Field label="Label"><input className="input" value={f.label} onChange={set("label")} autoFocus /></Field>
         <Field label="Name"><input className="input" value={f.name} onChange={set("name")} /></Field>

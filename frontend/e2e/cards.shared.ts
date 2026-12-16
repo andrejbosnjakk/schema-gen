@@ -114,11 +114,11 @@ export function cardTests(open: (p: Page) => Promise<void>, kind: string) {
     expect(await page.locator(".v-badge").count()).toBeGreaterThanOrEqual(3);
     await expect(node(page, "BB-CABIN-BUS").locator(".v-badge.low")).toContainText("0.0 V");
     expect(await page.locator(".load-bar").count()).toBeGreaterThanOrEqual(3);
-    expect(await page.locator(".node-card.ring-error").count()).toBeGreaterThanOrEqual(1);
+    await expect(node(page, "BB-CABIN-BUS")).toHaveClass(/ring-off/);   // unpowered: grey and dashed, not red (1.3e)
     expect(await sum.locator(".sim-group").count()).toBeGreaterThanOrEqual(2);
     // the card shows that object's reason as a status line
     await node(page, "BB-CABIN-BUS").click({ force: true });
-    await expect(page.getByRole("dialog").locator(".card-status")).toContainText(/no source/i);
+    await expect(page.getByRole("dialog").locator(".card-status")).toContainText(/no (power )?source/i);
     await page.keyboard.press("Escape");
     const before = await viewport(page);
     await sum.locator(".sim-group", { hasText: /cabin/i }).first().click();

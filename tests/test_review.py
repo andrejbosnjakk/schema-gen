@@ -28,11 +28,16 @@ def test_imported_sheet_simulates_like_the_example(empty):  # noqa: F811
     assert {n["id"]: n["rank"] for n in w["components"]}["MAIN-BATTERY"] == 0
     assert any(i["rule"] == "no-power-source" and i["title"] == "Cabin bus has no power source" and i["objects"] == ["component:BB-CABIN-BUS"]
                for i in w["issues"])
-    o = empty.post("/api/simulate", json={}).json()
+    o = empty.post("/api/simulate", json={}).json()   # no part data: no battery has a voltage of its own, so the app asks first
+    assert o["need_source"]["title"] == "Nothing can power this system yet" and "items" not in o
+    assert o["need_source"]["batteries"] == ["Backup battery", "HV battery pack", "Main battery"] and "MAIN-BATTERY" in o["need_source"]["suggest"]
+    assert "DC-DC converter needs its input powered" in o["need_source"]["reason"]
+    o = empty.post("/api/simulate", json={"batteries": True}).json()
+    assert o["assumed"] and "voltage assumed from the sheet" in o["summary"]["text"]
     v = {b["id"]: b for b in o["buses"]}
     assert v["BB-MAIN-BUS"]["powered"] and v["BB-ESSENTIAL-BUS"]["powered"] and v["BB-MAIN-BUS"]["voltage_V"] > 13
     assert not v["BB-CABIN-BUS"]["powered"] and o["ok"] is False
-    assert (o["summary"]["problems"], o["summary"]["trips"], o["summary"]["unpowered"]) == (3, 0, 1)
+    assert (o["summary"]["problems"], o["summary"]["trips"], o["summary"]["unpowered"]) == (2, 0, 1)
     assert any("Battery contactor" in a and "taken as closed" in a for a in o["assumptions"])
     assert any("Switch 'MASTER'" in a and "taken as closed" in a for a in o["assumptions"])
 

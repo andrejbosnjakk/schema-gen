@@ -23,10 +23,13 @@ export interface Workspace {
   zones: Zone[]; positions: Record<string, [number, number]>; sources: Source[]; palette: Record<string, string>;
   categories: Categories; view: View;
 }
-export interface OverlayItem { status: "ok" | "warn" | "error"; reason: string }
-export interface SimGroup { title: string; objects: string[]; status: "ok" | "warn" | "error" }
+export interface OverlayItem { status: "ok" | "warn" | "error" | "off"; reason: string }   // off: no source reaches it (grey, not a fault)
+export interface SimGroup { title: string; objects: string[]; status: "ok" | "warn" | "error" | "off" }
+export interface SimSwitch { id: string; name: string; closed: boolean; why: "part data" | "set" | "assumed" }
+export interface NeedSource { title: string; reason: string; batteries: string[]; suggest: string[] }   // the pre-flight found no usable source
 export interface Overlay {
-  ok: boolean; summary: { problems: number; trips: number; unpowered: number; text: string; groups: SimGroup[] };
+  ok: boolean; summary: { problems: number; trips: number; unpowered: number; off: number; text: string; groups: SimGroup[] };
+  sources: { id: string; name: string; volts: number; assumed: boolean }[]; assumed: boolean; switches: SimSwitch[];
   buses: { id: string; voltage_V: number; nominal_V: number | null; powered: boolean }[];
   breakers: { id: string; current_A: number; rating_A: number | null; loading: number | null; trips: boolean }[];
   items: Record<string, OverlayItem>; assumptions: string[];

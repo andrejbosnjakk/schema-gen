@@ -46,3 +46,59 @@ test("A: while a simulation is shown the category is only the stripe", async ({ 
   expect(await bg()).not.toBe(tinted);
   expect(await node(page, "EFIS").evaluate((e) => getComputedStyle(e).borderLeftWidth)).toBe("4px");
 });
+
+// an imported sheet has no part data (the mock's stand-in for the example aircraft without part cards): no usable source
+const csv = "label,name,from,to,gauge,voltage,current\n" + Array.from({ length: 40 }, (_, i) => `W${i + 1},Wire ${i + 1},A${i} 1,B${i} 1,20 AWG,14 V,1`).join("\n");
+const importSheet = async (p: Page) => {
+  await p.goto("/?mock=1");
+  const chooser = p.waitForEvent("filechooser");
+  await p.getByRole("button", { name: /Import your wire sheet/ }).click();
+  (await chooser).setFiles({ name: "no-source.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+  await expect(p.locator(".node-card").first()).toBeVisible();
+};
+const dialog = (p: Page) => p.getByRole("dialog", { name: "Nothing can power this system yet" });
+
+test("B: no usable source: Simulate asks first, and nothing turns red", async ({ page }) => {
+  await importSheet(page);
+  await page.getByRole("button", { name: "Simulate" }).click();
+  await expect(dialog(page)).toBeVisible();
+  await expect(dialog(page).locator(".need-reason")).toContainText("no part data");
+  await expect(page.locator(".node-card.ring-error, .node-card.ring-off")).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Simulation results" })).toHaveCount(0);
+  await dialog(page).getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(page.locator(".node-card.ring-error")).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Simulate" }).click();                       // Add a source: + Source mode, batteries and buses hinted
+  await dialog(page).getByRole("button", { name: "Add a source" }).click();
+  await expect(page.getByText("Click a bus or component to attach the source")).toBeVisible();
+  await expect(node(page, "BAT")).toHaveClass(/\bhl\b/);
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".node-card.hl")).toHaveCount(0);
+});
+
+test("B: use the batteries in the sheet: results marked assumed; unpowered is grey, grouped by cause; a switch flips", async ({ page }) => {
+  await importSheet(page);
+  await page.getByRole("button", { name: "Simulate" }).click();
+  await dialog(page).getByRole("button", { name: "Use the batteries in the sheet" }).click();
+  const sum = page.getByRole("region", { name: "Simulation results" });
+  await expect(sum.locator(".sim-text")).toContainText("voltage assumed from the sheet");
+  await expect(sum.locator(".sim-chip")).toContainText("assumed");
+  await expect(sum.locator(".sim-assumed .tag")).toHaveText("assumed");
+  const sw = sum.locator(".sim-switches");
+  await sw.locator("summary").click();
+  const av = () => sum.locator(".sim-switches li", { hasText: "Avionics switch" });
+  await expect(av().getByRole("button")).toHaveText("Closed");
+  await expect(av()).toContainText("assumed");
+  await av().getByRole("button").click();                                               // open it: simulate again with it open
+  await expect(av().getByRole("button")).toHaveText("Open");
+  await expect(av()).toContainText("set by you");
+  const g = sum.locator(".sim-group", { hasText: "unpowered: the Avionics switch is open" });
+  await expect(g).toHaveCount(1);
+  await expect(g.locator(".dot.off")).toHaveCount(1);
+  await g.click();
+  await expect(page.locator(".node-card.ring-off").first()).toBeVisible();
+  await page.locator(".node-card.ring-off").first().click({ force: true });
+  await expect(page.getByRole("dialog").locator(".card-status.off")).toContainText("is open");
+  await expect(page.getByRole("dialog").locator(".card-status .tag")).toHaveText("assumed");
+});

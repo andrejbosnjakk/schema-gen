@@ -514,13 +514,20 @@ def create_app(project: str | Path | None = None, background: bool = False) -> F
     # ---------------------------------------------------------------- 1.0: simulate and app sources
     @app.post("/api/simulate")
     def simulate(body: dict[str, Any] = Body(default={})) -> dict[str, Any]:  # noqa: B008
+        """Runs the pre-flight, then the simulation: {need_source} when nothing may power the system (the app asks first).
+        batteries: use the batteries the sheet only names (results marked assumed); set: {switch or relay id: "on" | "off"}."""
         st = cur()
+        b = _keys(body, {"batteries", "set"})
+        sets = b.get("set") or {}
+        if not isinstance(sets, dict) or any(v not in ("on", "off") or k not in st.ctx.comp_by_id for k, v in sets.items()):
+            raise AppError("bad-request", "set must be an object {switch or relay id: \"on\" or \"off\"}.")
         from ..sim.overlay import overlay
-        try: st.overlay = overlay(st.m, st.cfg, st.sources, st.measured, st.ctx)
+        try: res = overlay(st.m, st.cfg, st.sources, st.measured, st.ctx, batteries=bool(b.get("batteries")), sets=sets)
         except Exception as e:  # noqa: BLE001
             convert(e, "simulate")  # logs the cause
             raise AppError("sim-failed", "The simulation failed. The details are in the log file.", retry=True) from None
-        return st.overlay
+        st.overlay = None if "need_source" in res else res
+        return res
 
     @app.post("/api/sources")
     def add_source(body: dict[str, Any] = Body(...)) -> dict[str, Any]:  # noqa: B008

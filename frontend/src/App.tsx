@@ -5,11 +5,11 @@ import { CardDialog } from "./cards";
 import { CatLegend, Diagram, Legend, type Focus } from "./diagram/Diagram";
 import type { ColourBy } from "./diagram/category";
 import { Issues, SkeletonRows, Wires } from "./panels";
-import { SimSummary } from "./simulate";
+import { NeedSourceDialog, SimSummary } from "./simulate";
 import { classVoltage, SourceDialog } from "./source";
 import { Logo } from "./theme/icons";
 import { startTour, stopTour, Tour } from "./tour";
-import type { CardTarget, ExportStatus, Issue, Node, Overlay, Session, SimGroup, Wire, Workspace } from "./types";
+import type { CardTarget, ExportStatus, Issue, NeedSource, Node, Overlay, Session, SimGroup, Wire, Workspace } from "./types";
 import { ExportProgress, Glyph, MenuButton, Toasts, type Toast } from "./ui";
 import { DiagramViewer } from "./viewer";
 
@@ -36,6 +36,8 @@ export function App() {
   const [diagram, setDiagram] = useState<string | null>(null);      // the scope the wiring diagram viewer shows
   const [simulating, setSimulating] = useState(false);
   const [sim, setSim] = useState<{ o: Overlay; stale: boolean } | null>(null);   // the simulation drawn on the diagram; stale after any edit
+  const [need, setNeed] = useState<NeedSource | null>(null);      // the pre-flight found no usable source: ask before simulating
+  const simOpt = useRef<{ batteries?: boolean; set?: Record<string, "on" | "off"> }>({});   // "Use the batteries in the sheet", the switches flipped
   const [simOpen, setSimOpen] = useState(true);                   // the summary panel: open after Simulate, a chip while a source is placed
   const [pick, setPick] = useState(false), [srcAt, setSrcAt] = useState<Node | null>(null);   // "+ Source": choosing the attach point, then the dialog
   const picker = useRef<HTMLInputElement>(null);
@@ -52,7 +54,7 @@ export function App() {
 
   const applyTheme = (t: Theme) => { setTheme(t); document.documentElement.dataset.theme = t; };
   const clearSel = () => { setSelWire(null); setSelIssue(null); setFocus(null); setPicked([]); setMark(null); };
-  const show = (w: Workspace) => { setWs(w); clearSel(); setToasts([]); setIssuesOpen(true); setWiresOpen(true); setSim(null); setCard(null); setDiagram(null); setPick(false); setSrcAt(null); };
+  const show = (w: Workspace) => { setWs(w); clearSel(); setToasts([]); setIssuesOpen(true); setWiresOpen(true); setSim(null); setCard(null); setDiagram(null); setPick(false); setSrcAt(null); setNeed(null); simOpt.current = {}; };
   /** An edit came back as a Workspace: swap it in without touching the view, and the simulation no longer matches it. */
   const edited = useCallback((w: Workspace) => { setWs(w); setSim((s) => s && { ...s, stale: true }); }, []);
 
@@ -113,11 +115,18 @@ export function App() {
   };
   const toggleTheme = () => { const t = theme === "light" ? "dark" : "light"; applyTheme(t); post("/api/settings", { theme: t }).catch(() => { /* kept for this session */ }); };
 
-  const simulate = () => {
+  /** Simulate asks first: with nothing to power the system the server answers need_source and the dialog says why (no red map). */
+  const simulate = (opt: typeof simOpt.current = {}) => {
+    simOpt.current = { ...simOpt.current, ...opt };
     setSimulating(true);
-    post<Overlay>("/api/simulate").then((o) => { setSim({ o, stale: false }); setSimOpen(true); act("simulate-done"); },
-      (e) => fail(e, simulate)).finally(() => setSimulating(false));
+    post<Overlay | { need_source: NeedSource }>("/api/simulate", simOpt.current).then((o) => {
+      if ("need_source" in o) { setSim(null); setNeed(o.need_source); act("simulate-need"); return; }
+      setSim({ o, stale: false }); setSimOpen(true); act("simulate-done");
+    }, (e) => fail(e, () => simulate())).finally(() => setSimulating(false));
   };
+  const flip = (id: string, closed: boolean) => simulate({ set: { ...simOpt.current.set, [id]: closed ? "off" : "on" } });
+  /** "Add a source": + Source mode, with the sheet's batteries and the buses highlighted as the likely places. */
+  const addSourceFor = (n: NeedSource) => { setNeed(null); setMark({ key: "suggest", ids: n.suggest }); setPick(true); };
   const clearSim = () => { setSim(null); act("simulate-clear"); };
   /** An export runs on the server as a job: start it, show its progress (the app stays usable), and say what it made when it is done. */
   const exportAs = (kind: string, what: string, scope?: string) => {
@@ -180,7 +189,7 @@ export function App() {
   const saved = useCallback((w: Workspace, what: string) => { edited(w); setCard(null); act("card-close"); toast({ tone: "ok", text: what.startsWith("Removed") ? `${what}.` : `Saved ${what}.` }); }, [edited, toast]);
   const sourceAdded = useCallback((w: Workspace) => { edited(w); setSrcAt(null); act("source-added"); }, [edited]);
   const picking = pick || srcAt !== null;  // the tour steps aside while a source is being placed (docs/tour.md)
-  useEffect(() => { if (picking) setSimOpen(false); }, [picking]);
+  useEffect(() => { if (picking) setSimOpen(false); else setMark((m) => (m?.key === "suggest" ? null : m)); }, [picking]);
   useEffect(() => { act(picking ? "source-pick" : "source-pick-end"); }, [picking]);
   useEffect(() => {
     if (!pick) return;
@@ -245,9 +254,9 @@ export function App() {
           { label: "Fault sweep", hint: "HTML report", run: () => exportAs("faults", "Fault sweep") },
           { label: "Wiring diagrams", hint: "PDF, every component", run: () => exportAs("drawings", "Wiring diagrams") },
           { label: "Overview", hint: "PDF, 3 pages", run: () => exportAs("overview", "Overview") }]} />
-        <button className="btn btn-primary" data-tour="simulate" onClick={simulate} disabled={!ws || simulating} aria-busy={simulating}>
+        <button className="btn btn-primary" data-tour="simulate" onClick={() => simulate()} disabled={!ws || simulating} aria-busy={simulating}>
           <Glyph name="play" />{simulating ? "Simulating…" : "Simulate"}</button>
-        {sim && <SimSummary o={sim.o} stale={sim.stale} open={simOpen} onOpen={setSimOpen} onGroup={pickGroup} onClear={clearSim} />}
+        {sim && <SimSummary o={sim.o} stale={sim.stale} open={simOpen} onOpen={setSimOpen} onGroup={pickGroup} onFlip={flip} onClear={clearSim} />}
         <span className="sep" aria-hidden="true" />
         <button className="btn btn-ghost btn-icon" onClick={toggleTheme} aria-label={theme === "light" ? "Switch to dark theme" : "Switch to light theme"} title={theme === "light" ? "Dark theme" : "Light theme"}>
           <Glyph name={theme === "light" ? "moon" : "sun"} /></button>
@@ -276,8 +285,9 @@ export function App() {
     </div>
     <Wires wires={ws?.conductors ?? null} legend={ws && !busy && <Legend palette={ws.palette} used={ws.edges.flatMap((e) => e.cls)} />} open={wiresOpen} loading={busy} sel={selWire} reveal={reveal} onPick={pickWire} onOpen={openWire}
            onToggle={() => setWiresOpen((o) => { if (!o) act("wires-open"); return !o; })} />
-    {card && ws && <CardDialog target={card} ws={ws} stale={!!sim?.stale} onClose={closeCard} onSwitch={setCard} onSaved={saved} onError={fail} onDiagram={openDiagram} />}
+    {card && ws && <CardDialog target={card} ws={ws} stale={!!sim?.stale} assumed={!!sim?.o.assumed} onClose={closeCard} onSwitch={setCard} onSaved={saved} onError={fail} onDiagram={openDiagram} />}
     {diagram && <DiagramViewer scope={diagram} onClose={() => setDiagram(null)} onSave={() => exportAs("diagram", "Wiring diagram", diagram)} />}
+    {need && <NeedSourceDialog n={need} onClose={() => { setNeed(null); act("simulate-cancel"); }} onAdd={() => addSourceFor(need)} onBatteries={() => { setNeed(null); simulate({ batteries: true }); }} />}
     {srcAt && ws && <SourceDialog at={srcAt} volt={classVoltage(ws, srcAt.id)} onClose={() => setSrcAt(null)} onSaved={sourceAdded} onError={fail} />}
     {filePicker}{overlays}
   </div>;

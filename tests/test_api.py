@@ -177,7 +177,7 @@ def test_overlay_tells_the_three_mistakes_apart(ac):
     it = o["items"]
     assert it["conductor:W045"]["status"] == "error" and "W045" in it["conductor:W045"]["reason"] and "10 A LANDING LT breaker" in it["conductor:W045"]["reason"]
     assert it["component:CB-XPDR"]["status"] == "error" and "15 A XPDR breaker is above" in it["component:CB-XPDR"]["reason"]
-    assert it["component:BB-CABIN-BUS"]["status"] == "error" and "no source" in it["component:BB-CABIN-BUS"]["reason"].lower()
+    assert it["component:BB-CABIN-BUS"]["status"] == "off" and "no power source" in it["component:BB-CABIN-BUS"]["reason"].lower()  # grey, not red
     assert o["ok"] is False and o["summary"]["unpowered"] >= 1 and o["summary"]["text"]
     cabin = next(b for b in o["buses"] if b["id"] == "BB-CABIN-BUS")
     assert cabin["powered"] is False and cabin["voltage_V"] < 0.5
