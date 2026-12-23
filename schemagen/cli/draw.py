@@ -64,7 +64,7 @@ def draw_manual(config, output=None):
     pages = max(map(int, re.findall(rb"/Count (\d+)", (out / "wiring-manual.pdf").read_bytes())), default=0)  # the page tree (an outline counts less)
     print(f"wiring manual: {len(manual_scopes(st))} sub-system drawing(s), {pages} pages, {time.perf_counter() - t:.0f} s -> {out / 'wiring-manual.pdf'}")
     for f in failed: print("could not be drawn:", f, file=sys.stderr)
-    return 1 if failed else 0
+    return 1 if failed or _faults(st) else 0
 
 
 def draw_review(config, output=None):
@@ -77,7 +77,18 @@ def draw_review(config, output=None):
     t = time.perf_counter()
     p, pages = export_review(st, Path(output) if output else st.cfg.out, lambda n, N, cur: print(f'{n}/{N} {cur}', file=sys.stderr) if not n % 10 else None)
     print(f"wiring manual, review edition: {pages} pages, {time.perf_counter() - t:.0f} s -> {p}")
-    return 0
+    return _faults(st)
+
+
+def _faults(st):
+    """Checks every sheet of the manual for wires drawn on top of each other, through a part or off the sheet (D132); prints them, 1 when there are any."""
+    from ..app.diagrams import manual_scopes
+    from ..drawing import checks
+    from ..drawing.engine import draw as sheets
+    bad = [(sc, f) for sc in manual_scopes(st) for f in checks.wrong(sheets(st, sc))]
+    for sc, f in bad: print(f"DO NOT USE {sc} sheet {f['sheet']}: {f['msg']}", file=sys.stderr)
+    print(f"sheets drawn wrong: {len({(sc, f['sheet']) for sc, f in bad})}")
+    return 1 if bad else 0
 
 
 def draw(cfg_path, harnesses=(), all_=False, no_render=False, out=None, split=None, interfaces=True):

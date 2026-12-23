@@ -25,9 +25,12 @@ RGB = {"BK": (0, 0, 0), "WH": (1, 1, 1), "GY": (.6, .6, .6), "PK": (1, .4, .8), 
 COLOUR = re.compile("^(?:%s)(?:%s)?$" % ("|".join(RGB), "|".join(RGB)))
 
 
+THROUGH = re.compile(r"\s+through (\S+)$")       # `W140 22 AWG BU through WRT`: the pass-through between two zones the wire goes through
+
+
 def split_label(s: str) -> tuple[str, str, str] | None:
     """Wire text `L05 22 AWG RD` / `P52 22 shielded BU` / `L9 TBD` as (label, gauge without unit word, colour code); None if it is a single word."""
-    t = s.split()
+    t = THROUGH.sub("", s).split()
     if len(t) < 2: return None
     colour = t[-1] if len(t) >= 3 and COLOUR.match(t[-1]) else ""
     return t[0], re.sub(r"\s*AWG\s*", " ", " ".join(t[1:-1] if colour else t[1:])).strip(), colour
@@ -69,6 +72,7 @@ class WireObs:
     rgb: tuple[float, float, float]
     ends: list[End]
     label_runs: list[Run] = field(default_factory=list)
+    through: list[str] = field(default_factory=list)   # the pass-throughs its labels name
     conflict: str = ""            # the wire's labels (it may carry several) disagree
 
 
@@ -92,6 +96,7 @@ class TableRow:
     to: str
     sheet: int | None              # the sheet the row speaks of (None: this one)
     y: float
+    shown: str = ""                # what the row prints when it is the wire's Wire ID (then `label` is the wire's label)
 
 
 @dataclass
@@ -165,13 +170,17 @@ def title_fields(page: Sheet) -> dict[str, str]:
     caps = {"SHEET", "PROJECT", "SCOPE", "REV", "DATE", "DRAWN BY", "SOURCE"}
     out: dict[str, str] = {}
     for r in page.runs:
+        if r.s == "SHEET · PAGE" and r.top > page.h * 0.75:       # the review edition: `16 of 32 · 21 of 86`, the sheet of the chapter and the page of the book
+            v = next((q.s for q in page.runs if abs(q.x0 - r.x0) < 1.0 and 2.0 < q.top - r.top < 6.0), "")
+            out["sheet"], _, out["page"] = (x.strip() for x in v.partition("·"))
+            out["page_caption"] = r.s
         if r.s in caps and r.top > page.h * 0.75:
             below = sorted((q for q in page.runs if abs(q.x0 - r.x0) < 1.0 and 2.0 < q.top - r.top < 11.0), key=lambda q: q.top)
             out[r.s.lower().replace(" ", "_")] = ("" if r.s == "SCOPE" else " ").join(q.s for q in below)
-            if r.s == "SHEET":
-                big = [q for q in page.runs if q.top > page.h * 0.75 and q.em > 4.0 and q.x1 <= r.x0 + 0.5]
-                if big: out["title"] = max(big, key=lambda q: q.em).s
-                else: out["title"] = " ".join(q.s for q in sorted((q for q in page.runs if q.top > page.h * 0.75 and r.x0 - 100.5 <= q.x0 and q.x1 <= r.x0 + 0.5 and q.top < r.top + 8), key=lambda q: q.top))
+        if r.s in ("SHEET", "SHEET · PAGE") and r.top > page.h * 0.75:
+            big = [q for q in page.runs if q.top > page.h * 0.75 and q.em > 4.0 and q.x1 <= r.x0 + 0.5]
+            if big: out["title"] = max(big, key=lambda q: q.em).s
+            else: out["title"] = " ".join(q.s for q in sorted((q for q in page.runs if q.top > page.h * 0.75 and r.x0 - 100.5 <= q.x0 and q.x1 <= r.x0 + 0.5 and r.top - 1 < q.top < r.top + 8), key=lambda q: q.top))
     return out
 
 
@@ -206,7 +215,7 @@ def parse_sheet(page: Sheet, lead: Any, conns: dict[str, set[str]]) -> SheetObs:
     # wires: labels
     lab_runs = []
     for r in free:
-        j = _wire_under(r, wires)
+        j = _wire_led(led, wires) if (led := _leader(r, page)) else _wire_under(r, wires)
         if j is not None and (sl := split_label(r.s)): lab_runs.append((r, j, sl))
         elif (m := _label_of(r)) and ((m.group("colour") and COLOUR.match(m.group("colour")) and m.group("gauge")[0].isdigit()) or "AWG" in r.s or "mm" in r.s): ob.orphan_labels.append(r)
     used: set[int] = set()
@@ -218,6 +227,7 @@ def parse_sheet(page: Sheet, lead: Any, conns: dict[str, set[str]]) -> SheetObs:
         if o.labels and (o.gauge, o.colour, o.labels[0]) != (gauge, colour, lab): o.conflict = f"{o.labels[0]} {o.gauge} {o.colour} / {lab} {gauge} {colour}"
         o.labels.append(lab); o.label_runs.append(r)
         o.gauge, o.colour = gauge, colour
+        o.through += THROUGH.findall(r.s)
         used.add(id(r))
     for fo in flags:
         for j, w in enumerate(wires):
@@ -244,6 +254,22 @@ def _wire_under(r: Run, wires: list[Any]) -> int | None:
             d = a[1] - r.bot
             if ov > 0.4 * (r.x1 - r.x0) and -0.8 <= d <= 1.8 and abs(d) < bd: best, bd = j, abs(d)
     return best if best is not None else _wire_beside(r, wires)
+
+
+def _leader(r: Run, page: Sheet) -> Pt | None:
+    """Where the leader of a label points: the far end of a thin slanted line that starts at the middle of the label's left or right edge."""
+    mid = (r.top + r.bot) / 2
+    for a, b, w, _ in page.segs:
+        if w > 0.25 or abs(a[0] - b[0]) <= TOL or abs(a[1] - b[1]) <= TOL: continue
+        for p, q in ((a, b), (b, a)):
+            if abs(p[1] - mid) < 1 and (0 <= r.x0 - p[0] < 1.5 and q[0] < p[0] or 0 <= p[0] - r.x1 < 1.5 and q[0] > p[0]): return q
+    return None
+
+
+def _wire_led(p: Pt, wires: list[Any]) -> int | None:
+    """The one wire a leader ends on; None when it ends on none or on more than one."""
+    on = [j for j, w in enumerate(wires) if any(_on_seg(p, a, b) for a, b in zip(w.pts, w.pts[1:]))]
+    return on[0] if len(on) == 1 else None
 
 
 def _wire_beside(r: Run, wires: list[Any]) -> int | None:
@@ -383,6 +409,7 @@ def _ends(page: Sheet, free: list[Run], flags: list[FlagObs], uf: _UF, wend: dic
     ends_pts = [pt for w in page.wires for pt in (w.pts[0], w.pts[-1])]
     touch = lambda p: any(_eq(a, p) or _eq(b, p) for _, a, b in lines) or any(_dist_edge(p, o.pts) <= 0.35 for o in page.outlines)  # noqa: E731
     outs = sorted((o for o in page.outlines if o.x1 - o.x0 >= 6 and o.y1 - o.y0 >= 6), key=lambda o: -(o.x1 - o.x0) * (o.y1 - o.y0))
+    tips = [((o.x0 + o.x1) / 2, (o.y0 + o.y1) / 2) for o in page.outlines if 1.2 <= o.x1 - o.x0 <= 2.4]      # the circles of contacts
     flag_outs = {id(f.outline) for f in flags}
     outs = [o for o in outs if id(o) not in flag_outs]
     for j, w in enumerate(page.wires):
@@ -394,11 +421,19 @@ def _ends(page: Sheet, free: list[Run], flags: list[FlagObs], uf: _UF, wend: dic
             p = w.pts[0] if e == 0 else w.pts[-1]
             q = w.pts[1] if e == 0 else w.pts[-2]
             nid = wend[(j, e)]
+            if nid not in net_dots and _ground_mark(page, p):     # the only wire on a ground: no dot, the mark hangs from its end
+                net_dots[nid] = [p]
             if nid in net_dots:
                 ends.append(_node(p, nid, net_dots[nid], cand, free, uf))
             else:
-                ends.append(_pin(p, q, nid, lines, free, outs, cand, conns, uf, ends_pts) if touch(p) else End("pin", p, "?", net=nid))   # an end on nothing is a pin of nothing
+                ends.append(_pin(p, q, nid, lines, free, outs, cand, conns, uf, ends_pts, tips) if touch(p) else End("pin", p, "?", net=nid))   # an end on nothing is a pin of nothing
         obs[j].ends = sorted(obs[j].ends + ends, key=lambda x: (x.p[0], x.p[1]))
+
+
+def _ground_mark(page: Sheet, p: Pt) -> bool:
+    """A ground symbol hangs from the point p: three level bars centred under it, each shorter than the one above."""
+    bars = sorted((a[1], abs(a[0] - b[0])) for a, b, _, _ in page.segs if abs(a[1] - b[1]) <= 0.05 and abs((a[0] + b[0]) / 2 - p[0]) <= 0.3 and 1.0 <= a[1] - p[1] <= 11 and abs(a[0] - b[0]) <= 11)
+    return len(bars) == 3 and bars[0][1] > bars[1][1] > bars[2][1]
 
 
 def _which(w: Any, p: Pt) -> int: return 0 if _eq(w.pts[0], p) else 1
@@ -418,7 +453,7 @@ def _node(p: Pt, nid: Any, dots: list[Pt], cand: list[tuple[Run, str]], free: li
     return End("node", p, best, net=nid, toks=toks)
 
 
-def _pin(p: Pt, q: Pt, nid: Any, lines: list[Any], free: list[Run], outs: list[Outline], cand: list[tuple[Run, str]], conns: dict[str, set[str]], uf: _UF, ends_pts: list[Pt]) -> End:
+def _pin(p: Pt, q: Pt, nid: Any, lines: list[Any], free: list[Run], outs: list[Outline], cand: list[tuple[Run, str]], conns: dict[str, set[str]], uf: _UF, ends_pts: list[Pt], tips: list[Pt]) -> End:
     """A pin: which symbol is behind the end of the wire (the outline it points into, else the nearest name), the connector header above it and the
     pin number or name standing next to it."""
     # direction into the symbol: along the stub that ends here, else against the wire
@@ -438,9 +473,11 @@ def _pin(p: Pt, q: Pt, nid: Any, lines: list[Any], free: list[Run], outs: list[O
         if _inside(probe, o):
             heads = [(r, c) for r, c in cand if o.x0 - .2 <= r.x0 and r.x1 <= o.x1 + .2 and o.y0 - .2 <= r.top and r.bot <= o.y1 + .2 and r.top - o.y0 < 12]
             if heads: comp, box = min(heads, key=lambda x: (x[0].top, x[0].x0))[1], o; break
+            under = [(r.top, c) for r, c in cand if abs(r.cx - (o.x0 + o.x1) / 2) < 6 and 0 <= r.top - o.y1 < 12]      # a plain box with its name below it
+            if under: comp = min(under)[1]; break
     if not comp:
-        near = [(min(max(r.x0 - p[0], 0, p[0] - r.x1) ** 2 + max(r.top - p[1], 0, p[1] - r.bot) ** 2, 1e9) ** .5, c) for r, c in cand]
-        near = [x for x in near if x[0] <= 30]
+        near = [(min(max(r.x0 - far[0], 0, far[0] - r.x1) ** 2 + max(r.top - far[1], 0, far[1] - r.bot) ** 2, 1e9) ** .5, c) for r, c in cand]      # from the inner end of the lead
+        near = [x for x in near if x[0] <= (45 if any(_eq(t, far) for t in tips) else 30)]      # a changeover relay with its coil has its name 31 mm below its top terminal
         if near: comp = min(near, key=lambda x: x[0])[1]
     # tokens on the pin's row, nearest first, on the symbol's side
     row = [r for r in free if abs(r.cy - p[1]) <= 1.4] if abs(uy) < .5 else [r for r in free if abs(r.cx - p[0]) <= 1.4]
@@ -480,16 +517,18 @@ def _crossings(wires: list[Any]) -> int:
 
 
 def _lead_run(r: Run, free: list[Run], lead: Any) -> tuple[str | None, list[Run]]:
-    """The component a text run names, and the further lines of its name. A name that goes on to a second or third line (a long box name) is read with its
-    lines: the shortest run of stacked lines (same left edge or centre, the next just below) that is a whole name; else the run alone."""
+    """The component a text run names, and the further lines of its name. A name that goes on to further lines (a long name) is read with its
+    lines: the longest run of stacked lines (same left edge or centre, the next just below) that is a whole name; else the run alone."""
     s, last = r.s, r
     more: list[Run] = []
-    for _ in range(3):
+    best: tuple[str, list[Run]] | None = None
+    for _ in range(6):
         c, rest = lead(s)
-        if c and not rest: return str(c), more
+        if c and not rest: best = str(c), list(more)
         nxt = next((q for q in free if (abs(q.x0 - last.x0) < 0.3 or abs(q.cx - last.cx) < 0.3) and 0 <= q.top - last.bot < 2.4 and abs(q.em - last.em) < 0.05), None)
         if nxt is None: break
         s, last = s + ("" if s.endswith("-") else " ") + nxt.s, nxt
         more.append(nxt)
+    if best: return best
     c = lead(r.s)[0]
     return (str(c) if c else None), []

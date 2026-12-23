@@ -109,6 +109,7 @@ def test_the_real_output_has_no_differences(world):
     assert hard(ex, g, tmp, "plain") == []
 
 
+@pytest.mark.slow
 def test_every_seeded_fault_is_found(world):
     name, g, ex, cls, tmp = world
     rng = random.Random(20261120)

@@ -282,6 +282,7 @@ def test_clean_drawings_are_clean_one_by_one(drawings, expected):
         assert [f for f in d.findings if f["kind"] in HARD] == [], name
 
 
+@pytest.mark.slow
 def test_seeded_faults_are_all_caught(drawings, expected, tmp_path):
     """>= 200 faults of ten kinds, each rendered to a PDF and read back: every one must produce a hard finding (the unmutated drawings produce none)."""
     gs, folders = drawings
@@ -340,6 +341,7 @@ def _book(proj, gs, folder, out, mutate=None):
     return order
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("proj", ["fixture", "demo"])
 def test_the_contents_are_checked_against_the_book(drawings, proj, tmp_path):
     """The contents of a correct book are clean; each seeded fault (a page number, a sheet count, a missing entry, a changed name) is a hard `toc` finding."""

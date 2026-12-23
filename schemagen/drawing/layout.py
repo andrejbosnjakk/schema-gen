@@ -149,6 +149,14 @@ def _taps(it: Elem, ends: list[tuple[str, str, Elem, str]], pos: dict[str, float
     return out
 
 
+def stubs(page: Elem, ids: set[str]) -> Elem:
+    """The page with the wires `ids` cut into two off-sheet flags each, naming the other end."""
+    own = _own(page) or (page["scope"]["ids"][0] if page["scope"]["kind"] == "subsystem" else "")   # a sub-system drawing of the manual is named by its key
+    out: list[Elem] = [dict(id=f"flag:{w['id']}:{e}", model=w["model"], kind="off_sheet", at=at, target=to, target_item="", text="→ " + _words(page, to) + I.suffix(own, [page.get("n", 1)]), drawing=own, label=w["label"], gauge=w["gauge"],  # noqa: E501
+               colour=w["colour"], hex=w["hex"], cls=w["cls"], weight=w["weight"], stub=e, **{k: w[k] for k in ("wire_id", "through") if w.get(k)}) for w in page["wires"] if w["id"] in ids for e, at, to in ((1, w["a"], w["b"]), (2, w["b"], w["a"]))]  # noqa: E501
+    return dict(page, wires=[w for w in page["wires"] if w["id"] not in ids], flags=page["flags"] + out)
+
+
 def place(page: Elem, size: str = "A3", fside: dict[str, str] | None = None, spread: int = 0, reserve: float = 0.0) -> Elem:
     """Lays out and routes one page: returns the sheet's symbols, wires, texts, flags, the natural extent (`w`, `h`, before `spread`) and `bad`
     (pairs of wires in one channel that need a dogleg: should be 0). spread 1: use the sheet, rows stretched up to 2x and channels widened (2: channels only).
@@ -266,11 +274,7 @@ def place(page: Elem, size: str = "A3", fside: dict[str, str] | None = None, spr
     if wrongside: return place(page, size, dict(fside or {}, **wrongside), spread, reserve)   # a flag on the side where the symbol's terminal is not
     ring = [w for w, ns, k0, k1, rev in paths if w in page["wires"] and (owner[w["a"]] == owner[w["b"]] or any(m.act.get(k, "") not in ("", "R" if o.col > m.col else "L") for m, k, o in ((ns[0], k0, ns[-1]), (ns[-1], k1, ns[0]))))]  # noqa: E501
     if ring:   # a wire that would have to run back through a symbol (a loop in the wiring, or both ends on one part): two off-sheet flags, each naming the other end
-        ids = {w["id"] for w in ring}
-        own = _own(page) or (page["scope"]["ids"][0] if page["scope"]["kind"] == "subsystem" else "")   # a sub-system drawing of the manual is named by its key
-        stubs: list[Elem] = [dict(id=f"flag:{w['id']}:{e}", model=w["model"], kind="off_sheet", at=at, target=to, target_item="", text="→ " + _words(page, to) + I.suffix(own, [page.get("n", 1)]), drawing=own, label=w["label"], gauge=w["gauge"],  # noqa: E501
-                   colour=w["colour"], hex=w["hex"], cls=w["cls"], weight=w["weight"], stub=e) for w in ring for e, at, to in ((1, w["a"], w["b"]), (2, w["b"], w["a"]))]  # noqa: E501
-        return place(dict(page, wires=[w for w in page["wires"] if w["id"] not in ids], flags=page["flags"] + stubs), size, None, spread, reserve)
+        return place(stubs(page, {w["id"] for w in ring}), size, None, spread, reserve)
     # ---- rows
     focus = [n for n in nodes.values() if n.kind == "item" and n.item and n.item["role"] == "in_scope"] or [n for n in nodes.values() if n.kind == "item"]
     c0 = max(focus, key=lambda n: (len(nb[n.id]), -n.col)).col if focus else 0
@@ -412,7 +416,7 @@ def place(page: Elem, size: str = "A3", fside: dict[str, str] | None = None, spr
         if el.get("kind") in ("off_sheet", "continuation"):      # a flag's stub: from the anchor to the flag
             wires.append(dict(id=el["model"].removeprefix("conductor:") + ("~" if el.get("stub") == 2 else ""), model=el["model"], label=el["label"], gauge=el["gauge"], colour=el["colour"], hex=el["hex"],  # noqa: E501
                               weight=el["weight"], points=p, a=key_at(owner[el["at"]], el["at"], el["id"]), b=el["id"], pair="", shield="", fault=None,
-                              silent="covers" in el))
+                              silent="covers" in el, **({"through": el["through"]} if el.get("through") else {})))
         else:
             wires.append(dict(id=el["id"], model=el["model"], label=el["label"], gauge=el["gauge"], colour=el["colour"], hex=el["hex"], weight=el["weight"],
                               points=p, a=key_at(owner[el["a"]], el["a"], el["id"]), b=key_at(owner[el["b"]], el["b"], el["id"]), pair=el["pair"],
@@ -432,6 +436,7 @@ def _words(sc: Elem, ref: str) -> str:
                 if p["anchor"] == ref:
                     if it["kind"] in ("splice", "bus"): return it["name"] or it["code"]
                     pin = f"pin {p['n']}" if p["n"] else "terminal" if b["id"] else ""
+                    if it["name"].lower().endswith(", coil") and b["id"].lower() == "coil": return short(f"{short_name(it['name'])} {p['n']}")
                     return short(", ".join(x for x in (short_name(it["name"] or it["code"]), b["id"] if b["id"] and (len(it["blocks"]) > 1 or p["n"] or not p["name"]) else "", pin) if x))  # noqa: E501
     return ref.removeprefix("pin:")
 
@@ -450,7 +455,7 @@ def _flag(sc: Elem, e: Elem, at: str, other: str, sheet: int | None, text: str |
     far = re.sub(r"\s*\(drawing [^)]*\)$", "", text) if text else _words(sc, other)
     return dict(id=f"cont:{_cid(e)}", model=e["model"], kind="continuation", at=at, target=other, target_item="", text="→ " + far, drawing=_own(sc), label=e["label"],  # noqa: E501
                 gauge=e["gauge"], colour=e["colour"], hex=e["hex"], cls=e["cls"], weight=e["weight"], sheet=sheet,
-                **({"wire_id": e["wire_id"]} if e.get("wire_id") else {}))
+                **{k: e[k] for k in ("wire_id", "through") if e.get(k)})
 
 
 def _page(sc: Elem, elems: list[tuple[str, Elem]], nums: dict[str, list[int]] | None = None, me: int = 0) -> Elem:
@@ -494,14 +499,17 @@ def _page(sc: Elem, elems: list[tuple[str, Elem]], nums: dict[str, list[int]] | 
         it = next(x for x in items if x["id"] == iid)
         lst.sort(key=lambda t: (_nat(_cid(t[1])), t[0]))
         sheet = lambda e: min((n for n in nums.get(_cid(e), []) if n != me), default=None)  # noqa: E731
-        mk = [_flag(sc, e, a, o, sheet(e), e["text"].removeprefix("→ ") if "a" not in e else None) for a, e, o in lst]
+        mk = [dict(e, id=f"cont:+{_cid(e)}") if e.get("covers") else     # a summary flag stays one: it speaks for the bus, not for its first wire
+              _flag(sc, e, a, o, sheet(e), e["text"].removeprefix("→ ") if "a" not in e else None) for a, e, o in lst]
         if it["symbol"] in ("bus", "ground") and it["role"] != "in_scope" and len(mk) >= 4:
             cov = [dict(id=_cid(e), at=a, target=o, label=e["label"], gauge=e["gauge"], colour=e["colour"], text=(e.get("text") or _words(sc, o)).removeprefix("→ "))
                    for a, e, o in lst if "covers" not in e]
             cov += [c for _, e, _ in lst for c in e.get("covers", [])]
-            sh = sorted({m["sheet"] for m in mk if m["sheet"]})
-            mk = [dict(mk[0], id=f"cont:+{_cid(mk[0])}", text=f"+ {len(cov)} more wires on {it['code']}" + (I.suffix(_own(sc), sh) if sh else next((m.group(0) for _, e, _ in lst if e.get("covers") and (m := re.search(r"\s*\(drawing [^)]*\)$", e["text"]))), "")),  # noqa: E501
-                       sheet=sh[0] if sh else None, covers=cov, at=cov[0]["at"], target=cov[0]["target"])]
+            there = next((m.group(0) for _, e, _ in lst if e.get("covers") and (m := re.search(r"\s*\(drawing [^)]*\)$", e["text"]))), "")
+            sub = sc["scope"]["kind"] == "subsystem"
+            sh = [] if sub else sorted({int(m["sheet"]) for m in mk if m.get("sheet")})     # in the manual: the bus's own chapter, or no place when it has none
+            mk = [dict(mk[0], id=f"cont:+{_cid(mk[0])}", text=f"+ {len(cov)} more wires on {it['code']}" + (I.suffix(_own(sc), sh) if sh else there),
+                       kind="off_sheet" if sub else "continuation", sheet=sh[0] if sh else None, covers=cov, at=cov[0]["at"], target=cov[0]["target"])]
         cont += mk
     return dict(scope=sc["scope"], title=sc["title"], project=sc["project"], items=items, wires=wires, flags=sorted(flags + cont, key=lambda f: _nat(f["id"])))
 
@@ -530,11 +538,13 @@ def paginate(sc: Elem, size: str = "A3") -> list[Elem]:
     eg = lambda e: group.get(e[1].get("a", "") if e[0] == "w" else e[1]["at"]) or group.get(e[1].get("b", "")) or ""  # noqa: E731
 
     memo: dict[Any, Elem] = {}
+    elsewhere: dict[str, list[int]] = defaultdict(lambda: [99])
+    elsewhere[""]                                                    # (an empty map means: no other sheets)
 
     def fit(es: list[tuple[str, Elem]]) -> Elem:
         """The natural layout of a page of elements (kept: a page is measured several times)."""
         key = tuple((k, e["id"], e.get("own", "")) for k, e in es)
-        if key not in memo: memo[key] = place(_page(sc, es), size)
+        if key not in memo: memo[key] = place(_page(sc, es, elsewhere, 0), size)      # with the flags to the other sheets, which take room too
         return memo[key]
 
     def across(es: list[tuple[str, Elem]]) -> list[list[tuple[str, Elem]]] | None:
@@ -622,7 +632,9 @@ def paginate(sc: Elem, size: str = "A3") -> list[Elem]:
     out = []
     for i, es in enumerate(parts, 1):
         es = [(k, dict(e, sheet=own[e["peer"]]) if "peer" in e else e) for k, e in es]
-        out.append(dict(_page(sc, es, nums, i), n=i))
+        pg = dict(_page(sc, es, nums, i), n=i)
+        r = place(pg, size)
+        out.append(pg if r["w"] <= aw and r["h"] <= ah else dict(pg, narrow=True))
     return out
 
 
@@ -643,7 +655,7 @@ def notes(pg: Elem, sh: Elem, table: str = "") -> list[str]:
     out += [f"Wire table: {table}."] if table else []
     out += [f"{w['label']} dashed: {w['fault']['status']}" + (f" ({w['fault']['reason']})" if w["fault"]["reason"] else "") for w in pg["wires"] if w["fault"]]
     kinds = {s["kind"] for s in sh["symbols"]}
-    if kinds & {"switch", "relay"}: out.append("Contacts are drawn unpowered: switches open, relays de-energised.")
+    if kinds & {"switch", "relay"}: out.append("Contacts are drawn at rest: switches off, relays de-energised.")
     if any(p["spare"] for it in pg["items"] for b in it["blocks"] for p in b["pins"]): out.append("Spare pins are grey and have no wire.")
     if any(pr.get("dash") for s in sh["symbols"] for pr in s["prims"]): out.append("A dashed stub on a part: that terminal has no wire on this drawing.")
     return out

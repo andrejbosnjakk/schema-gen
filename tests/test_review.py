@@ -3,6 +3,7 @@ import os
 import shutil
 from pathlib import Path
 
+import pytest
 from conftest import run_export
 from openpyxl import load_workbook
 
@@ -110,6 +111,7 @@ def test_close_session_and_recent(empty, home, tmp_path):  # noqa: F811
     err(empty.post("/api/recent/remove", json={}), "bad-request")
 
 
+@pytest.mark.slow
 def test_manual_of_an_imported_sheet(empty, tmp_path):  # noqa: F811
     """A sheet without a Components tab gives no component a sub-system (its wires take theirs from the section titles): the manual then has a
     chapter per sub-system of the wires, as the drawings place them, not one 'unassigned' chapter that draws nothing; a title with a slash

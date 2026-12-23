@@ -36,6 +36,7 @@ def layers(sh: dict[str, Any]) -> Iterator[Layer]:
         for t in tx: yield "text", f["model"], t
     for t in [*sh.get("texts", []), *sh.get("notes", [])]:
         if t.get("inline"): yield "prims", t["model"], [dict(kind="line", stroke="normal", white=True, width=t["h"] + 0.8, x1=t["x"] - 0.5, y1=t["y"] + t["h"] / 2, x2=t["x"] + t["w"] + 0.5, y2=t["y"] + t["h"] / 2)]  # noqa: E501
+        if "leader" in t: yield "prims", t["model"], [dict(kind="line", stroke="thin", **dict(zip(("x1", "y1", "x2", "y2"), t["leader"])))]
         yield "text", t["model"], t
 
 

@@ -1,6 +1,45 @@
 # Decisions
 
-One entry per open choice taken during the 0.2 → 0.5 work: context, choice, why.
+One entry per choice: what was chosen and why. Numbers are stable (code and tests refer to them) and the entries are in the order they
+were written, so an early one may have been changed by a later one. Find the subject here, then read only those entries
+(`grep -n "^## D126" docs/decisions.md`). A new entry gets the next number and a place in this index.
+
+## Index
+
+| subject | in force |
+|---|---|
+| Model, tables, change sets | D4 D5 D6 D7 D8 D10 D26 |
+| Readable sheet, component list | D36 D123 D124 D131 |
+| Rules and checks | D9 D11 D12 D13 D32 D33 D35 D40 D97 D98 D99 |
+| Sub-systems, owners, zones, Wire IDs | D120 D121 D122 D125 D126 D128 D129 D130 |
+| Drawing engine | D106 D108 D109 D110 D111 D112 D114 D115 D116 D119 D132 |
+| What a drawing or manual shows | D113 D117 D120 D125 D126 D127 D130 |
+| Contacts of switches and relays | D132 |
+| The verifier (`check-drawings`) | D110 D133 |
+| Simulation | D14 D15 D16 D18 D19 D29 D44 D45 D48 D75 D84 D86 D96 |
+| App: screens and behaviour | D42 D49 D50 D51 D53 D55 to D58 D76 to D80 D82 D87 D88 D95 D105 D131 |
+| App: server, errors, session | D22 D24 D46 D47 D100 D104 |
+| Look, tour, example project | D43a D60 to D68 D90 to D94 |
+| Checklists, assurance report | D30 D102 D118 |
+| Packaging, licences | D21 D23 D25 D70 to D74 D107 |
+| Synthetic projects, tests | D2 D3 D17 D79 D89 |
+
+Changed later, wholly or in part:
+
+| entry | what no longer holds | see |
+|---|---|---|
+| D20, D39 | the Cytoscape graph and the workspace shell | D41, D42 |
+| D41 | dagre for the layout | D56 |
+| D54, D83 | a bundle's label and what a click on it opens | D106 |
+| D69 | eight tour steps; there are five | CHANGELOG 1.3.0-rc1 |
+| D81, D103 | editing in cards | D131 |
+| D85 | the summary as a panel on the canvas | D95 |
+| D96 | Simulate starts at once with inferred batteries; it asks first | CHANGELOG 1.3.0-rc1 |
+| D101 | drawings need Graphviz and WireViz; only the old WireViz route does | D107, D113 |
+| D113 | what a selection may hold and draws | D117, then D127 |
+| D114 | table rows for wires behind a summary flag | D116 |
+| D121 | feeders take the sub-system of their sources; a trunk to a shared splice is ambiguous | D126, D129 |
+
 
 ## D1. Branch name
 - Context: the task asks for `dev/0.5`; the session that did the work may only push to `claude/schema-gen-upgrade-fxrgwk`.
@@ -966,3 +1005,26 @@ may show again next launch. Replay from the help menu works at any time and reco
 - Why: the wire sheet is the team's source of truth and is shared outside the app. An edit made in a card lived only in the app's
   change sets: the sheet and the drawings sent for review could disagree with what the app showed, and nobody else saw the change.
   The owner asked for a simpler app (1.3e, part C); pointing at the row keeps one place to edit.
+
+## D132. Contacts are read, never guessed; a power sheet draws a contact and its coil apart
+- Choice: `core/contacts.py` gives the contacts and coil of a switch or relay: part data first, else what the sheet writes at the terminals (pole,
+  NO, NC, common, coil). Terminals that neither explains are leads to a plain box with nothing drawn between them. The drawings, the simulation, the
+  rules and the power paths all use it. On power sheets each pole and the coil is a part of its own, a wire back to a part already drawn becomes two
+  flags, and wires that leave one part each get their own track. Drawing the manual checks every sheet and fails on wires drawn on top of
+  each other, through a part or off the sheet.
+- Why: contacts were paired by the order of the terminals, so a two-pole switch could be drawn joining its two circuits and a relay joining its coil to its
+  contact. The tables and the netlist were right, and the round trip (D110) passed because it compares wire ends, not what a symbol shows or which lines
+  coincide. The geometry checks that see it existed and had never been run over the manual.
+
+## D133. The verifier reads the wiring manual, and the picture as well as the pin numbers
+- Choice: `check-drawings` checks `subsystem:` drawings and cuts both manual books into their chapters by the title blocks, so each book is judged by
+  its own pages. Beside what it compared before (ends, labels, gauges, colours, tables, flags) it reads the ink: which terminals a drawn contact joins and
+  whether it is closed, what is on a coil, two wires on one line, a wire through a part. What a terminal is, it reads from the words in the sheet itself
+  (`verify/roles.py`), not from `core/contacts.py`, so a misreading there shows as a difference. The expected colour of a CAN wire also comes from the row's
+  own words. Every wire must be in the chapter of its sub-system, contents and page numbers must be right.
+- Where the list does not say something (two wires with one label, a terminal nobody describes) the verifier says so and does not pass the drawing on a guess.
+- Drawings it changed: a chapter draws every wire its sub-system owns, also one that touches none of its parts; a switch or relay another sub-system owns shows its
+  other wires as flags, as a breaker does (a bare terminal reads as not wired); a flag keeps the bracket that tells two parts
+  apart (`supply splice (tail)`); a `+ N more wires` flag repeated on a later sheet stays one; a coil or contact with only its second terminal wired on a sheet
+  is mirrored, so its wire does not run through it; an overview wire with no room beside it gets its label at a thin slanted leader.
+- Why: the wiring manual is what people wire from and nothing independent had read it. The faults of D132 passed every check that compares wire ends.

@@ -64,6 +64,7 @@ def findings(ob: SheetObs, actual: bool = False) -> list[dict[str, Any]]:
         for p, q in zip(w.pts, w.pts[1:]): lines.append((p, q, w.w / 2 + 0.2, j))
     for p, q, wd, st in pg.segs:
         if p[1] < sy0 - 0.5: lines.append((p, q, wd / 2, -1))
+    lines += [(p, q, wd / 2, -1) for p, q, wd in pg.dashed if p[1] < sy0 - 0.5]
     for o in pg.outlines:
         if o.y0 < sy0 - 0.5:
             for p, q in zip(o.pts, o.pts[1:]): lines.append((p, q, 0.17, -2))

@@ -368,7 +368,7 @@ def _distribution(ctx: Ctx, key: dict[str, str]) -> tuple[dict[int, str], dict[s
         return list(dict.fromkeys(net.node(j, k) for j, k in net.by_dev[raw]))
 
     def coil(n: NodeKey) -> bool:
-        return n[1].strip().lower() == "coil"
+        return len(n) == 3 and ctx.is_coil(Terminal(device=n[0], connector=n[1], pin=n[2]))
 
     def peers(n: NodeKey, mode: str) -> list[NodeKey]:
         """The terminals an in-line part joins terminal n to: walking a feed towards its source ('up') or a coil circuit ('coil')."""
@@ -378,8 +378,7 @@ def _distribution(ctx: Ctx, key: dict[str, str]) -> tuple[dict[int, str], dict[s
         others = [x for x in terms(c.raw) if x != n]
         if c.kind in ("breaker", "fuse"): return [] if mode == "up" and ctx.pin_type(t) == "power_in" else others  # up: LOAD to LINE only
         if c.kind == "relay" and mode == "coil": return []
-        p = ctx.part_of(c.raw)
-        if p and p.contacts: return [net.node_of(x) for x in ctx.contact_peers(t)]
+        if ctx.contacts(c).contacts: return [net.node_of(x) for x in ctx.contact_peers(t)]
         if c.kind == "relay": return [] if coil(n) else [x for x in others if not coil(x)]
         return others if mode == "coil" or len(others) == 1 else []  # a switch without contact data: only when it has two terminals
 

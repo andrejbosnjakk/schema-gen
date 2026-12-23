@@ -23,12 +23,12 @@ def suffix(drawing: str, sheets: list[int]) -> str:
 
 def annotate(sc: dict[str, Any], where: Where) -> None:
     """Appends the suffix to the text of every flag of the scene (in place). A summary flag points at the drawing of the bus it speaks of, at the first sheet
-    that shows one of its conductors; every conductor it covers keeps its own far end's drawing."""
+    that shows it; every conductor it covers keeps its own far end's drawing."""
     for f in sc["flags"]:
         cid = f["model"].removeprefix("conductor:")
         if f.get("covers"):
             for c in f["covers"]: c["text"] += suffix(c.get("drawing", ""), where(c.get("drawing", ""), c["id"], c["target"]))
-            f["text"] += suffix(f.get("drawing", ""), sorted({n for c in f["covers"] for n in where(f.get("drawing", ""), c["id"], "")}))
+            f["text"] += suffix(f.get("drawing", ""), where(f.get("drawing", ""), "", f["covers"][0]["at"]))
         else: f["text"] += suffix(f.get("drawing", ""), where(f.get("drawing", ""), cid, f["target"]))
 
 
@@ -40,6 +40,9 @@ def index_of(geometry: Any) -> dict[tuple[str, str, str], list[int]]:
         model = {a["id"]: a["model"] for s in sh["symbols"] for a in s["anchors"]}
         for w in sh["wires"]:
             cid = w["model"].removeprefix("conductor:")
+            for ref in (model[x] for x in (w["a"], w["b"]) if x in model):       # the terminal itself (conductor ""): the sheets that show it at all
+                n = out.setdefault((d, "", ref), [])
+                if sh["n"] not in n: n.append(sh["n"])
             for ref in ("", *(model[x] for x in (w["a"], w["b"]) if x in model)):
                 n = out.setdefault((d, cid, ref), [])
                 if sh["n"] not in n: n.append(sh["n"])

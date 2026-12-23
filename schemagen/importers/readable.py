@@ -237,7 +237,7 @@ def read(cfg: Any, src: dict[str, Any]) -> Tables:
             if side: cfg.sides.setdefault(d[f].split()[0], {})[cp[0]] = side
         cans = ([cells[1]] if can.search(cells[1]) else []) + [cells[c] for c in (2, 4) if classify(cells[c], kinds) == "splice"
                                                                and re.search(r"\bG?CAN", cells[c], re.I)]
-        if cans: d["cls"] = "CAN_L" if re.search(CAN_L, cans[0], re.I) else "CAN_H"  # no direction (bus order), never a one-way signal
+        if cans: d["cls"] = "CAN_L" if re.search(CAN_L, " | ".join(cans), re.I) else "CAN_H"  # no direction (bus order), never a one-way signal
         for f in ("bus", "amps", "awg", "length", "weight_g"):
             if vals[f] not in (None, ""): d[f] = vals[f]
         d["readable"] = rd

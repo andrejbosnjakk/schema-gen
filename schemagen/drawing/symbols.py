@@ -396,28 +396,27 @@ def _dcdc(it: Item, B: _B, sides: dict[str, str]) -> tuple[float, float]:
     return W, H
 
 
-def _contacts(it: Item) -> tuple[list[list[str]], dict[str, str] | None]:
-    """Poles as lists of pin refs ([a, b] or [com, no, nc]) and the relay coil; terminals the contacts leave out become poles of their own."""
+def _contacts(it: Item) -> tuple[list[list[str]], dict[str, str] | None, list[str]]:
+    """Poles as lists of pin refs ([a, b] or [com, no, nc]), the relay coil, and the terminals that no contact or coil claims (never paired by guess, D132)."""
     poles: list[list[str]] = []
     for c in it["attrs"].get("contacts") or []:
         poles.append([c.get("com", ""), c.get("no", ""), c.get("nc", "")] if "com" in c else [c.get("a", ""), c.get("b", "")])
     coil = it["attrs"].get("coil")
     used = {r for p in poles for r in p} | ({coil["a1"], coil["a2"]} if coil else set())
     rest = [p["anchor"] for _, p in _pins(it) if p["anchor"] not in used]
-    poles += [rest[i:i + 2] for i in range(0, len(rest), 2)]
-    return poles, coil
+    return poles, coil, rest
 
 
 def _switch(it: Item, B: _B, sides: dict[str, str]) -> tuple[float, float]:
     relay = it["symbol"] == "relay"
-    poles, coil = _contacts(it)
+    poles, coil, rest = _contacts(it)
     look = {p["anchor"]: (b, p) for b, p in _pins(it)}
 
     def tn(ref: str) -> str:
         if ref in look: return _pn(look[ref][1], look[ref][0])
         q = ref.rsplit("/", 2)
         return q[-1] or (q[-2] if len(q) > 1 else "")
-    refs = [r for p in poles for r in p if r] + ([coil["a1"], coil["a2"]] if coil else [])
+    refs = [r for p in poles for r in p if r] + ([r for r in (coil["a1"], coil["a2"]) if r] if coil else []) + rest
     title, code = _head(it)
     rows = [(title, "name"), *[(t, "part") for t in (code, it["part"]) if t]]
     W = max(30.0, ceil_to(max(2 * (max((_tw(tn(r)) for r in refs), default=0.0) + 2.5) + 16, *(_tw(t, r) + 2 for t, r in rows))))
@@ -429,7 +428,7 @@ def _switch(it: Item, B: _B, sides: dict[str, str]) -> tuple[float, float]:
         if ref in look: B.anchor(ref, 0 if s == "L" else W, y, s)
 
     def sidepair(r1: str, r2: str) -> tuple[str, str]:
-        s1 = sides.get(r1, "L"); s2 = sides.get(r2, _OPP[s1])
+        s1 = sides.get(r1) or (_OPP[sides[r2]] if r2 in sides else "L"); s2 = sides.get(r2, _OPP[s1])
         return (s1, _OPP[s1]) if s2 == s1 else (s1, s2)
     y, blade = 0.0, None
     for pole in poles:
@@ -448,11 +447,21 @@ def _switch(it: Item, B: _B, sides: dict[str, str]) -> tuple[float, float]:
             sa, sb = sidepair(a, b)
             B.line(0, yc, c - 6, yc); B.line(c + 6, yc, W, yc)
             B.circle(c - 6, yc, 0.9, N, "white"); B.circle(c + 6, yc, 0.9, N, "white")
-            shut = len(pole) == 3 and not pole[1] and bool(pole[2]) and relay
+            shut = len(pole) == 3 and not pole[1] and bool(pole[2])     # normally closed: drawn closed
             B.line(c - 6, yc, c + 6, yc) if shut else B.line(c - 6, yc, c + 5, yc - 3.5)
             term(a, yc, sa); term(b, yc, sb)
             if blade is None: blade = yc if shut else yc - 3.5 * 6 / 11
             y += 10
+    if rest:   # terminals with no known contact: leads to a plain box, nothing between them
+        want = {r: sides.get(r, "L" if i % 2 == 0 else "R") for i, r in enumerate(rest)}
+        ls, rs = ([r for r in rest if want[r] == s] for s in "LR")
+        n = max(len(ls), len(rs))
+        for s, refs_ in (("L", ls), ("R", rs)):
+            for i, r in enumerate(refs_):
+                yc = y + 5 + 10 * i
+                B.line(0 if s == "L" else W, yc, c - 6 if s == "L" else c + 6, yc); term(r, yc, s)
+        B.rect(c - 6, y + 1, 12, 10 * n - 2, N, "white")
+        y += 10 * n
     if coil:
         yc = y + 10
         sa, sb = sidepair(coil["a1"], coil["a2"])
@@ -501,10 +510,11 @@ TIERS = tuple(float(w) for w in range(50, 151, 5))     # widths the lines of a f
 
 
 def _plain(text: str) -> str:
-    """Where a flag leads, in words: no arrow, and the bracket after the name (what the part is) only while the whole text stays short."""
+    """Where a flag leads, in words: no arrow, and no bracket that only repeats the name. Any other bracket stays: it can be all that tells two parts apart
+    (`supply splice (cockpit)`, `supply splice (tail)`)."""
     t = " ".join(text.removeprefix("→ ").split())
     head, sep, par = t.rpartition(" (")
-    return head if sep and t.endswith(")") and (len(t) > 34 or head.split()[0] in par) else t
+    return head if sep and t.endswith(")") and head.split()[0] in par else t
 
 
 @lru_cache(maxsize=1 << 14)

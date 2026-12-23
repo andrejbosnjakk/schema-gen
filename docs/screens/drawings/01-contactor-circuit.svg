@@ -119,6 +119,6 @@
 <text x="146.5" y="258.75" font-size="3.436" text-anchor="start" data-model="">Wire text W008 10 AWG RD = wire W008, 10 AWG, red.</text>
 <text x="146.5" y="263.25" font-size="3.436" text-anchor="start" data-model="">Colours: BK black, RD red.</text>
 <text x="146.5" y="267.75" font-size="3.436" text-anchor="start" data-model="">Wire table: under the drawing.</text>
-<text x="146.5" y="272.25" font-size="3.436" text-anchor="start" data-model="">Contacts are drawn unpowered: switches open, relays de-energised.</text>
+<text x="146.5" y="272.25" font-size="3.436" text-anchor="start" data-model="">Contacts are drawn at rest: switches off, relays de-energised.</text>
 <text x="146.5" y="276.75" font-size="3.436" text-anchor="start" data-model="">A dashed stub on a part: that terminal has no wire on this drawing.</text>
 </svg>

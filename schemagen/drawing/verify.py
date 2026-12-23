@@ -71,6 +71,7 @@ def expected(st: Any, sc: Scene) -> set[Entry]:
         S, _ = members(st, sc["scope"])
         start = {net.node(i, e) for c in S for i, e in net.by_dev[c.raw]}
         key = sc["scope"]["ids"][0] if sc["scope"]["kind"] == "subsystem" else ""
+        whole = lambda d: net.role(d) == "breaker" or key and d in ctx.comp and ctx.comp[d].kind in ("switch", "relay")  # noqa: E731
         stop = {i for c in S if key and key in c.power for i, _ in net.by_dev[c.raw] if conds[i].owner != key}  # a distribution sheet: what a hub feeds is a flag
         nodes, todo, walked = set(start), deque(start), set(start)
         while todo:
@@ -81,10 +82,15 @@ def expected(st: Any, sc: Scene) -> set[Entry]:
                 if far not in nodes:
                     nodes.add(far)
                     if net.role(conds[j].end(3 - k).device) in ("splice", "harness"): todo.append(far); walked.add(far)
-        for n in walked:  # a breaker or fuse a drawn wire reaches is drawn with both sides (D126)
+        for n in walked:  # a breaker or fuse a drawn wire reaches is drawn with both sides (D126), in a chapter a switch or relay too (D133)
             for j, k in net.at[n]:
                 d = conds[j].end(3 - k).device
-                if j not in stop and net.role(d) == "breaker": nodes.update(net.node(i, e) for i, e in net.by_dev[d])
+                if j not in stop and whole(d): nodes.update(net.node(i, e) for i, e in net.by_dev[d])
+        for i, c in enumerate(conds):  # every wire the sub-system owns, also one that touches none of its parts, with the breaker at its end in full
+            if not key or c.owner != key: continue
+            nodes |= {net.node(i, 1), net.node(i, 2)}
+            for e in (1, 2):
+                if whole(c.end(e).device): nodes.update(net.node(j, k) for j, k in net.by_dev[c.end(e).device])
     out: set[Entry] = set()
     for i, c in enumerate(conds):
         if net.node(i, 1) in nodes or net.node(i, 2) in nodes:

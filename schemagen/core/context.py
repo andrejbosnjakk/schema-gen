@@ -8,6 +8,8 @@ from dataclasses import dataclass, field
 from functools import cached_property
 from typing import Any
 
+from . import contacts
+from .contacts import Contacts
 from .model import Component, Model, Part, PinDef, Terminal
 from .net import Net, NodeKey
 
@@ -35,6 +37,7 @@ class Ctx:
         self.parts: dict[str, Part] = {p.id: p for p in model.parts}
         self.comp: dict[str, Component] = {c.raw: c for c in model.components}
         self.comp_by_id: dict[str, Component] = {c.id: c for c in model.components}
+        self._contacts: dict[str, Contacts] = {}
 
     # ---------------------------------------------------------------- pins
     def part_of(self, raw: str) -> Part | None:
@@ -86,13 +89,25 @@ class Ctx:
         return infer_spec(comp, tables.table("sim", self.cfg)) is not None
 
     # ---------------------------------------------------------------- protection regions
+    def contacts(self, comp: Component) -> Contacts:
+        """The contacts and coil of a switch or relay (core/contacts.py)."""
+        if comp.raw not in self._contacts: self._contacts[comp.raw] = contacts.of(self, comp)
+        return self._contacts[comp.raw]
+
+    def is_coil(self, t: Terminal) -> bool:
+        """A terminal of a relay's coil: by its name, part data or what the sheet writes at it."""
+        if t.connector.strip().lower() == "coil": return True
+        comp = self.comp.get(t.device)
+        c = self.contacts(comp).coil if comp and comp.kind == "relay" else None
+        return bool(c) and (f"{t.connector}.{t.pin}" if t.pin else t.connector) in c  # type: ignore[operator]
+
     def contact_peers(self, t: Terminal) -> list[Terminal]:
-        """Terminals joined to t through a switch or relay contact (any state), from the part's contacts."""
-        p = self.part_of(t.device)
-        if not p or p.kind not in ("switch", "relay"): return []
+        """Terminals joined to t through a switch or relay contact (any state)."""
+        comp = self.comp.get(t.device)
+        if not comp or comp.kind not in ("switch", "relay"): return []
         me = f"{t.connector}.{t.pin}" if t.pin else t.connector
         out = []
-        for c in p.contacts:
+        for c in self.contacts(comp).contacts:
             group = [x for x in (c.a, c.b, c.com, c.no, c.nc) if x]
             if me in group:
                 for g in group:

@@ -254,10 +254,14 @@ def _poles(sm: SimModel, comp: Component, N: Any) -> list[list[str]]:
     """A switch's or relay's power terminal nodes, grouped by the function class of their wires (a two-pole master switch has a 14 V
     pole and a 24 V pole): closing it joins each group, never one pole to another."""
     ctx, net = sm.ctx, sm.ctx.net
+    cs = ctx.contacts(comp)
+    if cs.contacts and not cs.unknown:      # the sheet says which terminals a pole joins
+        pairs = [(c.a or c.com, c.b or c.no or c.nc) for c in cs.contacts]
+        return [[N(net.node_of(_term(x, comp.raw))) for x in p] for p in pairs if all(p)]
     cls: dict[NodeKey, str] = {}
     for i, e in net.by_dev[comp.raw]:
         t = ctx.m.conductors[i].end(e)
-        if t.connector.strip().lower() != "coil" and ctx.pin_type(t) != "ground" and ctx.m.conductors[i].kind != "GND":
+        if not ctx.is_coil(t) and ctx.pin_type(t) != "ground" and ctx.m.conductors[i].kind != "GND":
             cls.setdefault(net.node_of(t), ctx.m.conductors[i].kind)
     by: dict[str, list[str]] = defaultdict(list)
     for n in sorted(cls): by[cls[n]].append(N(n))
