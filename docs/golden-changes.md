@@ -49,3 +49,10 @@ The demo also gained P (ratings, panel labels), D and O tables.
 | docs/screens/drawings/01-contactor-circuit.*, 06-multi-sheet.* (D116) | no wire-table rows for the wires behind a `+ N more wires` summary flag | they belong to the bus, whose own drawing lists them; the tables listed wires the sheet does not show |
 | docs/screens/drawings/01-contactor-circuit.svg, 03-controller-40-pin-*.svg, 06-multi-sheet-*.svg (D126) | a long breaker name goes on to a second line; a breaker drawn with both sides: its line side is a flag to the bus that feeds it (`to Main bus (drawing BB-MAIN-BUS)`); the wire table and flags below move down; one more ground wire behind the summary flag (the example's panel light) | a breaker on a load's sheet led nowhere; the expert review follows power back to its bus |
 | docs/screens/drawings/01-contactor-circuit.*, 06-multi-sheet.* (1.3d example) | one more wire behind the ground bus summary flag; the EFIS drawing has the battery temperature sensor's wires (W146, W147) | the example aircraft's 1.3d planted cases |
+| docs/screens/drawings/01-contactor-circuit.* (D132) | the note says contacts are drawn at rest | normally closed contacts are now drawn closed, so "switches open" was no longer true |
+
+## 1.3.0: a test limit lowered
+
+| test | difference | why |
+|---|---|---|
+| frontend/e2e/real.spec.ts, fit-to-screen of the example | zoom at least 0.7 and card names at least 9 px (were 0.8 and 11 px) | the example grew from 61 to 81 cards with the 1.3 sub-systems and planted cases. At 0.8 the 1366 x 768 canvas holds 5 columns of 16 cards, 80, before zone headings and gaps, so no layout can reach it; it was red in CI since 1.3 part A. The map with the cards of 1.0 (app.spec.ts) is still held to 0.8 and 11 px. A larger project is read zoomed in |

@@ -13,14 +13,14 @@ from typing import Any
 
 from ..core.model import is_link
 from . import expect as X
-from . import legible
+from . import inked, legible
 from .parse import End, SheetObs, TableRow, WireObs, parse_sheet, same_colour
 from .pdfread import read
 
 NAMES = {"BK": "black", "WH": "white", "GY": "grey", "PK": "pink", "RD": "red", "OG": "orange", "YE": "yellow", "OL": "olive", "GN": "green", "TQ": "turquoise",
          "LB": "light blue", "BU": "blue", "VT": "violet", "BN": "brown", "BG": "beige", "IV": "ivory", "SL": "slate", "CU": "copper", "SN": "silver", "SR": "silver",
          "GD": "gold"}
-CONNECTIVITY = ("missing", "extra", "ends", "gauge", "colour", "label", "net", "table", "junction", "book", "toc", "unread")   # kinds that mean "the PDF differs from the wire list"
+CONNECTIVITY = ("missing", "extra", "ends", "gauge", "colour", "label", "net", "table", "junction", "book", "toc", "unread", "contact", "overlap", "through")   # kinds that mean "the PDF differs from the wire list"
 
 
 def words(code: str) -> str:
@@ -74,10 +74,13 @@ def _has_pin(rest: Any, pin: str) -> bool:
 class Drawing:
     """One drawing PDF: its sheets and what they show, by conductor label."""
 
-    def __init__(self, path: Path, ex: X.Expected):
+    def __init__(self, path: Path, ex: X.Expected, pages: list[Any] | None = None, name: str = ""):
+        """`pages`, `name`: a chapter of a book, already read; else the whole PDF."""
         self.path, self.ex = path, ex
-        self.name = path.stem
-        self.pages = read(path)
+        self.name = name or path.stem
+        self.pages = read(path) if pages is None else pages
+        self.book_pages: list[int] = []
+        self.by_label = {c.label: c for c in ex.conds}
         self.sheets: list[SheetObs] = [parse_sheet(p, ex.lead, ex.conns) for p in self.pages]
         self.scope = self.sheets[0].title.get("scope", "") if self.sheets else ""
         if self.scope and ex.scope(self.scope) is None or self.scope.endswith(".."):   # a long id is cut short in the title block: the file name says it
@@ -88,9 +91,25 @@ class Drawing:
         for sh in self.sheets:
             for w in sh.wires:
                 if w.labels: self.recs[w.labels[0]].append((sh.n, w))
+        self.manual = self.scope.startswith("subsystem:")
+        if self.manual: self._wire_ids()
         self.table_labels: set[str] = {r.label for sh in self.sheets for r in sh.rows}
         self.table_only = 0
         self.covered = 0
+        self.checked: set[int] = set()            # conductors drawn here whose ends, gauge and colour were compared
+
+    def _wire_ids(self) -> None:
+        """The tables of the wiring manual list a wire by its Wire ID (what is printed on the wire): each is read as the wire that has it. Two wires with one
+        Wire ID are told apart by what the row says of their ends."""
+        of: dict[str, list[X.Cond]] = defaultdict(list)
+        for c in self.ex.conds:
+            if c.wid: of[c.wid].append(c)
+        for sh in self.sheets:
+            for r in sh.rows:
+                cs = of.get(r.label, [])
+                hit = next((c for c in cs if len(cs) > 1 and any(describes(self.ex, r.frm, None, t) for t in (c.a, c.b))), cs[0] if cs else None)
+                if hit is not None: r.shown, r.label = r.label, hit.label
+                elif r.label in self.by_label and self.by_label[r.label].wid: self.add("table", f"table row {r.label} shows the label, not the Wire ID", sh.n)
 
     def add(self, kind: str, msg: str, sheet: int | None = None, **kw: Any) -> None:
         self.findings.append(dict(kind=kind, drawing=self.name, sheet=sheet, msg=msg, **kw))
@@ -104,6 +123,8 @@ def check_drawing(d: Drawing, source: dict[str, str] | None = None, others: dict
     _nets(d)
     _tables(d)
     _flags(d, others)
+    if not d.scope.startswith("overview"):
+        for sh in d.sheets: inked.contacts(d, sh); inked.lines(d, sh)
     for sh in d.sheets:
         for a in sh.anomalies: d.add("junction", a, sh.n)
         for r in sh.orphan_labels: d.add("label", f"label text '{r.s}' is not on any wire", sh.n)
@@ -148,7 +169,7 @@ def _wires(d: Drawing) -> None:
     ex = d.ex
     want = d.ex.scope(d.scope)
     if want is None:
-        d.add("scope_unknown", f"scope '{d.scope}' is not checked (only component, harness, selection, system)"); return
+        d.add("scope_unknown", f"scope '{d.scope}' is not checked (only component, harness, selection, subsystem, system)"); return
     by_label: dict[str, list[X.Cond]] = defaultdict(list)
     for i in want: by_label[ex.conds[i].label].append(ex.conds[i])
     for sh in d.sheets:
@@ -162,17 +183,21 @@ def _wires(d: Drawing) -> None:
             bylab[w.labels[0]].append(w)
         for k, ws in bylab.items():   # one label on several wires is a loop drawn as two flags: each piece must end in a flag
             if len(ws) > 1 and not all(any(e.kind == "flag" and not _is_cont(e) for e in w.ends) for w in ws): d.add("label", f"label {k} is on {len(ws)} wires of the sheet", sh.n)
-    covered = sum(f.n for sh in d.sheets for f in sh.flags if f.kind == "summary")
+    cover: Counter[str] = Counter()               # bus -> how many of its wires the summary flags speak for
+    for sh in d.sheets:
+        for f in sh.flags:
+            if f.kind == "summary": cover[ex.lead(re.sub(r"^.*? on\s+", "", f.far))[0] or ""] += f.n
     for lab, cs in by_label.items():
         if lab not in d.recs:
             if lab in d.table_labels: d.table_only += 1; continue
-            if covered >= len(cs): covered -= len(cs); continue     # behind a summary flag: listed on the bus's own drawing (D116)
+            bus = next((k for k in ({t[0] for c in cs for t in (c.a, c.b)} | {""}) if cover[k] >= len(cs)), None)
+            if bus is not None: cover[bus] -= len(cs); continue     # behind a summary flag: listed on the bus's own drawing (D116)
             for cc in cs: d.add("missing", f"wire {lab} is not in the drawing", conductor=cc.id)
             continue
-        if len(cs) > 1: continue   # two conductors with one label: not decidable from the label
+        if len(cs) > 1: d.add("undecided", f"{len(cs)} wires have the label {lab}: their ends, gauge and colour are not checked"); continue
         c = cs[0]
         pieces = d.recs[lab]
-        t, f, _ = _terms(pieces)
+        t, far, _ = _terms(pieces)
         g = {p.gauge for _, p in pieces}
         if g != {c.gauge}: d.add("gauge", f"wire {lab}: drawn {sorted(g)}, wire list {c.gauge!r}", pieces[0][0], conductor=c.id)
         col = {p.colour for _, p in pieces}
@@ -180,10 +205,14 @@ def _wires(d: Drawing) -> None:
         if c.colour:
             for n, p in pieces:
                 if not same_colour(c.colour, p.rgb): d.add("colour", f"wire {lab}: drawn in a colour that is not {c.colour}", n, conductor=c.id)
-        _ends(d, c, t, f, pieces)
+        for n, p in pieces:
+            if p.labels and set(p.through) != ({c.through} - {""}): d.add("label", f"wire {lab}: the label says through {p.through or 'nothing'}, the wire list {c.through or 'no pass-through'}", n, conductor=c.id)
+        d.checked.add(c.i)
+        if d.manual: _pieces(d, c, pieces)
+        else: _ends(d, c, t, far, pieces)
     extra = set(d.recs) - set(by_label)
     for lab in sorted(extra): d.add("extra", f"wire {lab} is drawn but the wire list does not put it in this drawing", d.recs[lab][0][0])
-    d.covered = covered
+    d.covered = sum(cover.values())
 
 
 def _ends(d: Drawing, c: X.Cond, t: list[End], f: list[End], pieces: list[tuple[int, WireObs]]) -> None:
@@ -204,6 +233,31 @@ def _ends(d: Drawing, c: X.Cond, t: list[End], f: list[End], pieces: list[tuple[
                    for (a, m, o), (_, p) in zip(((t[0], mine, other), (t[1], m2, o2)), pieces)): return
         d.add("ends", bad.format(f"{_show(t[0])} and {_show(t[1])} with flags '{f[0].text}', '{f[1].text}'"), sheet, conductor=c.id)
     else: d.add("ends", f"wire {c.label}: {len(t)} pin/node ends and {len(f)} flags found, expected two ends", sheet, conductor=c.id)
+
+
+def _pieces(d: Drawing, c: X.Cond, pieces: list[tuple[int, WireObs]]) -> None:
+    """A wire of a chapter may be drawn in several pieces, on one sheet or more. Each piece must be true by itself: a drawn end is one of the wire's two terminals
+    and what is at the other end of the piece is, or names, the other terminal. Together they must show both."""
+    ex = d.ex
+    shown: set[int] = set()
+    for n, p in pieces:
+        hard = [e for e in p.ends if e.kind in ("pin", "node")]
+        flags = [e for e in p.ends if e.kind == "flag"]
+        ok = False
+        for first, second in ((1, 2), (2, 1)):
+            t = {1: c.a, 2: c.b}
+            if len(hard) == 2 and not flags and end_matches(hard[0], t[first], ex) and end_matches(hard[1], t[second], ex): ok = True; shown |= {1, 2}; break
+            if len(hard) == 1 and len(flags) == 1 and end_matches(hard[0], t[first], ex):
+                far = re.sub(r"^(?:\d+ )?(?:continues on sheet \d+:?|to|->|→)\s*", "", flags[0].text)
+                if _names_end(d, re.sub(r"\s*\(drawing [^)]*\)$", "", far), c, t[second], second):
+                    ok = True; shown.add(first)
+                    if not _is_cont(flags[0]): shown.add(second)
+                    break
+        if not ok:
+            what = " and ".join([_show(e) for e in hard] + [f"a flag '{e.text}'" for e in flags]) or "nothing"
+            d.add("ends", f"wire {c.label}: drawn from {what}, wire list says {_term(c.a)} and {_term(c.b)}", n, conductor=c.id)
+    if len(shown) < 2 and not any(f["kind"] == "ends" and f.get("conductor") == c.id for f in d.findings):
+        d.add("ends", f"wire {c.label}: its end at {_term(c.b if 1 in shown else c.a)} is on no sheet of the chapter and no flag names a drawing for it", pieces[0][0], conductor=c.id)
 
 
 def _run_names(d: Drawing, text: str, c: X.Cond, end: int) -> bool:
@@ -330,28 +384,39 @@ def _row_vs_model(d: Drawing, r: TableRow, c: X.Cond, k: int) -> None:
     d.table_only += 1
 
 
+def _find(d: Drawing, name: str, others: dict[str, Drawing] | None) -> Drawing | None:
+    """The drawing a flag names: this one, or one of the others by its component or sub-system."""
+    if name in (d.name, d.scope.split(":")[-1]): return d
+    kinds = ("subsystem-", "", "component-") if d.manual else ("", "component-", "subsystem-")
+    return next((x for k in kinds if (x := (others or {}).get(k + name))), None)
+
+
 def _flags(d: Drawing, others: dict[str, Drawing] | None) -> None:
     """Every flag must name the drawing and the sheet it goes on to, and that sheet must show the wire's far end. Continuations inside this PDF are
     checked against the sheet they name (the wire must be there and point back); off-sheet flags that name a drawing are checked in that drawing
     (when the other drawings are at hand: `others` is None for a PDF checked alone)."""
+    ex = d.ex
     for sh in d.sheets:
         for f in sh.flags:
             w = sh.wires[f.wire] if f.wire >= 0 else None
             lab = w.labels[0] if w and w.labels else ""
             if f.kind == "summary":   # `+ 59 more wires on GND-BUS (drawing GND-BUS, sheet 1-3)`: the drawing and a sheet of it that exist
                 if f.drawing is None or f.sheet is None: d.add("flag_no_target", f"summary flag '{f.text}' names no drawing and no sheet", sh.n); continue
-                tg = d if f.drawing in (d.name, d.scope.split(":")[-1]) else (others or {}).get(f.drawing) or (others or {}).get("component-" + f.drawing)
+                tg = _find(d, f.drawing, others)
                 if others is None and tg is None: continue
                 if tg is None or not 1 <= f.sheet <= len(tg.sheets): d.add("flag", f"summary flag '{f.text}': drawing {f.drawing} sheet {f.sheet} does not exist", sh.n)
+                elif d.manual:       # the sheet it names has to show the bus
+                    bus = ex.lead(re.sub(r"^.*? on\s+", "", f.far))[0]
+                    if not any(e.comp == bus for w2 in tg.sheets[f.sheet - 1].wires for e in w2.ends): d.add("flag", f"summary flag '{f.text}': sheet {f.sheet} does not show it", sh.n)
                 continue
             if f.drawing is None and f.sheet is None: d.add("flag_no_target", f"flag '{f.text}' names neither a drawing nor a sheet", sh.n)
+            elif f.drawing is None and d.manual and f.kind == "continuation": pass       # a box flag of the manual: that sheet of this chapter
             elif f.drawing is None: d.add("flag_no_drawing", f"flag '{f.text}' names sheet {f.sheet} but no drawing", sh.n)
             elif f.sheet is None: d.add("flag_no_sheet", f"flag '{f.text}' names drawing {f.drawing} but no sheet", sh.n)
             if w is None: d.add("flag", f"flag '{f.text}' has no wire ending in it", sh.n); continue
             if not lab: continue
             target: Drawing | None
-            if f.drawing is None or (others or {}).get(f.drawing) is d or f.drawing == d.name or f.drawing == d.scope.split(":")[-1]: target, tn = d, f.sheet
-            else: target, tn = (others or {}).get(f.drawing) or (others or {}).get("component-" + f.drawing), f.sheet
+            target, tn = d if f.drawing is None else _find(d, f.drawing, others), f.sheet
             if others is None and target is None: continue
             if f.drawing is not None and target is None: d.add("flag", f"flag '{f.text}': no drawing {f.drawing} among the PDFs", sh.n); continue
             if tn is None: continue

@@ -9,7 +9,7 @@ from collections import Counter, defaultdict
 from typing import Any
 
 from ..app.workspace import _natural, kind_of, severities
-from ..core.model import Component, Contact, Terminal
+from ..core.model import Component, Terminal
 from ..core.net import Net, NodeKey
 from ..exporters.palette import HEX
 from ..exporters.pinout import where
@@ -158,10 +158,13 @@ def scene(st: Any, scope: str | Scope) -> Scene:
             for r in walk(net, i, e):
                 if to and not any(conds[j].end(3 - k).device in aim for j, k in r): continue  # a connection or selection: runs that reach `to`
                 nodes.add(net.node(i, e)); drawn.update(j for j, _ in r); nodes.update(net.node(j, 3 - k) for j, k in r)
-    for j in sorted(drawn):  # a breaker or fuse is drawn with both sides: what is not drawn on its other side is a flag
+    for j, cd in enumerate(conds):   # a sub-system's chapter has every wire it owns, also one between two parts of another sub-system (docs/subsystems.md)
+        if power and cd.owner == power and j not in drawn: drawn.add(j); nodes |= {net.node(j, 1), net.node(j, 2)}
+    for j in sorted(drawn):  # a breaker or fuse (in a chapter a switch or relay too) is drawn with both sides: what is not drawn on its other side is a flag
         for e in (1, 2):
             t = conds[j].end(e)
-            if net.role(t.device) == "breaker": nodes.update(net.node(k, f) for k, f in net.by_dev[t.device])
+            sided = power and t.device in ctx.comp and ctx.comp[t.device].kind in ("switch", "relay")
+            if net.role(t.device) == "breaker" or sided: nodes.update(net.node(k, f) for k, f in net.by_dev[t.device])
     flags: dict[int, int] = {}  # conductor -> its end on a drawn node
     for j in range(len(conds)):
         if j in drawn: continue
@@ -179,9 +182,9 @@ def scene(st: Any, scope: str | Scope) -> Scene:
     wires = [_wire(st, conds[j], wsev, overlay) for j in drawn]
     from ..core.wdm import derive
     thru = {conds[i].id: k for i, k in derive(ctx).through.items()}
-    for sw in wires:
-        if sw["id"] in thru: sw["through"] = thru[sw["id"]]  # type: ignore[typeddict-unknown-key]  # a pass-through it crosses (D128): named in its label
     fl0 = [_flag(st, j, e) for j, e in flags.items()]
+    for sw in [*wires, *fl0]:
+        if (cid := sw["model"].removeprefix("conductor:")) in thru: sw["through"] = thru[cid]  # type: ignore[typeddict-unknown-key,misc]  # a pass-through it crosses (D128): named in its label
     if sc["kind"] == "subsystem" and any(c.key for c in st.m.components):  # a flag leads to the far end's sub-system drawing (the manual)
         ad = adopted(st)
         key = {c.id: c.key or ad.get(c.raw) or (c.power[0] if c.power else UNASSIGNED if c.kind not in HUBS | {"splice", "harness"} else "") for c in st.m.components}  # noqa: E501
@@ -287,11 +290,9 @@ def _attrs(st: Any, c: Component, sym: str) -> dict[str, Any]:
         gap = "LINE" if "power_out" in pins.values() else "LOAD" if "power_in" in pins.values() else "other side"
         return dict(rating_a=pd.rating_a if pd else None, panel=pd.panel if pd else "", open=[f"{gap}: not in wire list"] if len(pins) == 1 else [])
     if sym in ("switch", "relay"):
-        rec = next((x for x in [*st.m.switches, *st.m.relays] if x.id == c.id), None)
-        contacts: list[Contact] = (rec.contacts if rec else []) or (part.contacts if part else [])
-        coil = getattr(rec, "coil", None) or (part.coil if part else None)
-        return dict(state="normal", contacts=[{k: ref(v) for k, v in x.model_dump().items() if v} for x in contacts],
-                    coil=dict(a1=ref(coil.a1), a2=ref(coil.a2)) if coil else None)
+        cs = ctx.contacts(c)
+        return dict(state="normal", contacts=[{k: ref(v) for k, v in x.model_dump().items() if v} for x in cs.contacts],
+                    coil=dict(a1=ref(cs.coil[0]) if cs.coil[0] else "", a2=ref(cs.coil[1]) if cs.coil[1] else "") if cs.coil else None)
     if sym == "terminator":
         m = re.search(r"(\d+(?:\.\d+)?)\s*(k?)\s*(?:ohm|Ω)", f"{c.part} {c.name}", re.I)
         return dict(value=f"{m.group(1)} {m.group(2)}Ω" if m else "")

@@ -423,7 +423,7 @@ def _fed(ctx: Ctx, app_sources: list[dict[str, Any]]) -> tuple[set[NodeKey], boo
     for dev, con, pin in ctx.by_terminal: by_dev[dev].append(Terminal(device=dev, connector=con, pin=pin))
     def power(i: int) -> bool: return conds[i].kind not in POWER_CLASSES_EXCLUDED
     def live(t: Terminal) -> bool:
-        return ctx.pin_type(t) != "ground" and t.connector.strip().lower() != "coil" and any(power(i) for i, _ in ctx.by_terminal[t.key()])
+        return ctx.pin_type(t) != "ground" and not ctx.is_coil(t) and any(power(i) for i, _ in ctx.by_terminal[t.key()])
     adj: dict[NodeKey, set[NodeKey]] = defaultdict(set)
     for i, c in enumerate(conds):
         if power(i): a, b = net.node(i, 1), net.node(i, 2); adj[a].add(b); adj[b].add(a)
@@ -431,7 +431,7 @@ def _fed(ctx: Ctx, app_sources: list[dict[str, Any]]) -> tuple[set[NodeKey], boo
     for comp in ctx.m.components:
         ts = [t for t in by_dev.get(comp.raw, []) if live(t)]
         p = ctx.part_of(comp.raw)
-        if comp.kind in ("breaker", "fuse") or (comp.kind in ("switch", "relay") and not (p and p.contacts)):  # closed: all live terminals joined
+        if comp.kind in ("breaker", "fuse") or (comp.kind in ("switch", "relay") and not ctx.contacts(comp).contacts):  # closed: all live terminals joined
             ns = [net.node_of(t) for t in ts]
             for n in ns: adj[n].update(ns)
         elif comp.kind in ("switch", "relay"):

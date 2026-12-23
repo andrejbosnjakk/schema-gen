@@ -16,9 +16,9 @@ from .pdfread import Run, Sheet, read
 NEAR = 2.0     # mm: a label this close to a wire that is not its own reads as belonging to that one too
 
 
-def _stack(runs: list[Run]) -> list[Run]:
+def _stack(runs: list[Run], links: set[str]) -> list[Run]:
     """A label that is stacked on two or three lines (`L05` / `22 AWG RD`) is one text: the lines that share an edge, one under the other, join when together they read
-    as a label with a gauge and a colour."""
+    as a label with a gauge and a colour, or as one of `links` (a bus strip has a label and a gauge text, no colour)."""
     out: list[Run] = []
     rest = sorted(runs, key=lambda r: (r.top, r.x0))
     used: set[int] = set()
@@ -32,7 +32,7 @@ def _stack(runs: list[Run]) -> list[Run]:
                 if nxt is None: break
                 chain.append(nxt); last = nxt
                 sl = split_label(" ".join(r.s for r in chain))
-                if sl and sl[2] and COLOUR.match(sl[2]):
+                if sl and sl[2] and COLOUR.match(sl[2]) or " ".join(r.s for r in chain) in links:
                     used |= {id(r) for r in chain}
                     out.append(Run(" ".join(r.s for r in chain), min(r.x0 for r in chain), max(r.x1 for r in chain), chain[0].top, chain[-1].bot, a.em, a.bold))
                     break
@@ -45,7 +45,7 @@ def pages_of(path: Path, ex: X.Expected) -> list[Drawing]:
     """One pseudo drawing per page of the overview PDF, so the per-drawing checks run on each page with that page's selection as its scope."""
     out: list[Drawing] = []
     for k, pg in enumerate(read(path), 1):
-        pg.runs = _stack(pg.runs)
+        pg.runs = _stack(pg.runs, {f"{c.label} {c.gauge}" for c in ex.conds if not c.colour})
         d = Drawing.__new__(Drawing)
         d.path, d.ex, d.name, d.pages = path, ex, f"overview-{k}", [pg]
         ob: SheetObs = parse_sheet(pg, ex.lead, ex.conns)

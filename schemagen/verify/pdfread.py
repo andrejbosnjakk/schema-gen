@@ -46,6 +46,7 @@ class Sheet:
     runs: list[Run] = field(default_factory=list)
     wires: list[Wire] = field(default_factory=list)
     segs: list[tuple[Pt, Pt, float, bool]] = field(default_factory=list)   # plain segments (a, b, width, straight: a path of its own of two points)
+    dashed: list[tuple[Pt, Pt, float]] = field(default_factory=list)       # dashed vertical lines: a zone boundary, or the link from a coil to its contact; they join nothing
     dots: list[Pt] = field(default_factory=list)                     # centres of small filled black circles
     outlines: list[Outline] = field(default_factory=list)            # closed paths filled white (symbols, flags)
     boxes: list[Outline] = field(default_factory=list)               # closed paths without fill (frame, title block, table boxes)
@@ -141,5 +142,6 @@ def _classify(sh: Sheet, paths: list[dict[str, Any]]) -> None:
             elif q["fill"] is None: sh.boxes.append(Outline(pts, *bb))
         elif q["stroke"] is not None:
             for a, b in zip(pts, pts[1:]):
-                if a != b: sh.segs.append((a, b, q["w"], len(pts) == 2))
+                if a != b and q["dash"] and abs(a[0] - b[0]) < 0.01: sh.dashed.append((a, b, q["w"]))
+                elif a != b: sh.segs.append((a, b, q["w"], len(pts) == 2))
     sh.dots = sorted(set(sh.dots))

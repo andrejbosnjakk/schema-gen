@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.3.0: the wiring manual, checked
+
+Everything in 1.3.0-rc1 below, and:
+
+- `check-drawings` checks the wiring manual (D133): every sub-system drawing, the power distribution sheets and both books
+  (`wiring-manual.pdf`, `wiring-manual-review.pdf`), from the PDF and the wire list only. It also reads what a contact joins and whether it is
+  drawn closed, what is on a coil, two wires on one line, a wire through a part, the pass-through named on a label, and says when a wire of
+  the list is in no chapter.
+- A chapter shows every wire its sub-system owns, also one between two parts of another sub-system.
+- A switch or relay at the edge of a chapter shows its other wires as flags; a terminal wired in another chapter looked unconnected.
+- A flag names its part in full: `supply splice (tail)` no longer reads as `supply splice` when there are two.
+- `+ N more wires` on a ground or bus stays that on every sheet of a chapter; it was turned into the label of one of the wires.
+- A coil or contact with one terminal wired on a sheet is drawn with that terminal toward its wire; the wire ran through the symbol.
+- Every wire of the overview has a label; where there is no room beside the wire, a thin slanted line leads from the label to it.
+- Fixed wrong pictures of switches, relays and contactors (D132). Contacts were paired by the order of the terminals when no part data said
+  otherwise: a two-pole switch was drawn joining its two circuits, a relay joining its coil to its contact. They now come from what the sheet writes at
+  the terminals (pole, NO, NC, common, coil); if that does not tell, the part is a plain box. Normally closed contacts are drawn closed.
+- Power sheets: a contact and its coil are drawn apart, every wire has its own track, and no wire runs through a part.
+- `draw --manual` checks every sheet and exits 1 when wires lie on top of each other, run through a part or leave the sheet.
+- A CAN L wire that only its splice names as CAN L gets the CAN L colour.
+
 ## 1.3.0-rc1 (release candidate, branch dev/1.3): a simpler app
 
 - Colour the map by sub-system or by zone (Colour: Sub-system | Zone, remembered per project): one hue per system, its sub-systems

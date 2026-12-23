@@ -199,6 +199,7 @@ def test_export_files(ac):
     assert r["files"] and all((d / "out" / f).is_file() for f in r["files"])
 
 
+@pytest.mark.slow
 def test_export_drawings(ac):
     c, d = ac
     r = run_export(c, kind="drawings")
@@ -207,6 +208,7 @@ def test_export_drawings(ac):
     assert "wiring-diagrams.pdf" in files and all((d / "out" / f).is_file() for f in files)
 
 
+@pytest.mark.slow
 def test_export_manual_and_review(ac):
     """1.3e: the Export menu's first two items, the wiring manual and its review edition."""
     c, d = ac

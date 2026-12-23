@@ -285,6 +285,10 @@ def label_adjacent(g: Geometry, near: float = 2.0, apart: float = 30.0) -> list[
             own = [i for i, w in hit.items() if w["model"] == t.get("model")]
             foreign = sorted(i for i, w in hit.items() if w["model"] != t.get("model"))
             if foreign: out.append(_f("label_adjacent", sh, [t.get("s", ""), *foreign], f"label {t.get('s')!r} is next to another wire ({', '.join(foreign)})"))
+            if "leader" in t:      # it points at its wire instead: the leader ends on that wire and on no other
+                x, y = t["leader"][2:]
+                on = {segs[k][0]["model"] for k in grid.near(x, y, x, y) if segs[k][2] - EPS <= x <= segs[k][4] + EPS and segs[k][3] - EPS <= y <= segs[k][5] + EPS}
+                own = ["leader"] if on == {t.get("model")} else []
             if not own: out.append(_f("label_adjacent", sh, [t.get("s", "")], f"label {t.get('s')!r} is not next to its own wire"))
             for u in mine[t.get("model", "")]:
                 if abs((u["x"] + u["w"] / 2) - (t["x"] + t["w"] / 2)) < apart and abs(u["y"] - t["y"]) < apart:
@@ -343,6 +347,11 @@ def dangling(g: Geometry) -> list[Finding]:
 
 
 CHECKS = (text_overlaps, text_symbol_overlaps, wire_through_symbol, wire_text_overlaps, off_grid, wire_overlaps, gauge_unit, out_of_sheet, min_text, dangling)
+
+
+def wrong(g: Geometry) -> list[Finding]:
+    """The findings that make a sheet say something false or lose something: wires on top of each other, through a part, or off the sheet."""
+    return [f for c in (wire_overlaps, wire_through_symbol, out_of_sheet) for f in c(g)]
 
 
 def report(g: Geometry) -> Any:

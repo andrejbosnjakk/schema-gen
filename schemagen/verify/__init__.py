@@ -3,6 +3,10 @@
     from schemagen.verify import check_drawings
     report = check_drawings(project, pdf_dir, source=None, only=None, book=True)   # -> dict (JSON-ready), see check_drawings
 
+Checked: component and harness drawings, the chapters of the wiring manual (`subsystem:`), the overview, and the books. Kinds of finding: HARD disagree with the
+wire list (`contact`: a contact or coil drawn between the wrong terminals or in the wrong state; `overlap`: two wires on one line; `through`: a wire through a
+part), the rest do not fail the check.
+
 Reads the project through schemagen.core and the PDFs with pdfplumber; imports nothing of the drawing engine, the renderers or the app (tests/test_verify.py
 enforces that), so the engine and the verifier cannot share a bug."""
 from __future__ import annotations
@@ -15,11 +19,12 @@ from typing import Any
 
 from . import expect as X
 from .check import Drawing, check_drawing, summary  # noqa: F401
+from .manual import BOOKS, chapters, check_book, complete
 from .overview import check_overview
 from .toc import check_toc
 from .pdfread import read
 
-HARD = ("missing", "extra", "ends", "gauge", "colour", "label", "net", "table", "junction", "book", "toc", "unread", "flag", "title")   # the PDF disagrees with the wire list
+HARD = ("missing", "extra", "ends", "gauge", "colour", "label", "net", "table", "junction", "book", "toc", "unread", "flag", "title", "contact", "overlap", "through")   # the PDF disagrees with the wire list
 SOFT_FLAG = ("flag_no_target", "flag_no_drawing", "flag_no_sheet")
 LEGIBILITY = ("text_truncated", "text_overlaps_text", "text_on_line", "text_outside_frame", "text_too_small", "graphics_in_furniture", "graphics_outside_frame")
 FILES = "*.pdf"
@@ -30,7 +35,7 @@ def pdfs(pdf_dir: Path) -> tuple[list[Path], Path | None]:
     """The per-drawing PDFs of a folder (`<dir>/drawings/*.pdf`, else `<dir>/*.pdf`) and the book (`wiring-diagrams.pdf`) if there is one."""
     d = pdf_dir / "drawings" if (pdf_dir / "drawings").is_dir() else pdf_dir
     book = next((p for p in (pdf_dir / "wiring-diagrams.pdf", d / "wiring-diagrams.pdf") if p.exists()), None)
-    return sorted(p for p in d.glob(FILES) if p != book and "wiring-diagrams" not in p.name and p.name != OVERVIEW), book
+    return sorted(p for p in d.glob(FILES) if p != book and "wiring-diagrams" not in p.name and p.name not in (OVERVIEW, *BOOKS)), book
 
 
 def check_pdf(path: str | Path, project: Any, source: dict[str, str] | None = None) -> Drawing:
@@ -66,8 +71,16 @@ def check_drawings(project: str | Path, pdf_dir: str | Path, source: str | Path 
     for d in ds.values():
         if d.sheets: check_drawing(d, src, ds)
     findings = [f for d in ds.values() for f in d.findings]
+    chaps = {n: d for n, d in ds.items() if d.scope.startswith("subsystem:")}
+    if chaps and not only: findings += complete(ex, chaps, "sub-system drawings")
+    books = [p for p in (Path(pdf_dir) / b for b in BOOKS) if p.exists()] if book and not only else []
+    for p in books:
+        cs, front, more = chapters(p, ex)
+        for d in cs.values(): check_drawing(d, src, cs)
+        ds.update({d.name: d for d in cs.values()})
+        findings += more + [f for d in cs.values() for f in d.findings] + check_book(p, ex, cs, front)
     ov = next((p for p in (Path(pdf_dir) / OVERVIEW, Path(pdf_dir) / "drawings" / OVERVIEW) if p.exists()), None)
-    if ds or ov is None: findings += _book(ex, ds, bookpdf if book else None)      # a folder with only the overview has no drawings to complete
+    if any(d.scope.startswith("component:") for d in ds.values()) or not ds and ov is None: findings += _book(ex, ds, bookpdf if book else None)      # a folder with only the overview has no drawings to complete
     if book and bookpdf is not None and ds: findings += check_toc(ex, ds, read(bookpdf))
     if ov is not None and not only:
         pages, more = check_overview(ex, ov, src)
@@ -111,7 +124,8 @@ def _report(project: Any, pdf_dir: Any, ex: X.Expected, src: dict[str, str], ds:
     kinds = Counter(f["kind"] for f in findings)
     hard = sum(v for k, v in kinds.items() if k in HARD)
     checks = sum(len(d.ex.scope(d.scope) or ()) for d in ds.values() if d.sheets)
-    t = dict(drawings=len(ds), sheets=sum(len(d.sheets) for d in ds.values()), wire_pieces=sum(p["wires"] for p in per.values()), conductors=len(ex.conds), conductor_checks=checks,
+    seen: set[int] = set().union(*(getattr(d, "checked", set()) for d in ds.values()), set())
+    t = dict(drawings=len(ds), sheets=sum(len(d.sheets) for d in ds.values()), wire_pieces=sum(p["wires"] for p in per.values()), conductors=len(ex.conds), conductor_checks=checks, conductors_checked=len(seen),
              connectivity=hard, flags=sum(v for k, v in kinds.items() if k in SOFT_FLAG or k == "flag"), title=sum(v for k, v in kinds.items() if k.startswith("title")),
              crossings=sum(p["crossings"] for p in per.values()), by_kind=dict(kinds), legibility={k: kinds[k] for k in LEGIBILITY if kinds[k]})
     return dict(project=str(project), pdf_dir=str(pdf_dir), source=src, ok=hard == 0, totals=t, drawings=per, findings=findings)

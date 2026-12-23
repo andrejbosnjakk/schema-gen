@@ -12,9 +12,30 @@ from . import layout as L
 from . import route as R
 from . import symbols as S
 from .geometry import Anchor
+from .symbols import _contacts
 from .style import GRID, SIZE, areas, ceil_to, text_w
 
 Elem = dict[str, Any]
+
+
+def _apart(sc: Elem) -> Elem:
+    """The scene with every pole and the coil of a switch or relay as a part of its own (`<id>:coil`, `<id>:pole2`): on these sheets a row runs through
+    one contact, and a coil circuit is a row of its own, so no wire has to run back through the symbol to reach the other terminals."""
+    out: list[Elem] = []
+    for it in sc["items"]:
+        if it["symbol"] not in ("switch", "relay"): out.append(it); continue
+        poles, coil, rest = _contacts(it)  # type: ignore[arg-type]
+        known = zip(poles, it["attrs"].get("contacts") or [])
+        groups = [(f"pole{i}", [r for r in p if r], dict(it["attrs"], contacts=[c], coil=None)) for i, (p, c) in enumerate(known, 1)]
+        if coil: groups.append(("coil", [r for r in coil.values() if r], dict(it["attrs"], contacts=[])))
+        if rest: groups.append(("rest", rest, dict(it["attrs"], contacts=[], coil=None)))
+        for k, (tag, refs, attrs) in enumerate(groups):
+            bl = [b for b in (dict(b, pins=[p for p in b["pins"] if p["anchor"] in refs]) for b in it["blocks"]) if b["pins"]]
+            if not bl: continue
+            nm = it["name"] or it["code"]
+            what = "coil" if tag == "coil" else f"pole {tag[4:]}" if tag.startswith("pole") and len(poles) > 1 else "contact" if coil and tag != "rest" else ""
+            out.append(dict(it, id=it["id"] if k == 0 else f"{it['id']}:{tag}", name=f"{nm}, {what}" if what else nm, blocks=bl, attrs=attrs))
+    return dict(sc, items=out)
 
 
 def applies(st: Any, sc: Elem) -> bool:
@@ -30,7 +51,8 @@ def _groups(st: Any, sc: Elem) -> list[tuple[list[tuple[str, Elem]], str]]:
     from ..core.wdm import derive
     items = {it["id"]: it for it in sc["items"]}
     owner = {p["anchor"]: it["id"] for it in sc["items"] for b in it["blocks"] for p in b["pins"]}
-    coil = {st.m.conductors[i].id: f"component:{st.ctx.comp[r].id}" for i, r in derive(st.ctx).coil.items()}
+    whole = lambda i: i if i + ":coil" not in items else i + ":coil"  # noqa: E731
+    coil = {st.m.conductors[i].id: whole(f"component:{st.ctx.comp[r].id}") for i, r in derive(st.ctx).coil.items()}
     gnd = lambda w: "ground" in (items[owner[w["a"]]]["symbol"], items[owner[w["b"]]]["symbol"])  # noqa: E731
     adj: dict[str, set[str]] = defaultdict(set)
     for w in sc["wires"]:
@@ -117,7 +139,9 @@ def _sheet(st: Any, sc: Elem, es: list[tuple[str, Elem]], root: str, nums: dict[
 
 def _fit(st: Any, sc: Elem, g: list[tuple[str, Elem]], root: str, size: str, sib: set[str]) -> bool:
     _, _, aw, ah = areas(size)["area"]
-    r = L.place(_sheet(st, sc, g, root, sib=sib), size)
+    elsewhere: dict[str, list[int]] = defaultdict(lambda: [99])      # with the flags to the other sheets, which take room too
+    elsewhere[""]                                                    # (an empty map means: no other sheets)
+    r = L.place(_sheet(st, sc, g, root, elsewhere, 0, sib), size)
     return bool(r["w"] <= aw and r["h"] <= ah)
 
 
@@ -178,13 +202,20 @@ def _reach(sc: Elem, es: list[tuple[str, Elem]], root: str) -> tuple[list[tuple[
 
 def pages(st: Any, sc: Elem, size: str = "A3") -> list[Elem]:
     """The sheets of a distribution scope (see the module)."""
+    sc = _apart(sc)
     parts = [q for g0, root in _groups(st, sc) for g, r in zip(_reach(sc, g0, root) if root else (g0, []), (root, "")) if g for q in _split(st, sc, g, r, size)]
     nums: dict[str, list[int]] = defaultdict(list)
     for n, (es, _) in enumerate(parts, 1):
         for _, e in es: nums[L._cid(e)].append(n)
     sib: dict[str, set[str]] = defaultdict(set)
     for es, root in parts: sib[root] |= {L._cid(e) for _, e in es}
-    return [dict(_sheet(st, sc, es, root, nums, n, sib[root]), n=n) for n, (es, root) in enumerate(parts, 1)]
+    _, _, aw, ah = areas(size)["area"]
+    out = []
+    for n, (es, root) in enumerate(parts, 1):
+        pg = dict(_sheet(st, sc, es, root, nums, n, sib[root]), n=n)
+        r = L.place(pg, size)
+        out.append(pg if r["w"] <= aw and r["h"] <= ah else dict(pg, narrow=True))
+    return out
 
 
 # ---------------------------------------------------------------- the row layout of a power sheet
@@ -249,18 +280,27 @@ def place_rows(page: Elem, size: str = "A3", reserve: float = 0.0, tuck: bool = 
     rn = nodes[root] = _N(root, "", 0, 0, item=items[root]); seen.add(root)
     taps: list[tuple[str, Elem, str]] = []
     backs: list[tuple[str, Elem, str]] = []                   # a second wire from the root to a part already drawn: a tap below the rows
+    face: dict[str, str] = {}                                 # a root that is a part: the side its symbol gives each terminal, rows from the top down
+    if not bar:
+        like = {a: "L" if b is not None and owner[b] in up else "R" for a, _, b in reversed(inc[root])}
+        probe0, _ = S.build(items[root], 0, 0, like)
+        face = {a["id"]: a["side"] for a in probe0["anchors"]}
+        ay0 = {a["id"]: a["y"] for a in probe0["anchors"]}
+        inc[root].sort(key=lambda t: (ay0.get(t[0], 0.0), L._nat(t[1]["id"])))
     for a, e, b in inc[root]:
         if b is not None and owner[b] in seen:
             if e["id"] not in backed:
                 backed.add(e["id"]); links.append((e, rn, key(a, e), nodes[owner[b]], key(b, e), "back")); backs.append((a, e, nodes[owner[b]].side or "R"))
             continue
-        sd = "L" if b is not None and owner[b] in up else "R"
+        sd = face.get(a) or ("L" if b is not None and owner[b] in up else "R")
         rows[sd].append([])
         if b is None:
             f = nodes[e["id"]] = _N(e["id"], sd, 1, len(rows[sd]) - 1, flag=e); rows[sd][-1].append(f); links.append((e, rn, key(a, e), f, "f", "tap"))
         else:
             m = visit(owner[b], sd, 1, len(rows[sd]) - 1, e["id"]); links.append((e, rn, key(a, e), m, key(b, e), "tap"))
         taps.append((a, e, sd))
+    ring = {e["id"] for e, _, _, _, _, how in links if how == "back"}
+    if ring: return place_rows(L.stubs(page, ring), size, reserve, tuck)      # a wire back to a part already drawn: two flags naming each other (as layout.place)
     # ---- sizes: anchors toward the root face it, the others face away
     toward: dict[str, set[str]] = defaultdict(set)
     for e, u, ku, v, kv, how in links:
@@ -271,11 +311,15 @@ def place_rows(page: Elem, size: str = "A3", reserve: float = 0.0, tuck: bool = 
         assert it is not None
         mine = [(key(a, e), a) for a, e, _ in inc[n.id]]
         multi: dict[str, list[str]] = defaultdict(list)
-        for k, a in mine:
+        for k, a in dict.fromkeys(mine):
             if k != a: multi[a].append(k)
-        if n.side: sides = {a: (("R" if n.side == "L" else "L") if k in toward[n.id] else n.side) for k, a in mine}
+        near = "R" if n.side == "L" else "L"
+        if n.side: sides = {a: near if any(k in toward[n.id] for k, b in mine if b == a) else n.side for _, a in mine}
         else: sides = {a: next((sd for aa, ee, sd in taps if aa == a), "R") for _, a in mine}     # the root: each terminal toward its row
-        sy, tx = S.build(it, x, y, sides)
+        if it["symbol"] in L.BARS and n is not rn and len(set(mine)) > 1:      # a bus or ground reached from another root: a tap per wire
+            sy, tx = S.build(it, x, y, None, [dict(id=k, model=a, side=near if k in toward[n.id] else n.side, text="") for k, a in dict.fromkeys(mine)])
+            multi = {}
+        else: sy, tx = S.build(it, x, y, sides)
         for ref, ks in multi.items():
             a0 = next((a for a in sy["anchors"] if a["id"] == ref), None)
             if a0 is None: continue
@@ -302,21 +346,33 @@ def place_rows(page: Elem, size: str = "A3", reserve: float = 0.0, tuck: bool = 
                 k = next(ku for e, u, ku, v, kv, how in links if v is n)
                 fbuild(n, "R" if n.under.anc[k][2] == "L" else "L")
             else: fbuild(n, "L" if n.side == "R" else "R")
+    track: dict[str, int] = {}                                # element -> grid steps from its terminal to its way down: the top terminal furthest out,
+    for n in nodes.values():                                  # so that the wires that leave a part for a flag under it or a row below it share no track
+        n.tucked.sort(key=lambda f: n.anc[next(ku for e, u, ku, v, kv, how in links if v is f)][1])
+        for s_ in "LR":
+            down = sorted((n.anc[ku][1], e["id"]) for e, u, ku, v, kv, how in links if u is n and n is not rn and how in ("tuck", "branch") and n.anc[ku][2] == s_)
+            track.update({i: len(down) - k for k, (_, i) in enumerate(down)})
+    def room(n: _N) -> float:                                 # flags under a part on the side of the root need their width between the part and the root's side
+        near = "R" if n.side == "L" else "L"
+        return max((GRID * track[f.id] + chan(f.flag) + f.w + 2 * GAP for f in n.tucked if f.flag and n.anc[next(ku for e, u, ku, v, kv, how in links if v is f)][2] == near), default=0.0)  # noqa: E501
     # ---- columns of each row, outward from the root: a channel wide enough for the wire's text
     def chan(e: Elem, extra: int = 0) -> float:
         return ceil_to(max(25.0, text_w(R.label_text(e), SIZE) + 10) + GRID * extra)
     into = {v.id: (e, u, ku, kv, how) for e, u, ku, v, kv, how in links if how in ("row", "branch", "tap") or (how == "f" and v.under is None)}
     into.update({v.id: (e, u, ku, kv, how) for e, u, ku, v, kv, how in links if how in ("row", "branch", "tap")})
     fan: dict[str, int] = defaultdict(int)                      # branches already leaving a part: each gets its own vertical track
+    ntap: dict[str, int] = defaultdict(int)
     span: dict[str, float] = {}                                 # node -> distance of its near edge from the root's edge
     for sd in "LR":
         for row in rows[sd]:
             for n in row:
                 e, u, _, _, how = into[n.id]
-                if u is rn: span[n.id] = chan(e)
+                if u is rn:
+                    ntap[sd] += not bar
+                    span[n.id] = max(room(n), chan(e, max(0, sum(1 for _, _, s in taps if s == sd) - 1) if not bar else 0))
                 else:
                     kf = fan[u.id] = fan[u.id] + (how == "branch")
-                    span[n.id] = span[u.id] + u.w + chan(e, kf)
+                    span[n.id] = span[u.id] + u.w + max(room(n), chan(e, kf))
     # ---- rows top to bottom: the line of a row is where its first part's wire to the root is; tucked flags below their part
     def drop(n: _N) -> float:
         return max([n.h, *(n.h + GAP + sum(f.h + GAP for f in n.tucked[:i]) + f.h for i, f in enumerate(n.tucked))])
@@ -350,8 +406,7 @@ def place_rows(page: Elem, size: str = "A3", reserve: float = 0.0, tuck: bool = 
         rn.anc = {a["id"]: (a["x"], a["y"] - ry, a["side"]) for a in sy["anchors"]}
     else:
         build(rn, 0, 0)
-        k0 = next((ku for e, u, ku, v, kv, how in links if u is rn and how == "tap"), "")
-        ry = (line["R"][0] if line["R"] else 0.0) - (rn.anc[k0][1] if k0 in rn.anc else 0.0)
+        ry = min((line[v.side][v.row] - rn.anc[ku][1] for e, u, ku, v, kv, how in links if u is rn and how == "tap"), default=0.0)   # no row above its terminal
     rn.y = ry
     # ---- x: the root at the middle of the extents
     lw = max([span[n.id] + n.w for n in nodes.values() if n.side == "L" and n.id in span] + [0.0])
@@ -364,7 +419,9 @@ def place_rows(page: Elem, size: str = "A3", reserve: float = 0.0, tuck: bool = 
         if n.under is None: continue
         k = next(ku for e, u, ku, v, kv, how in links if v is n)
         ax = n.under.x + n.under.anc[k][0]
-        n.x = ax + GRID if n.under.anc[k][2] == "R" else ax - GRID - n.w
+        assert n.flag is not None
+        far_ = GRID * track[n.id] + chan(n.flag)
+        n.x = ax + far_ if n.under.anc[k][2] == "R" else ax - far_ - n.w
     allx = [v for n in nodes.values() for v in (n.x, n.x + n.w)]
     ally = [v for n in nodes.values() for v in (n.y, n.y + n.h)]
     x0, y0_ = min(allx), min(ally)
@@ -399,25 +456,26 @@ def place_rows(page: Elem, size: str = "A3", reserve: float = 0.0, tuck: bool = 
     pos = {a["id"]: (a["x"], a["y"], a["side"]) for s_ in syms for a in s_["anchors"]}
     fpos = {f["id"]: (f["x"] + (0.0 if f["side"] == "L" else f["w"]), f["y"] + f["h"] / 2) for f in flags}
     low = max(ally) + oy + GAP                                  # back wires run below everything, a lane each
-    nfan: dict[str, int] = defaultdict(int)
     for e, u, ku, v, kv, how in links:
         ax, ay, asd = pos[ku]
         bx, by = fpos[v.id] if v.flag is not None else pos[kv][:2]
         out = GRID if asd == "R" else -GRID
-        if how == "tuck": pts = [(ax, ay), (ax + out, ay), (ax + out, by), (bx, by)]
+        if how == "tuck": pts = [(ax, ay), (ax + out * track[e["id"]], ay), (ax + out * track[e["id"]], by), (bx, by)]
         elif how == "back":
             bsd = pos[kv][2]
             low += GRID
             pts = [(ax, ay), (ax + out, ay), (ax + out, low), (bx + (GRID if bsd == "R" else -GRID), low), (bx + (GRID if bsd == "R" else -GRID), by), (bx, by)]
+        elif how == "tap" and not bar:                          # off a part: the top terminal turns down furthest out, so no two wires share a track or cross
+            xm = ax + out * (len(rows[v.side]) - v.row) if by != ay else bx
+            pts = [(ax, ay), (xm, ay), (xm, by), (bx, by)]
         else:
-            kb = nfan[ku] if how == "branch" else 0
-            nfan[ku] += how == "branch"
-            xm = bx - (GRID * (1 + kb)) * (1 if bx > ax else -1)
+            xm = ax + out * track[e["id"]] if how == "branch" else bx - GRID * (1 if bx > ax else -1)
             pts = [(ax, ay), (xm, ay), (xm, by), (bx, by)]
         p = R.trace(pts)
         if v.flag is not None:
             wires.append(dict(id=e["model"].removeprefix("conductor:"), model=e["model"], label=e["label"], gauge=e["gauge"], colour=e["colour"], hex=e["hex"],
-                              weight=e["weight"], points=p, a=ku, b=e["id"], pair="", shield="", fault=None, silent="covers" in e))
+                              weight=e["weight"], points=p, a=ku, b=e["id"], pair="", shield="", fault=None, silent="covers" in e,
+                              **({"through": e["through"]} if e.get("through") else {})))
         else:
             fwd = owner[e["a"]] == u.id and (e["a"] == ku or ku.startswith(e["a"] + "#")) if u is not v else True
             wires.append(dict(id=e["id"], model=e["model"], label=e["label"], gauge=e["gauge"], colour=e["colour"], hex=e["hex"], weight=e["weight"],
@@ -427,4 +485,7 @@ def place_rows(page: Elem, size: str = "A3", reserve: float = 0.0, tuck: bool = 
     sh["texts"] = texts + R.labels(sh)
     for w in wires: w.pop("silent", None)
     if W > aw and not tuck: return place_rows(page, size, reserve, True)     # too wide: every flag under its part, none at a row's end
+    if W > aw or H > ah:                                     # still too large: the general layout when that one fits
+        alt = L.place({k: v for k, v in page.items() if k not in ("root", "up")}, size, None, 1, reserve)
+        if alt["w"] <= aw and alt["h"] <= ah and not alt["bad"]: return alt
     return dict(sh, w=W, h=H + (low - (max(ally) + oy + GAP)), bad=0)

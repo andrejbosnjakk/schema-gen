@@ -195,4 +195,6 @@ part, per chapter and per sheet; every title block reads `n of N · p of P`, the
 book. The normal manual is unchanged.
 
 A switch, relay, fuse, breaker or terminator with no sub-system and no power is drawn in the sub-system that owns most of
-its wires (D130). `schemagen check-drawings` reports a terminal with neither a wire nor a dashed lead (`dangling`).
+its wires (D130). `schemagen check-drawings` reads the sub-system drawings and both books back and compares them with the wire list (D133): every
+wire in the chapter of its sub-system, its ends, label, Wire ID, gauge, colour and pass-through, the contacts and coils drawn, wires on one line or
+through a part, flags, tables, contents and page numbers. It reports a terminal with neither a wire nor a dashed lead (`dangling`).

@@ -235,7 +235,7 @@ def test_distribution_sheets():
 
 
 def test_power_sheet_draws_a_loop_wire_once():
-    """A second wire between the bus and a part already drawn (a loop) is one wire on the sheet, not two."""
+    """A second wire between the bus and a part already drawn (a loop) is cut once: two flags that name each other's end, no line back through the sheet."""
     import copy
     from collections import Counter
     from schemagen.app.server import State
@@ -246,8 +246,38 @@ def test_power_sheet_draws_a_loop_wire_once():
     owner = {p["anchor"]: it["id"] for it in pg["items"] for b in it["blocks"] for p in b["pins"]}
     w = next(w for w in pg["wires"] if pg["root"] in (owner[w["a"]], owner[w["b"]]) and owner[w["a"]] != owner[w["b"]])
     pg["wires"].append(dict(w, id="WLOOP", model="conductor:WLOOP", label="WLOOP"))
-    ids = Counter(x["id"] for x in L.place(pg, "A3")["wires"])
-    assert ids["WLOOP"] == 1 and max(ids.values()) == 1, ids
+    sh = L.place(pg, "A3")
+    ids = Counter(x["id"] for x in sh["wires"])
+    assert ids.pop("WLOOP") == 2 and max(ids.values()) == 1, ids
+    assert {f["target"] for f in sh["flags"] if f["model"] == "conductor:WLOOP"} == {w["a"], w["b"]}
+
+
+def test_no_wire_of_the_manual_is_drawn_wrong():
+    """Every sheet of every sub-system: no two wires on top of each other, none through a part, nothing off the sheet (D132)."""
+    from schemagen.app.diagrams import manual_scopes
+    from schemagen.app.server import State
+    from schemagen.drawing import checks
+    from schemagen.drawing.engine import draw
+    st = State(AIRCRAFT)
+    assert [f for sc in manual_scopes(st) for f in checks.wrong(draw(st, sc))] == []
+
+
+def test_contacts_come_from_the_sheet_never_from_the_order_of_terminals():
+    from types import SimpleNamespace as NS
+    from schemagen.core import contacts
+
+    def of(kind, *cells):
+        from schemagen.importers.readable import parse_cp
+        ends = [NS(extra=dict(readable={"from": c}), end=lambda e, c=c: NS(connector=parse_cp(c)[0], pin=parse_cp(c)[1])) for c in cells]
+        ctx = NS(m=NS(conductors=ends), net=NS(by_dev={"X": [(i, 1) for i in range(len(ends))]}), part_of=lambda raw: None)
+        c = contacts.of(ctx, NS(raw="X", kind=kind))
+        return [{k: v for k, v in x.model_dump().items() if v} for x in c.contacts], c.coil, c.unknown
+    estop = ("terminal 11 (pole 1, NC)", "terminal 21 (pole 2, NC)", "terminal 22 (pole 2, NC)", "terminal 12 (pole 1, NC)")
+    assert of("switch", *estop) == ([dict(com=".11", nc=".12"), dict(com=".21", nc=".22")], None, [])
+    relay = ("terminal 85 (coil -)", "terminal 30 (common)", "terminal 86 (coil +)", "terminal 87 (NO)")
+    assert of("relay", *relay) == ([dict(a=".30", b=".87")], (".86", ".85"), [])
+    assert of("switch", "supply", "ground", "out up", "out down") == ([], None, ["supply", "ground", "out up", "out down"])
+    assert of("switch", "in", "out")[0] == [dict(a="in", b="out")]
 
 
 def test_pass_throughs(ac, tmp_path):

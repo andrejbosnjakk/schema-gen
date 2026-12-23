@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import heapq
 import math
+from collections.abc import Iterator
 from collections import defaultdict, deque
 from typing import Any
 
@@ -733,8 +734,10 @@ def _page(sc: Any, kind: str, title: str, meta: dict[str, str], pn: int, of: int
     H = ceil_to(max(ys) - min(ys) + 2 * (MARGIN + PAD) + STRIP_H)
     unlabeled = _labels(syms, out, texts, (MARGIN + 1, MARGIN + 1, W - MARGIN - 1, H - STRIP_H - 1))
     size = f"{W:g}x{H:g}"
+    led = any("leader" in t for t in texts)
     notes = [f"{len(out)} wires, each drawn once with label, gauge (AWG) and colour code; dashed wires are CAN.",
              "A ground mark at the end of a short stub is that wire's end on the ground bus. Parts wired together are placed next to each other."]
+    if led: notes.append("A label at a thin slanted line belongs to the wire the line ends on.")
     sheet = dict(n=pn, of=of, size=size, w_mm=W, h_mm=H, grid_mm=5.0, symbols=syms, wires=out, texts=texts, flags=[], rules=[], table=dict(sheet=pn, rows=[]))
     sheet.update(S.furniture(info, size, pn, of, list(dict.fromkeys(s["kind"] for s in syms)), notes))
     sheet["late"] = late                                  # wires routed after the budget ran out
@@ -769,13 +772,46 @@ def _ground_mark(x: float, y: float, wid: str, ref: str, side: str) -> Elem:
 
 
 NEAR = 2.3                                   # a label keeps this far from every wire that is not its own, so it reads as belonging to one wire only
+LEAD = 100                                   # a leader reaches at most this far, in x and in y
 APART = 40.0                                 # two labels of one wire are at least this far apart
+
+
+def _hits(c: np.ndarray, boxes: list[Any]) -> np.ndarray:
+    """How many of the boxes (x0, y0, x1, y1; a wire stretch is a flat one) the slanted line of each candidate (length, x, y, px, py) touches."""
+    n = np.zeros(len(c), dtype=int)
+    dx, dy = c[:, 3] - c[:, 1], c[:, 4] - c[:, 2]
+    for x0, y0, x1, y1 in boxes:
+        ax, bx, ay, by = (x0 - c[:, 1]) / dx, (x1 - c[:, 1]) / dx, (y0 - c[:, 2]) / dy, (y1 - c[:, 2]) / dy
+        n += np.maximum(np.maximum(np.minimum(ax, bx), np.minimum(ay, by)), 0) <= np.minimum(np.minimum(np.maximum(ax, bx), np.maximum(ay, by)), 1)
+    return n
+
+
+def _leaders(w: Elem, k: int, segs: list[Any], boxes: list[Any]) -> Iterator[tuple[float, float, float, float]]:
+    """Places for the label of a wire with no room beside it: (x, y) where a thin slanted leader leaves the label, (px, py) where it meets the wire.
+    Those whose leader crosses the fewest other wires first, of these the nearest. A leader never touches a part or a text."""
+    pts = w["points"]
+    xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+    near = lambda x0, y0, x1, y1: x0 < max(xs) + LEAD and x1 > min(xs) - LEAD and y0 < max(ys) + LEAD and y1 > min(ys) - LEAD  # noqa: E731
+    other = [s[1:] for s in segs if s[0] != k and near(*s[1:])]
+    at = []
+    for a, b in zip(pts, pts[1:]):
+        n = abs(a[0] - b[0]) + abs(a[1] - b[1])
+        for m in [2.5 + 5 * i for i in range(int(n // 5))]:
+            px, py = a[0] + (b[0] - a[0]) * m / n, a[1] + (b[1] - a[1]) * m / n
+            if not any(x0 - 1 < px < x1 + 1 and y0 - 1 < py < y1 + 1 for x0, y0, x1, y1 in other): at.append((px, py))      # the leader ends on one wire only
+    at = at[::max(1, len(at) // 8)]
+    if not at: return
+    off = [d for d in range(-LEAD, LEAD + 1, 5) if d]
+    c = np.array([(abs(dx) + abs(dy), px + dx, py + dy, px, py) for px, py in at for dx in off for dy in off])
+    c = c[_hits(c, [b for b in boxes if near(*b)]) == 0]
+    for i in np.lexsort((*c.T[::-1], _hits(c, other))): yield tuple(c[i, 1:].tolist())
 
 
 def _labels(syms: list[Any], wires: list[Any], texts: list[Any], bounds: tuple[float, float, float, float]) -> int:
     """Puts every wire's label (`L01 22 AWG RD`) next to its own wire: above (or below) a free horizontal stretch, else beside a vertical one; at both ends of a
-    long wire and about every EVERY mm in between. A label that finds no place is stacked on two lines first. Never within NEAR mm of another wire.
-    Appends the texts; returns the number of wires that got none."""
+    long wire and about every EVERY mm in between. A label that finds no place is stacked on two lines first; a wire with no room at all has its label in the
+    nearest free place, with a leader. Never within NEAR mm of another wire.
+    Appends the texts; returns the number of wires that had no room beside them."""
     segs: list[tuple[int, float, float, float, float]] = []      # (wire index, x0, y0, x1, y1) normalised
     for k, w in enumerate(wires):
         p = w["points"]
@@ -813,6 +849,7 @@ def _labels(syms: list[Any], wires: list[Any], texts: list[Any], bounds: tuple[f
                     elif bx0 - 3 < it[0] < bx1 + 3 and by0 - 3 < it[1] < by1 + 3: return False
         return True
     unlabeled = 0
+    bare: list[tuple[int, str]] = []
     new: list[Any] = []
     at: dict[int, list[tuple[float, float]]] = defaultdict(list)      # wire index -> centres of its labels so far
 
@@ -878,6 +915,12 @@ def _labels(syms: list[Any], wires: list[Any], texts: list[Any], bounds: tuple[f
                 if done: break
             got += done
             if not done and ti == 0: break
-        if not got: unlabeled += 1
+        if not got: unlabeled += 1; bare.append((k, lab))
+    for k, lab in bare:      # last, when every other label has its place
+        boxes = [(q["x"], q["y"], q["x"] + q["w"], q["y"] + q["h"]) for q in [*syms, *texts, *new]]
+        for x, y, px, py in _leaders(wires[k], k, segs, boxes):
+            t = S.text(lab, x + (0.8 if x > px else -0.8), y, "left" if x > px else "right", "wire", model=wires[k]["model"])
+            t["leader"] = [x, y, px, py]   # type: ignore[typeddict-unknown-key]
+            if add(k, [t]): break
     texts += new
     return unlabeled

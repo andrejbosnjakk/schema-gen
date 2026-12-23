@@ -1,8 +1,12 @@
 """Tests never touch the developer's real settings, projects or log (the app's per-user folder)."""
+import os
+import tempfile
 import time
 from types import SimpleNamespace
 
 import pytest
+
+os.environ["SCHEMAGEN_HOME"] = tempfile.mkdtemp(prefix="schemagen-home-")   # module and session fixtures start the app before the fixture below applies
 
 
 @pytest.fixture(autouse=True)
