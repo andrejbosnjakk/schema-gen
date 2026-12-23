@@ -7,10 +7,9 @@ diagram, finds mistakes, and answers "does it work with the power on?" without a
 
 ## Status
 
-- **1.3** (pre-release `1.3.0-beta1`, branch `dev/1.3`) is the current line: everything of 1.2, plus sub-systems, zones,
-  bundles and Wire IDs, and a wiring manual by sub-system with power distribution sheets and zone pages (CHANGELOG.md).
-- **1.2** (pre-release `1.2.0-dev`, branch `dev/1.2`) contains everything of 1.0 and 1.1: the app, and wiring drawings made
-  by schemagen's own drawing engine. The drawings are a review draft, not a wiring set.
+- **1.3.0** is the current release: everything of 1.2, plus sub-systems, zones, bundles and Wire IDs, and a wiring manual by
+  sub-system with power distribution sheets, zone pages and a review edition, read back and checked by an independent verifier
+  (CHANGELOG.md). The drawings are only as right as the wire list, and nobody but you has checked that against the vehicle.
 - The Python distribution is `schema-gen`; the import package and the command are `schemagen`.
 
 ## What the app does today
@@ -54,7 +53,7 @@ that does not fit one sheet becomes terminal strips. Long text is wrapped, never
 the book has a contents page. Output is deterministic. See [docs/drawing-model.md](docs/drawing-model.md).
 
 **The verifier** (`schemagen check-drawings <project> <pdf folder>`) reads the PDFs back, with no drawing-engine code,
-and compares every wire, pin, gauge, colour, junction, wire-table row and off-sheet flag with the wire list; it proves
+and compares every wire, pin, gauge, colour, junction, contact, wire-table row and off-sheet flag with the wire list, also in the wiring manual and its review edition; it proves
 the drawings match the wire list, not that the wire list matches the real harness.
 
 ## Install and run
@@ -81,8 +80,7 @@ pytest
   `npm run build` writes `schemagen/app/static/`; `npx playwright test` runs the end-to-end tests.
 
 Start with the [tutorial](docs/tutorial.md) for the CLI. See also [CHANGELOG.md](CHANGELOG.md),
-[docs/ROADMAP.md](docs/ROADMAP.md), [docs/decisions.md](docs/decisions.md), [docs/api.md](docs/api.md) and
-[docs/metrics.md](docs/metrics.md).
+[docs/ROADMAP.md](docs/ROADMAP.md), [docs/decisions.md](docs/decisions.md) and [docs/api.md](docs/api.md).
 
 ## Command line
 
@@ -284,7 +282,7 @@ served for tests and power users; the 1.0 frontend does not call them.
 
 This is about the optional WireViz route of `draw`; the default drawings come from the built-in engine (see above).
 Short version: WireViz renders everything this needs; Filare 1.6.0 (its fork) drops notes on simple nodes and
-wires without a length from the BOM, and does not install cleanly. Details in [docs/wireviz-evaluation.md](docs/wireviz-evaluation.md).
+wires without a length from the BOM, and does not install cleanly. Details in [docs/history/wireviz-evaluation.md](docs/history/wireviz-evaluation.md).
 The generator emits plain WireViz YAML, so the renderer stays replaceable.
 
 ## Licence
