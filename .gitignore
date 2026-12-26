@@ -17,3 +17,7 @@ packaging/.venv/
 packaging/build/
 packaging/dist/
 packaging/licences/THIRD_PARTY.txt
+# the compiled router (setup.py)
+*.so
+*.pyd
+*.o

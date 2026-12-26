@@ -29,7 +29,7 @@ def _stack(runs: list[Run], links: set[str]) -> list[Run]:
             while len(chain) < 3:
                 nxt = next((b for b in rest if id(b) not in used and b is not last and 0 <= b.top - last.bot < 1.6 and abs(b.em - last.em) < 0.05
                             and (abs(b.x0 - last.x0) < 0.3 or abs(b.x1 - last.x1) < 0.3)), None)
-                if nxt is None: break
+                if nxt is None or (whole := split_label(nxt.s)) and whole[1] and whole[2] and COLOUR.match(whole[2]): break      # a label on its own, under the name of a part
                 chain.append(nxt); last = nxt
                 sl = split_label(" ".join(r.s for r in chain))
                 if sl and sl[2] and COLOUR.match(sl[2]) or " ".join(r.s for r in chain) in links:

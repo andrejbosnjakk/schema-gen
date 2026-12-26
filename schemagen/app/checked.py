@@ -66,7 +66,7 @@ def _findings(st: Any, folder: Path) -> tuple[list[dict[str, Any]], bool]:
         return (list(d.findings) if known else []), known
     ov = aside.checked(st, folder / "overview.pdf")              # the overview was read back where it was drawn (aside.py)
     r = check_drawings(st.cfg.root, folder, overview=ov is None)
-    return r["findings"] + (ov or []), bool(r["drawings"])
+    return r["findings"] + (ov or []), bool(r["drawings"]) or ov is not None
 
 
 def _name(f: dict[str, Any]) -> str:

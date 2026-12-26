@@ -80,9 +80,9 @@ def main() -> int:
     try:
         ps = [Path(a.project)] if a.project else [sheet(tmp / f"{seed}{'c' if c else ''}", a.wires, seed, c) for seed in a.seeds for c in (True, False)]
         for p in ps:
-            st = State(p)
             for k in a.kinds:
                 for _ in range(a.runs):
+                    st = State(p)           # a project just opened: nothing remembered from an export before
                     s, c, v = run(st, k, tmp / "out"); times[k].append(s)
                     if v["ok"] is not True: bad += 1
                     print(f"{p.name:>6} {k:9} {s:6.1f} s (check {c:4.1f}) {'' if v['ok'] is True else v['text'][:150]}", flush=True)
