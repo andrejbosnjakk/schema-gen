@@ -15,7 +15,7 @@ LABEL = re.compile(r"^(?P<label>\S+) (?P<gauge>\d+(?:\.\d+)?(?: ?AWG| ?mm\S*)?|[
 FLAG_TO = re.compile(r"^(?:to|->|→)\s+(?P<far>.+)$")
 FLAG_CONT = re.compile(r"continues on sheet (?P<sheet>\d+)")
 FLAG_MORE = re.compile(r"^\+\s*(?P<n>\d+) more wires")
-DRAWING = re.compile(r"(?:drawing|dwg)\s+(?P<d>[\w.+-]+)", re.I)
+DRAWING = re.compile(r"\((?:drawing|dwg) (?P<n>[^()]+?)(?:, sheet [\d, -]+)?\)|(?:drawing|dwg)\s+(?P<d>[\w.+-]+)", re.I)   # a sub-system's name may have spaces
 SHEETREF = re.compile(r"sheet\s+(?P<s>\d+)", re.I)
 RGB = {"BK": (0, 0, 0), "WH": (1, 1, 1), "GY": (.6, .6, .6), "PK": (1, .4, .8), "RD": (1, 0, 0), "OG": (1, .5, 0), "YE": (1, 1, 0), "OL": (.44, .5, 0),
        "GN": (0, 1, 0), "TQ": (0, 1, 1), "LB": (.63, .87, 1), "BU": (0, .4, 1), "VT": (.5, 0, 1), "BN": (.54, .35, .34), "BG": (.8, .72, .45),
@@ -217,7 +217,7 @@ def parse_sheet(page: Sheet, lead: Any, conns: dict[str, set[str]]) -> SheetObs:
     for r in free:
         j = _wire_led(led, wires) if (led := _leader(r, page)) else _wire_under(r, wires)
         if j is not None and (sl := split_label(r.s)): lab_runs.append((r, j, sl))
-        elif (m := _label_of(r)) and ((m.group("colour") and COLOUR.match(m.group("colour")) and m.group("gauge")[0].isdigit()) or "AWG" in r.s or "mm" in r.s): ob.orphan_labels.append(r)
+        elif (m := _label_of(r)) and ((m.group("colour") and COLOUR.match(m.group("colour")) and m.group("gauge")[0].isdigit()) or "AWG" in r.s or re.search(r"\d ?mm", r.s)): ob.orphan_labels.append(r)
     used: set[int] = set()
     obs: list[WireObs] = []
     for j, w in enumerate(wires):
@@ -341,7 +341,7 @@ def _flags(ob: SheetObs, runs: list[Run]) -> list[FlagObs]:
         else: f.far = to.group("far")  # type: ignore[union-attr]
         sm, dm = SHEETREF.search(text), DRAWING.search(text)
         if sm and not cm: f.sheet = int(sm.group("s"))
-        if dm: f.drawing = dm.group("d")
+        if dm: f.drawing = dm.group("n") or dm.group("d")
         out.append(f)
     return out
 
@@ -424,9 +424,9 @@ def _ends(page: Sheet, free: list[Run], flags: list[FlagObs], uf: _UF, wend: dic
             if nid not in net_dots and _ground_mark(page, p):     # the only wire on a ground: no dot, the mark hangs from its end
                 net_dots[nid] = [p]
             if nid in net_dots:
-                ends.append(_node(p, nid, net_dots[nid], cand, free, uf))
+                ends.append(_node(p, nid, net_dots[nid], cand, free, [pt for k, a, b in lines if uf.find(k) == nid for pt in (a, b)], outs))
             else:
-                ends.append(_pin(p, q, nid, lines, free, outs, cand, conns, uf, ends_pts, tips) if touch(p) else End("pin", p, "?", net=nid))   # an end on nothing is a pin of nothing
+                ends.append(_pin(p, q, nid, lines, free, outs, cand, conns, uf, ends_pts, tips, page) if touch(p) else End("pin", p, "?", net=nid))   # an end on nothing is a pin of nothing
         obs[j].ends = sorted(obs[j].ends + ends, key=lambda x: (x.p[0], x.p[1]))
 
 
@@ -439,7 +439,7 @@ def _ground_mark(page: Sheet, p: Pt) -> bool:
 def _which(w: Any, p: Pt) -> int: return 0 if _eq(w.pts[0], p) else 1
 
 
-def _node(p: Pt, nid: Any, dots: list[Pt], cand: list[tuple[Run, str]], free: list[Run], uf: _UF) -> End:
+def _node(p: Pt, nid: Any, dots: list[Pt], cand: list[tuple[Run, str]], free: list[Run], tips: list[Pt], outs: list[Outline]) -> End:
     """A splice, bus or ground, or a pin that several wires share (they meet at dots): the component whose name stands nearest the net's dots, and what is
     printed right beside a dot (a pin name)."""
     best, bd = None, 1e9
@@ -449,11 +449,25 @@ def _node(p: Pt, nid: Any, dots: list[Pt], cand: list[tuple[Run, str]], free: li
     near = sorted((min(abs(r.x0 - q[0]) if r.x0 > q[0] else abs(q[0] - r.x1) for q in dots if abs(r.cy - q[1]) <= 1.4 and -0.5 <= (r.x0 - q[0]) <= 8 or -0.5 <= (q[0] - r.x1) <= 8), r.s)
                   for r in free if any(abs(r.cy - q[1]) <= 1.4 and (-0.5 <= r.x0 - q[0] <= 8 or -0.5 <= q[0] - r.x1 <= 8) for q in dots))
     toks = [s for _, s in near if not any(r.s == s or c == s for r, c in cand)]   # a name printed beside the dot is the part's name, not a pin
-    if best is None or bd > 14: return End("node", p, "?", net=nid, toks=toks)
+    if best is None or bd > 14:      # a pin of a large box: the lines of the net end on its edge, its name stands under it
+        box = next((o for o in outs if any(_dist_edge(t, o.pts) <= 0.35 for t in tips)), None)
+        under = [(r.top, c) for r, c in cand if abs(r.cx - (box.x0 + box.x1) / 2) < 6 and 0 <= r.top - box.y1 < 12] if box else []
+        if not under: return End("node", p, "?", net=nid, toks=toks)
+        best = min(under)[1]
     return End("node", p, best, net=nid, toks=toks)
 
 
-def _pin(p: Pt, q: Pt, nid: Any, lines: list[Any], free: list[Run], outs: list[Outline], cand: list[tuple[Run, str]], conns: dict[str, set[str]], uf: _UF, ends_pts: list[Pt], tips: list[Pt]) -> End:
+def _by_coil(tip: Pt, page: Sheet, cand: list[tuple[Run, str]]) -> str:
+    """The relay a contact belongs to when a dashed line links it to its coil: the name under that coil. The name of the relay drawn above can stand nearer."""
+    for a, b, _ in page.dashed:
+        (x, top), (_, bot) = sorted((a, b), key=lambda p: p[1])
+        if abs(x - tip[0]) > 12 or not -5 <= top - tip[1] <= 5 or bot - top > 60: continue
+        under = [(r.top - bot, c) for r, c in cand if r.x0 - 25 <= x <= r.x1 + 25 and 0 <= r.top - bot <= 14]
+        if under: return min(under)[1]
+    return ""
+
+
+def _pin(p: Pt, q: Pt, nid: Any, lines: list[Any], free: list[Run], outs: list[Outline], cand: list[tuple[Run, str]], conns: dict[str, set[str]], uf: _UF, ends_pts: list[Pt], tips: list[Pt], page: Sheet) -> End:
     """A pin: which symbol is behind the end of the wire (the outline it points into, else the nearest name), the connector header above it and the
     pin number or name standing next to it."""
     # direction into the symbol: along the stub that ends here, else against the wire
@@ -475,6 +489,7 @@ def _pin(p: Pt, q: Pt, nid: Any, lines: list[Any], free: list[Run], outs: list[O
             if heads: comp, box = min(heads, key=lambda x: (x[0].top, x[0].x0))[1], o; break
             under = [(r.top, c) for r, c in cand if abs(r.cx - (o.x0 + o.x1) / 2) < 6 and 0 <= r.top - o.y1 < 12]      # a plain box with its name below it
             if under: comp = min(under)[1]; break
+    if not comp: comp = _by_coil(far, page, cand)
     if not comp:
         near = [(min(max(r.x0 - far[0], 0, far[0] - r.x1) ** 2 + max(r.top - far[1], 0, far[1] - r.bot) ** 2, 1e9) ** .5, c) for r, c in cand]      # from the inner end of the lead
         near = [x for x in near if x[0] <= (45 if any(_eq(t, far) for t in tips) else 30)]      # a changeover relay with its coil has its name 31 mm below its top terminal

@@ -164,7 +164,11 @@ class Env:
         n.item2, n.fan, n.taps = None, {}, None
         if multi and rowwise:   # one row per wire at a shared pin
             n.item2 = dict(it, blocks=[dict(b, pins=[q for p in b["pins"] for q in ([dict(p, anchor=k) for k in multi[p["anchor"]]] if p["anchor"] in multi else [p])]) for b in it["blocks"]])  # noqa: E501
-        elif multi: n.fan = multi
+        elif multi:
+            if it["symbol"] == "coil" or S.fan_clear(S.build(it, 0, 0, sd)[0]["anchors"], multi): n.fan = multi  # type: ignore[arg-type]
+            else:   # no room below the pin: a box with a row per wire
+                n.item2 = S.boxed(it, multi)
+                sd = {k: s_ for k, s_, _, _ in n.ends}
         n.req = sd
         if it["symbol"] in BARS:   # an anchor per wire, in the order of the far ends
             pins = {p["anchor"]: p for b in it["blocks"] for p in b["pins"]}

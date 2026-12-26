@@ -29,6 +29,7 @@ from .style import GRID, SIZE, areas, ceil_to, text_w
 
 BARS = ("splice", "bus", "ground")
 GAP = 5.0
+SHARED = 6         # more wires than this going on elsewhere from one terminal are one summary flag
 SECOND = {"LOAD", "OUT", "B", "NO", "NC", "87", "87A", "2", "+", "OUT+"}   # terminal names of the second end of an in-line part
 Elem = dict[str, Any]
 
@@ -238,7 +239,11 @@ def place(page: Elem, size: str = "A3", fside: dict[str, str] | None = None, spr
         if multi and rowwise:   # one row per wire at a shared pin
             n.item2 = dict(it, blocks=[dict(b, pins=[q for p in b["pins"] for q in ([dict(p, anchor=k) for k in multi[p["anchor"]]] if p["anchor"] in multi else [p])])  # noqa: E501
                                        for b in it["blocks"]])
-        elif multi: n.fan = multi
+        elif multi:
+            if S.fan_clear(S.build(it, 0, 0, sd)[0]["anchors"], multi): n.fan = multi  # type: ignore[arg-type]
+            else:   # no room below the pin: a box with a row per wire
+                n.item2 = S.boxed(it, multi)
+                sd = {k: s_ for k, s_, _, _ in n.ends}
         if it["symbol"] == "harness" and len(it["blocks"]) == 2:
             for i, b in enumerate(it["blocks"]):
                 for p in b["pins"]:
@@ -458,6 +463,19 @@ def _flag(sc: Elem, e: Elem, at: str, other: str, sheet: int | None, text: str |
                 **{k: e[k] for k in ("wire_id", "through") if e.get(k)})
 
 
+def _more(sc: Elem, it: Elem, lst: list[tuple[str, Elem, str]], mk: list[Elem], pin: str | None = None, shown: list[int] | None = None) -> Elem:
+    """One summary flag for the flags `mk` of the conductors `lst` (anchor, element, other end) that go on elsewhere from the part `it`. pin: they share this
+    terminal, which the sheets `shown` of this drawing have too."""
+    cov = [dict(id=_cid(e), at=a, target=o, label=e["label"], gauge=e["gauge"], colour=e["colour"], text=(e.get("text") or _words(sc, o)).removeprefix("→ "))
+           for a, e, o in lst if "covers" not in e]
+    cov += [c for _, e, _ in lst for c in e.get("covers", [])]
+    there = next((m.group(0) for _, e, _ in lst if e.get("covers") and (m := re.search(r"\s*\(drawing [^)]*\)$", e["text"]))), "")
+    sub = sc["scope"]["kind"] == "subsystem"
+    sh = [] if sub and pin is None else sorted(shown or []) if pin is not None else sorted({int(m["sheet"]) for m in mk if m.get("sheet")})     # in the manual: the bus's own chapter, or no place when it has none
+    return dict(mk[0], id=f"cont:+{_cid(mk[0])}", text=f"+ {len(cov)} more wires on {it['code']}{pin or ''}" + (I.suffix(sc["scope"]["ids"][0] if sub else _own(sc), sh) if sh else there),
+                kind="off_sheet" if sub else "continuation", sheet=sh[0] if sh else None, covers=cov, at=cov[0]["at"], target=cov[0]["target"])
+
+
 def _page(sc: Elem, elems: list[tuple[str, Elem]], nums: dict[str, list[int]] | None = None, me: int = 0) -> Elem:
     """The sub-scene of some elements (wires and flags): their items with only the pins they use (an item that is in scope keeps the spare pins
     between its first and last used pin), a wire is drawn on every page that shows both its ends, and every other conductor at a drawn anchor that
@@ -501,15 +519,15 @@ def _page(sc: Elem, elems: list[tuple[str, Elem]], nums: dict[str, list[int]] | 
         sheet = lambda e: min((n for n in nums.get(_cid(e), []) if n != me), default=None)  # noqa: E731
         mk = [dict(e, id=f"cont:+{_cid(e)}") if e.get("covers") else     # a summary flag stays one: it speaks for the bus, not for its first wire
               _flag(sc, e, a, o, sheet(e), e["text"].removeprefix("→ ") if "a" not in e else None) for a, e, o in lst]
-        if it["symbol"] in ("bus", "ground") and it["role"] != "in_scope" and len(mk) >= 4:
-            cov = [dict(id=_cid(e), at=a, target=o, label=e["label"], gauge=e["gauge"], colour=e["colour"], text=(e.get("text") or _words(sc, o)).removeprefix("→ "))
-                   for a, e, o in lst if "covers" not in e]
-            cov += [c for _, e, _ in lst for c in e.get("covers", [])]
-            there = next((m.group(0) for _, e, _ in lst if e.get("covers") and (m := re.search(r"\s*\(drawing [^)]*\)$", e["text"]))), "")
-            sub = sc["scope"]["kind"] == "subsystem"
-            sh = [] if sub else sorted({int(m["sheet"]) for m in mk if m.get("sheet")})     # in the manual: the bus's own chapter, or no place when it has none
-            mk = [dict(mk[0], id=f"cont:+{_cid(mk[0])}", text=f"+ {len(cov)} more wires on {it['code']}" + (I.suffix(_own(sc), sh) if sh else there),
-                       kind="off_sheet" if sub else "continuation", sheet=sh[0] if sh else None, covers=cov, at=cov[0]["at"], target=cov[0]["target"])]
+        if it["symbol"] in ("bus", "ground") and it["role"] != "in_scope" and len(mk) >= 4: mk = [_more(sc, it, lst, mk)]
+        elif it["symbol"] not in ("block", "harness", "dcdc"):      # a terminal many wires share: a flag each on every sheet would leave no room for the sheet's own wires (D134)
+            at = Counter(a for a, _, _ in lst)
+            for a in [a for a in dict.fromkeys(a for a, _, _ in lst) if at[a] > SHARED]:
+                here = [i for i, t in enumerate(lst) if t[0] == a]
+                pin = next((p["n"] for b in it["blocks"] for p in b["pins"] if p["anchor"] == a), "")
+                one = _more(sc, it, [lst[i] for i in here], [mk[i] for i in here], f" pin {pin}" if pin and it["symbol"] not in BARS else "", [n for n in nums.get("@" + a, []) if n != me])
+                keep = [i for i in range(len(lst)) if i not in here]
+                lst, mk = [lst[i] for i in keep] + [(a, one, one["target"])], [mk[i] for i in keep] + [one]
         cont += mk
     return dict(scope=sc["scope"], title=sc["title"], project=sc["project"], items=items, wires=wires, flags=sorted(flags + cont, key=lambda f: _nat(f["id"])))
 
@@ -628,6 +646,7 @@ def paginate(sc: Elem, size: str = "A3") -> list[Elem]:
     for i, es in enumerate(parts, 1):
         for _, e in es:
             nums[_cid(e)].append(i)
+            for a in (e["a"], e["b"]) if "a" in e else (e["at"],): nums["@" + a].append(i)      # the sheets that show a terminal
             if "own" in e: own[e["own"]] = i
     out = []
     for i, es in enumerate(parts, 1):
