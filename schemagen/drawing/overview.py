@@ -14,18 +14,21 @@ from __future__ import annotations
 
 import heapq
 import math
+from array import array
 from collections.abc import Iterator
 from collections import defaultdict, deque
+from operator import add as add_
 from typing import Any
 
 import numpy as np
 
 from ..app.workspace import _natural
+from . import _native
 from . import route as R
 from . import symbols as S
 from .geometry import Anchor, Geometry
 from .scope import scene
-from .style import GRID, MARGIN, PAD, SIZE, STRIP_H, ceil_to, text_w
+from .style import GRID, MARGIN, PAD, SIZE, STRIP_H, baseline_dy, ceil_to, text_h, text_w
 
 BARS = ("splice", "bus")
 BARISH = (*BARS, "harness")                  # symbols with an anchor per wire, any side
@@ -38,7 +41,10 @@ REROUTE_X, REROUTE_PASSES = 12, 2            # the reroute pass: price of a cros
 REROUTE_MIN, REROUTE_CAP = 4, 400            # ... for the wires with at least this many crossings, searching at most this many cells per cell of distance
 PROBE_X = 8                                  # a straight-shaped wire with at most this many crossings is taken without a search
 BEND, CROSS, ADJ = 2, 3, 0                   # prices of a bend, of a crossing and of a cell next to a parallel wire (room for labels between wires) in cells of wire
-BUDGET = 40000000                            # cells the search may look at in all (about 10 s); after that wires are routed without regard to each other
+# the searches for a wire, one after the other: (keep off the room reserved for other pins, cells around the two ends, cells looked at per cell of distance)
+NARROW = ((True, 10, 100), (True, 80, 120), (False, 80, 200), (False, 10000, 200))
+WIDE = ((True, 10000, 20000), (False, 10000, 20000))      # a page of more than RETRY wires: giving up early costs more there, in wires taken off and routed again
+ROOMY = 1.5                                  # ... and such a page starts with its parts this much farther apart: at 1 the wires get stuck (D138)
 G = (1 << 24) - 1                            # the heap key holds g as G - g
 HW = 1.0                                     # weight of the heuristic in the search: a little longer wires, far fewer cells looked at
 PITCH = 10.0                                 # distance between the taps of a harness connector: room for a label between two wires that leave it side by side
@@ -215,18 +221,24 @@ def _spread(ns: list[Node], pads: list[float], P: np.ndarray, gap: float, rounds
     hw = np.array([(n.w + n.stub["L"] + n.stub["R"]) / 2 + p for n, p in zip(ns, pads)])
     hh = np.array([n.h / 2 + p for n, p in zip(ns, pads)])
     sh = np.array([(n.stub["R"] - n.stub["L"]) / 2 for n in ns])      # the stubs make the box off-centre
-    idx = np.arange(len(ns))
+    HX, HY = hw[:, None] + hw[None, :], hh[:, None] + hh[None, :]
+    np.fill_diagonal(HX, -np.inf)
+    n = len(ns)
+    dx, dy, ox, oy, full = (np.empty((n, n)) for _ in range(5))       # written over in every round
     for _ in range(rounds):
-        C = P.copy(); C[:, 0] += sh
-        dx = C[None, :, 0] - C[:, None, 0]; dy = C[None, :, 1] - C[:, None, 1]       # [i, j]: from i to j
-        ox = hw[:, None] + hw[None, :] - np.abs(dx) - gap; oy = hh[:, None] + hh[None, :] - np.abs(dy) - gap
-        hit = (ox > 0) & (oy > 0) & (idx[:, None] != idx[None, :])
-        if not hit.any(): break
-        sx = np.where(dx != 0, np.sign(dx), np.where(idx[:, None] < idx[None, :], 1.0, -1.0)); sy = np.where(dy != 0, np.sign(dy), np.where(idx[:, None] < idx[None, :], 1.0, -1.0))  # noqa: E501
-        alongx = hit & (ox <= oy); alongy = hit & (ox > oy)
-        F = np.zeros_like(P)
-        F[:, 0] = -(np.where(alongx, ox * sx, 0.0)).sum(1) / 2 * 0.55
-        F[:, 1] = -(np.where(alongy, oy * sy, 0.0)).sum(1) / 2 * 0.55
+        cx, cy = P[:, 0] + sh, P[:, 1]
+        np.subtract(cx[None, :], cx[:, None], out=dx); np.subtract(cy[None, :], cy[:, None], out=dy)       # [i, j]: from i to j
+        np.subtract(HX, np.abs(dx, out=ox), out=ox); np.subtract(HY, np.abs(dy, out=oy), out=oy)
+        ox -= gap; oy -= gap
+        i, j = np.nonzero((ox > 0) & (oy > 0))
+        if not len(i): break
+        ax, ay, ux, uy = ox[i, j], oy[i, j], dx[i, j], dy[i, j]
+        first = np.where(i < j, 1.0, -1.0)
+        alongx = ax <= ay
+        F = np.empty_like(P)
+        for k, push in enumerate((np.where(alongx, ax * np.where(ux != 0, np.sign(ux), first), 0.0), np.where(alongx, 0.0, ay * np.where(uy != 0, np.sign(uy), first)))):
+            full.fill(0.0); full[i, j] = push
+            F[:, k] = -full.sum(1) / 2 * 0.55
         P += np.clip(F, -40, 40)
         if snap: P[:] = np.round(P / GRID) * GRID
 
@@ -275,21 +287,23 @@ class Grid:
         s.x0, s.y0 = x0, y0
         s.W, s.H = int((x1 - x0) / GRID) + 3, int((y1 - y0) / GRID) + 3
         s.blk = bytearray(s.W * s.H)
-        s.nores = [0] * (s.W * s.H)
+        s.nores = array("i", bytes(4 * s.W * s.H))
         s.use: dict[int, dict[str, int]] = {}      # cell -> wire -> what it uses of it
         s.paths: dict[str, list[int]] = {}
         s.full: dict[str, list[tuple[int, int]]] = {}  # wire id -> its cells with the direction of travel
         s.spent = 0                                # cells looked at by the search so far (a budget, so the drawing time stays bounded and deterministic)
         s.occ = bytearray(s.W * s.H)               # 1 a wire passes horizontally, 2 vertically, 4 a wire ends or turns here
         s.ids: dict[str, int] = {}                 # wire id -> a number (the reservations hold numbers)
-        s.res = [0] * (s.W * s.H)                  # the two cells in front of a pin belong to its wire ...
-        s.res2 = [0] * (s.W * s.H)                 # ... and the row farther out: nobody else runs along it or turns on it (crossing is fine)
-        s.res1 = [0] * (s.W * s.H)                 # the first cell only: the reservation of a wire that cannot get through otherwise
+        s.res = array("i", bytes(4 * s.W * s.H))                  # the two cells in front of a pin belong to its wire ...
+        s.res2 = array("i", bytes(4 * s.W * s.H))                 # ... and the row farther out: nobody else runs along it or turns on it (crossing is fine)
+        s.res1 = array("i", bytes(4 * s.W * s.H))                 # the first cell only: the reservation of a wire that cannot get through otherwise
         for ix in range(s.W): s.blk[ix] = s.blk[(s.H - 1) * s.W + ix] = 1
         for iy in range(s.H): s.blk[iy * s.W] = s.blk[iy * s.W + s.W - 1] = 1
         s.delta = (1, -1, s.W, -s.W)                # E W S N
-        s.cx = [c % s.W for c in range(s.W * s.H)]  # column and row of every cell
-        s.cy = [c // s.W for c in range(s.W * s.H)]
+        s.cx: list[int] = []
+        s.cy: list[int] = []
+        s.scratch: list[Any] | None = None         # the compiled search's arrays (_native.py)
+        s.turn = 0
 
     def cell(s, x: float, y: float) -> int:
         return (round((y - s.y0) / GRID) + 1) * s.W + round((x - s.x0) / GRID) + 1
@@ -317,20 +331,29 @@ class Grid:
         """Cells (with the direction of travel) from `start` (leaving in d0) to `goal` (arriving in dg); None when there is no way inside the window.
         cross: the price of a crossing (default CROSS)."""
         xc = cross or CROSS
-        W, blk, occ, res, delta = s.W, s.blk, s.occ, s.res if strict else s.res1, s.delta
+        W, res = s.W, s.res if strict else s.res1
         res2 = s.res2 if strict else s.nores
         me = s.ids.setdefault(wid, len(s.ids) + 1)
         if s.sealed(start, me, res) or s.sealed(goal, me, res): return None          # a search would only look at the whole window to find that out
         sx, sy, gx, gy = start % W, start // W, goal % W, goal // W
-        lo_x, hi_x, lo_y, hi_y = min(sx, gx) - margin, max(sx, gx) + margin, min(sy, gy) - margin, max(sy, gy) + margin
-        if not hasattr(s, "cx"): s.cx, s.cy = [c % W for c in range(W * s.H)], [c // W for c in range(W * s.H)]
+        box = (min(sx, gx) - margin, max(sx, gx) + margin, min(sy, gy) - margin, max(sy, gy) + margin)
+        path = (_native.search if _native.lib else Grid._search)(s, start * 4 + d0, goal * 4 + dg, me, res, res2, box, cap, xc)
+        return [(q >> 2, q & 3) for q in reversed(path)] if path else None
+
+    def _search(s, first: int, goal_state: int, me: int, res: Any, res2: Any, box: tuple[int, int, int, int], cap: int, xc: int) -> list[int] | None:
+        """The states (cell * 4 + direction) from the goal back to the first; None when there is no way or more than `cap` states were looked at. `_route.c` is the
+        same search and is used when it is there: change both, tests/test_router.py compares them."""
+        W, blk, occ, delta = s.W, s.blk, s.occ, s.delta
+        start, goal = first >> 2, goal_state >> 2
+        sx, sy, gx, gy = start % W, start // W, goal % W, goal // W
+        lo_x, hi_x, lo_y, hi_y = box
+        if not s.cx: s.cx, s.cy = [c % W for c in range(W * s.H)], [c // W for c in range(W * s.H)]      # column and row of every cell
         cx, cy = s.cx, s.cy
         hx = [abs(x - gx) for x in range(W)]                # the distance to the goal by column and by row: no division in the loop
         hy = [abs(y - gy) for y in range(s.H)]
-        g0 = {start * 4 + d0: 0}
-        heap = [((hx[sx] + hy[sy]) << 48 | G << 24 | start * 4 + d0)]       # f, then deeper first (larger g), then the state: one integer, the order of the tuples before  # noqa: E501
+        g0 = {first: 0}
+        heap = [((hx[sx] + hy[sy]) << 48 | G << 24 | first)]       # f, then deeper first (larger g), then the state: one integer, the order of the tuples before  # noqa: E501
         came: dict[int, int] = {}
-        goal_state = goal * 4 + dg
         n = 0
         pop, push, get = heapq.heappop, heapq.heappush, g0.get
         while heap:
@@ -342,7 +365,7 @@ class Grid:
                 path = [st]
                 while path[-1] in came: path.append(came[path[-1]])
                 s.spent += n
-                return [(q >> 2, q & 3) for q in reversed(path)]
+                return path
             n += 1
             if n > cap: s.spent += n; return None
             c, d = st >> 2, st & 3
@@ -506,7 +529,7 @@ def _info(sc: Any, title: str, meta: dict[str, str]) -> dict[str, str]:
 def _blank(info: dict[str, str], pn: int, of: int, note: str) -> dict[str, Any]:
     """A page with nothing on it but its title block and a note that says why."""
     out: dict[str, Any] = dict(n=pn, of=of, size="330x200", w_mm=330.0, h_mm=200.0, grid_mm=5.0, symbols=[], wires=[], texts=[], flags=[], rules=[],
-                               table=dict(sheet=pn, rows=[]), late=0, unlabeled=0)
+                               table=dict(sheet=pn, rows=[]), unlabeled=0)
     out.update(S.furniture(info, "330x200", pn, of, [], [note]))
     return out
 
@@ -619,7 +642,8 @@ def _page(sc: Any, kind: str, title: str, meta: dict[str, str], pn: int, of: int
         if u != v: wmap[tuple(sorted((idx[u], idx[v])))] += 1.0       # type: ignore[index]
     el = [(i, j, wt) for (i, j), wt in sorted(wmap.items())]
     P = _place(ns, el, np.array([[n.x + n.w / 2, n.y + n.h / 2] for n in ns], dtype=float))
-    scale = scale0
+    big = len(wires) > RETRY
+    scale = scale0 * ROOMY if big else scale0
     sheet: dict[str, Any] = {}
     for attempt in range(4):
         Pa = (P - P.mean(0)) * scale + P.mean(0)
@@ -669,7 +693,6 @@ def _page(sc: Any, kind: str, title: str, meta: dict[str, str], pn: int, of: int
         todo_w = sorted(edges, key=lambda e: (abs(anchor_pt[e[1], e[2]][0] - anchor_pt[e[3], e[4]][0]) + abs(anchor_pt[e[1], e[2]][1] - anchor_pt[e[3], e[4]][1]), _natural(e[0]["id"])))  # noqa: E501
         by_id = {e[0]["id"]: e for e in edges}
         queue = deque(todo_w)
-        late = 0
         tries: dict[str, int] = defaultdict(int)
         while queue:
             item = queue.popleft()
@@ -681,15 +704,10 @@ def _page(sc: Any, kind: str, title: str, meta: dict[str, str], pn: int, of: int
             da, db = d_out[sa], d_out[sb] ^ 1               # leave a in its side's direction; arrive at b moving towards its anchor
             path, pr = None, grid.probe(w["id"], ca, da, cb, db)
             if pr and pr[0] <= PROBE_X and grid.adjacent(pr[1]) <= 4: path = pr[1]
-            for strict, margin, cap in (() if path or grid.spent > BUDGET else ((True, 10, 100), (True, 80, 120), (False, 80, 200), (False, 10000, 200))):  # noqa: E501
+            for strict, margin, cap in () if path else WIDE if big else NARROW:
                 path = grid.route(w["id"], ca, da, cb, db, margin, strict, cap * (1 + 6 * tries[w["id"]]) * (abs(ca % grid.W - cb % grid.W) + abs(ca // grid.W - cb // grid.W) + 30))  # noqa: E501
                 if path: break
             if path is None and pr: path = pr[1]
-            if path is None and grid.spent > BUDGET:        # the search budget is used up: ignore the other wires (the gates may then fail) rather than run on
-                saved, grid.occ = grid.occ, bytearray(len(grid.occ))
-                path = grid.route(w["id"], ca, da, cb, db, 10000, False, 400000)
-                grid.occ = saved
-                late += path is not None
             if path is None:                                # rip up what is near its ends, route this wire first, then the others again
                 victims = grid.near([ca, cb], (3, 6, 10, 10)[tries[w["id"]]]) if tries[w["id"]] < 4 else []
                 if not victims:                             # nothing to move out of the way: the searches above gave up early, look for as long as it takes
@@ -761,7 +779,6 @@ def _page(sc: Any, kind: str, title: str, meta: dict[str, str], pn: int, of: int
     if led: notes.append("A label at a thin slanted line belongs to the wire the line ends on.")
     sheet = dict(n=pn, of=of, size=size, w_mm=W, h_mm=H, grid_mm=5.0, symbols=syms, wires=out, texts=texts, flags=[], rules=[], table=dict(sheet=pn, rows=[]))
     sheet.update(S.furniture(info, size, pn, of, list(dict.fromkeys(s["kind"] for s in syms)), notes))
-    sheet["late"] = late                                  # wires routed after the budget ran out
     sheet["unlabeled"] = unlabeled                         # prototype counters
     return sheet, info
 
@@ -810,12 +827,12 @@ def _hits(c: np.ndarray, boxes: list[Any]) -> np.ndarray:
     return n
 
 
-def _leaders(w: Elem, k: int, segs: list[Any], boxes: list[Any]) -> Iterator[tuple[float, float, float, float]]:
+def _leaders(w: Elem, k: int, segs: list[Any], boxes: list[Any], lead: int = LEAD) -> Iterator[tuple[float, float, float, float]]:
     """Places for the label of a wire with no room beside it: (x, y) where a thin slanted leader leaves the label, (px, py) where it meets the wire.
     Those whose leader crosses the fewest other wires first, of these the nearest. A leader never touches a part or a text."""
     pts = w["points"]
     xs, ys = [p[0] for p in pts], [p[1] for p in pts]
-    near = lambda x0, y0, x1, y1: x0 < max(xs) + LEAD and x1 > min(xs) - LEAD and y0 < max(ys) + LEAD and y1 > min(ys) - LEAD  # noqa: E731
+    near = lambda x0, y0, x1, y1: x0 < max(xs) + lead and x1 > min(xs) - lead and y0 < max(ys) + lead and y1 > min(ys) - lead  # noqa: E731
     other = [s[1:] for s in segs if s[0] != k and near(*s[1:])]
     at = []
     for a, b in zip(pts, pts[1:]):
@@ -825,7 +842,7 @@ def _leaders(w: Elem, k: int, segs: list[Any], boxes: list[Any]) -> Iterator[tup
             if not any(x0 - 1 < px < x1 + 1 and y0 - 1 < py < y1 + 1 for x0, y0, x1, y1 in other): at.append((px, py))      # the leader ends on one wire only
     at = at[::max(1, len(at) // 8)]
     if not at: return
-    off = [d for d in range(-LEAD, LEAD + 1, 5) if d]
+    off = [d for d in range(-lead, lead + 1, 5) if d]
     c = np.array([(abs(dx) + abs(dy), px + dx, py + dy, px, py) for px, py in at for dx in off for dy in off])
     c = c[_hits(c, [b for b in boxes if near(*b)]) == 0]
     for i in np.lexsort((*c.T[::-1], _hits(c, other))): yield tuple(c[i, 1:].tolist())
@@ -845,32 +862,33 @@ def _labels(syms: list[Any], wires: list[Any], texts: list[Any], bounds: tuple[f
     for h in H:
         for v in V:
             if v[0] != h[0] and h[1] < v[1] < h[3] and v[2] < h[2] < v[4]: cross.append((v[1], h[2]))
-    cell = 40.0
-    buckets: dict[tuple[int, int], list[tuple[str, Any]]] = defaultdict(list)
+    cell = 20.0
+    boxes_at: dict[tuple[int, int], list[Any]] = defaultdict(list); segs_at: dict[tuple[int, int], list[Any]] = defaultdict(list); cross_at: dict[tuple[int, int], list[Any]] = defaultdict(list)
 
-    def put(kind: str, item: Any, x0: float, y0: float, x1: float, y1: float) -> None:
+    def put(to: dict[tuple[int, int], list[Any]], item: Any, x0: float, y0: float, x1: float, y1: float) -> None:
         for i in range(int(x0 // cell), int(x1 // cell) + 1):
-            for j in range(int(y0 // cell), int(y1 // cell) + 1): buckets[i, j].append((kind, item))
-    for s in segs: put("seg", s, s[1], s[2], s[3], s[4])
-    for s in syms: put("box", (s["x"], s["y"], s["x"] + s["w"], s["y"] + s["h"]), s["x"], s["y"], s["x"] + s["w"], s["y"] + s["h"])
-    for t in texts: put("box", (t["x"], t["y"], t["x"] + t["w"], t["y"] + t["h"]), t["x"], t["y"], t["x"] + t["w"], t["y"] + t["h"])
-    for c in cross: put("cross", c, c[0], c[1], c[0], c[1])
+            for j in range(int(y0 // cell), int(y1 // cell) + 1): to[i, j].append(item)
+    for sg in segs: put(segs_at, sg, *sg[1:])
+    for q in [*syms, *texts]: b = (q["x"], q["y"], q["x"] + q["w"], q["y"] + q["h"]); put(boxes_at, b, *b)
+    for c in cross: put(cross_at, c, *c, *c)
 
     def free(k: int, bx0: float, by0: float, bx1: float, by1: float, inline: bool = False) -> bool:
-        seen: set[int] = set()
         m = 3.1
-        for i in range(int((bx0 - m) // cell), int((bx1 + m) // cell) + 1):
-            for j in range(int((by0 - m) // cell), int((by1 + m) // cell) + 1):
-                for kind, it in buckets.get((i, j), ()):
-                    if id(it) in seen: continue
-                    seen.add(id(it))
-                    if kind == "box":
-                        if it[0] < bx1 + 0.3 and bx0 < it[2] + 0.3 and it[1] < by1 + 0.3 and by0 < it[3] + 0.3: return False
-                    elif kind == "seg":
-                        if it[0] == k:      # its own wire: not through the label (the wire it sits on, under it, is fine)
-                            if it[1] < bx1 + 0.3 and bx0 < it[3] + 0.3 and it[2] < by1 + 0.3 and by0 < it[4] + 0.3 and not (it[2] == it[4] and (by1 - 0.3 <= it[2] <= by1 + 2.0 or by0 - 2.0 <= it[2] <= by0 + 0.3 or inline and by0 < it[2] < by1)): return False  # noqa: E501
-                        elif it[1] < bx1 + NEAR and bx0 - NEAR < it[3] and it[2] < by1 + NEAR and by0 - NEAR < it[4]: return False
-                    elif bx0 - 3 < it[0] < bx1 + 3 and by0 - 3 < it[1] < by1 + 3: return False
+        at = [(i, j) for i in range(int((bx0 - m) // cell), int((bx1 + m) // cell) + 1) for j in range(int((by0 - m) // cell), int((by1 + m) // cell) + 1)]
+        X1, Y1 = bx1 + 0.3, by1 + 0.3
+        for ij in at:
+            for x0, y0, x1, y1 in boxes_at.get(ij, ()):
+                if x0 < bx1 + 0.3 and bx0 < x1 + 0.3 and y0 < by1 + 0.3 and by0 < y1 + 0.3: return False
+        nx0, ny0, nx1, ny1 = bx0 - NEAR, by0 - NEAR, bx1 + NEAR, by1 + NEAR
+        for ij in at:
+            for w, x0, y0, x1, y1 in segs_at.get(ij, ()):
+                if w != k:
+                    if x0 < nx1 and nx0 < x1 and y0 < ny1 and ny0 < y1: return False
+                # its own wire: not through the label (the wire it sits on, under it, is fine)
+                elif x0 < X1 and bx0 < x1 + 0.3 and y0 < Y1 and by0 < y1 + 0.3 and not (y0 == y1 and (by1 - 0.3 <= y0 <= by1 + 2.0 or by0 - 2.0 <= y0 <= by0 + 0.3 or inline and by0 < y0 < by1)): return False
+        for ij in at:
+            for x, y in cross_at.get(ij, ()):
+                if bx0 - 3 < x < bx1 + 3 and by0 - 3 < y < by1 + 3: return False
         return True
     unlabeled = 0
     bare: list[tuple[int, str]] = []
@@ -888,8 +906,19 @@ def _labels(syms: list[Any], wires: list[Any], texts: list[Any], bounds: tuple[f
         if inline:
             for t in ts: t["inline"] = True   # type: ignore[typeddict-unknown-key]
         for t in ts:
-            new.append(t); put("box", (t["x"], t["y"], t["x"] + t["w"], t["y"] + t["h"]), t["x"], t["y"], t["x"] + t["w"], t["y"] + t["h"])
+            new.append(t); b = (t["x"], t["y"], t["x"] + t["w"], t["y"] + t["h"]); put(boxes_at, b, *b)
         return True
+    TH, UP = text_h(SIZE), baseline_dy(SIZE) - SIZE / 2       # the box of a text around its line, as symbols.text makes it
+
+    def room(k: int, ws: list[float], xs: list[float], cys: list[float], inline: bool) -> bool:
+        """Whether lines of the widths ws have their place at (left edge, centre line): the tests of add, before any text is made."""
+        lx, ty = [round(x, 3) for x in xs], [round(y - UP, 3) for y in cys]
+        bx0, by0, bx1, by1 = min(lx), min(ty), max(map(add_, lx, ws)), max(ty) + TH
+        if bx0 < bounds[0] or by0 < bounds[1] or bx1 > bounds[2] or by1 > bounds[3]: return False
+        cx, cy = (bx0 + bx1) / 2, (by0 + by1) / 2
+        for x, y in at[k]:
+            if abs(cx - x) < APART and abs(cy - y) < APART: return False
+        return free(k, bx0, by0, bx1, by1, inline)
     for k, w in enumerate(wires):
         lab = R.label_text(w)
         words = lab.split(" ", 1)
@@ -928,7 +957,12 @@ def _labels(syms: list[Any], wires: list[Any], texts: list[Any], bounds: tuple[f
                             for side in ("R", "L"):
                                 cand.append((abs(arc0 + mid - t) + 10.0, side, x, yy))
                             yy += 2.5
+                ws, nl = [text_w(ln, SIZE) for ln in lines], len(lines)
                 for _, kd, ax, ay in sorted(cand, key=lambda c: c[0]):
+                    if kd == "i": place = [ax], [ay]
+                    elif kd == "h": place = [ax] * nl, [ay - 2.5 - 4.5 * (nl - 1 - r) if not below else ay + 2.5 + 4.5 * r for r in range(nl)]
+                    else: place = [ax + 1.8 if kd == "R" else ax - 1.8 - wd for wd in ws], [ay + 4.5 * (r - (nl - 1) / 2) for r in range(nl)]
+                    if not room(k, ws, *place, kd == "i"): continue
                     if kd == "i": ts = [S.text(lab, ax, ay, "left", "wire", model=w["model"])]
                     elif kd == "h":
                         ts = [S.text(ln, ax, ay - 2.5 - 4.5 * (len(lines) - 1 - r) if not below else ay + 2.5 + 4.5 * r, "left", "wire", model=w["model"]) for r, ln in enumerate(lines)]  # noqa: E501
@@ -942,7 +976,7 @@ def _labels(syms: list[Any], wires: list[Any], texts: list[Any], bounds: tuple[f
         if not got: unlabeled += 1; bare.append((k, lab))
     for k, lab in bare:      # last, when every other label has its place
         boxes = [(q["x"], q["y"], q["x"] + q["w"], q["y"] + q["h"]) for q in [*syms, *texts, *new]]
-        for x, y, px, py in _leaders(wires[k], k, segs, boxes):
+        for x, y, px, py in (q for far in (LEAD, 3 * LEAD) for q in _leaders(wires[k], k, segs, boxes, far)):      # farther only where nothing near is free
             t = S.text(lab, x + (0.8 if x > px else -0.8), y, "left" if x > px else "right", "wire", model=wires[k]["model"])
             t["leader"] = [x, y, px, py]   # type: ignore[typeddict-unknown-key]
             if add(k, [t]): break
