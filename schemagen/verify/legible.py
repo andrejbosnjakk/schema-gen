@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from .parse import SheetObs
-from .pdfread import Run
+from .pdfread import Index, Run
 
 MIN_CAP_MM = 2.0   # smallest letter height at A3
 A3_W = 420.0
@@ -68,10 +68,11 @@ def findings(ob: SheetObs, actual: bool = False) -> list[dict[str, Any]]:
     for o in pg.outlines:
         if o.y0 < sy0 - 0.5:
             for p, q in zip(o.pts, o.pts[1:]): lines.append((p, q, 0.17, -2))
+    line_at = Index(lines, lambda k: (min(k[0][0], k[1][0]) - k[2], min(k[0][1], k[1][1]) - k[2], max(k[0][0], k[1][0]) + k[2], max(k[0][1], k[1][1]) + k[2]))
     for r in runs:
         if region(r) != "drawing": continue
         bx = _box(r)
-        for p, q, half, j in lines:
+        for p, q, half, j in line_at.near(*bx):
             if max(p[0], q[0]) + half < bx[0] or min(p[0], q[0]) - half > bx[2] or max(p[1], q[1]) + half < bx[1] or min(p[1], q[1]) - half > bx[3]: continue
             if owned.get(id(r)) == j: continue
             if _hit_seg(bx, p, q, half):

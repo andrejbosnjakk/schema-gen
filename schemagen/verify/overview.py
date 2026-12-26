@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from . import expect as X
-from . import legible
+from . import inked, legible
 from .check import Drawing, _show, _term, end_matches
 from .parse import COLOUR, End, SheetObs, WireObs, parse_sheet, same_colour, split_label
 from .pdfread import Run, Sheet, read
@@ -87,7 +87,7 @@ def _ground(pg: Sheet, p: tuple[float, float], q: tuple[float, float]) -> bool:
     n = (dx * dx + dy * dy) ** .5 or 1.0
     ux, uy = dx / n, dy / n
     bars = 0
-    for a, b, _, _ in pg.segs:
+    for _, (a, b, _, _) in pg.seg_at.near(*p, *p, 9.0):
         ln = ((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2) ** .5
         if not 0.5 < ln <= 4.5 or abs((b[0] - a[0]) * ux + (b[1] - a[1]) * uy) > 0.2: continue       # a bar across the wire
         m = ((a[0] + b[0]) / 2 - p[0], (a[1] + b[1]) / 2 - p[1])
@@ -95,11 +95,13 @@ def _ground(pg: Sheet, p: tuple[float, float], q: tuple[float, float]) -> bool:
     return bars >= 2
 
 
-def _led(pg: Sheet, p: tuple[float, float], dot: tuple[float, float]) -> bool:
-    """The wire end p is at the dot, or one level line of the splice leads from it to the dot (longer when the splice's pins have names)."""
-    if abs(dot[1] - p[1]) >= 0.3: return False
-    lo, hi = sorted((p[0], dot[0]))
-    return hi - lo < 0.3 or any(abs(a[1] - p[1]) < 0.3 and abs(b[1] - p[1]) < 0.3 and min(a[0], b[0]) <= lo + 0.3 and max(a[0], b[0]) >= hi - 0.3 for a, b, _, _ in pg.segs)
+def _led(pg: Sheet, p: tuple[float, float]) -> bool:
+    """The wire end p is at a dot, or one level line of the splice leads from it to a dot (longer when the splice's pins have names)."""
+    if any(abs(q[0] - p[0]) < 0.3 and abs(q[1] - p[1]) < 0.3 for q in pg.dot_at.near(*p, *p)): return True
+    for _, (a, b, _, _) in pg.seg_at.near(*p, *p):
+        x0, x1 = min(a[0], b[0]) - 0.3, max(a[0], b[0]) + 0.3
+        if abs(a[1] - p[1]) < 0.3 and abs(b[1] - p[1]) < 0.3 and x0 <= p[0] <= x1 and any(x0 <= q[0] <= x1 and abs(q[1] - p[1]) < 0.3 for q in pg.dot_at.near(x0, p[1], x1, p[1])): return True
+    return False
 
 
 def _wires(d: Drawing) -> None:
@@ -121,13 +123,14 @@ def _wires(d: Drawing) -> None:
     for w in ob.wires:
         for e in w.ends:
             if e.kind == "node" and w.labels: net[e.net].add(w.labels[0])
-    node = lambda comp: {c.label for c in want if comp in (c.a[0], c.b[0])}  # noqa: E731
+    node: dict[str, set[str]] = defaultdict(set)         # the labels of the wires of a part
+    for c in want: node[c.a[0]].add(c.label); node[c.b[0]].add(c.label)
 
     def matches(w: WireObs, e: End, t: X.Term) -> bool:
         i = 0 if e.p == w.pts[0] else -1
         if t[0] in ex.ground: return _ground(d.pages[0], e.p, w.pts[1 if i == 0 else -2])
         if ex.kind.get(t[0]) in ("splice", "bus"):      # the wires of a splice or bus meet at dots, one at each end
-            return e.kind == "node" and e.comp in ("?", t[0]) and net[e.net] == node(t[0]) and (ex.kind[t[0]] == "bus" or any(_led(d.pages[0], e.p, q) for q in d.pages[0].dots))
+            return e.kind == "node" and e.comp in ("?", t[0]) and net[e.net] == node[t[0]] and (ex.kind[t[0]] == "bus" or _led(d.pages[0], e.p))
         return end_matches(e, t, ex)
     for lab, cs in by_label.items():
         if lab not in d.recs:
@@ -166,16 +169,15 @@ def _page(d: Drawing, k: int, n: int, source: dict[str, str] | None) -> None:
     if t.get("scope") != "overview": d.add("title", f"title block scope is {t.get('scope')!r}, not 'overview'", 1)
     if source and t.get("source") and source["name"] not in t["source"]: d.add("title", f"title block source {t.get('source')!r} is not {source['name']!r}", 1)
     if d.scope: _wires(d)
+    inked.lines(d, ob)          # wires on top of each other, or through a part
     _bars(ob)
     for a in ob.anomalies: d.add("junction", a, 1)
     for r in ob.orphan_labels: d.add("label", f"label text '{r.s}' is not on any wire", 1)
     for w in ob.wires:      # a label must read as belonging to one wire: no other wire within NEAR mm of it
         for r in w.label_runs:
-            for j, o in enumerate(ob.wires):
-                if j == w.j: continue
-                if any(min(max(r.x0 - max(a[0], b[0]), 0, min(a[0], b[0]) - r.x1) ** 2 + max(r.top - max(a[1], b[1]), 0, min(a[1], b[1]) - r.bot) ** 2, 1e9) ** .5 < NEAR
-                       for a, b in zip(o.pts, o.pts[1:])):
-                    d.add("label", f"label '{r.s}' sits next to another wire ({'/'.join(o.labels) or '?'})", 1)
+            for j, a, b in ob.page.wire_at.near(r.x0, r.top, r.x1, r.bot, NEAR + 0.5):
+                if j != w.j and (max(r.x0 - max(a[0], b[0]), 0, min(a[0], b[0]) - r.x1) ** 2 + max(r.top - max(a[1], b[1]), 0, min(a[1], b[1]) - r.bot) ** 2) ** .5 < NEAR:
+                    d.add("label", f"label '{r.s}' sits next to another wire ({'/'.join(ob.wires[j].labels) or '?'})", 1)
                     break
     for f in legible.findings(ob, True): d.add(f.pop("kind"), f.pop("msg"), 1)
 

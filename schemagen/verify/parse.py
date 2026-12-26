@@ -8,7 +8,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
-from .pdfread import Outline, Pt, Run, Sheet
+from .pdfread import Index, Outline, Pt, Run, Sheet, _span
 
 TOL = 0.25                      # mm: points closer than this are one point
 LABEL = re.compile(r"^(?P<label>\S+) (?P<gauge>\d+(?:\.\d+)?(?: ?AWG| ?mm\S*)?|[A-Za-z?]+(?: [a-z]+)*)(?: (?P<colour>[A-Z]{2,8}))?$")
@@ -216,7 +216,7 @@ def parse_sheet(page: Sheet, lead: Any, conns: dict[str, set[str]]) -> SheetObs:
     # wires: labels
     lab_runs = []
     for r in free:
-        j = _wire_led(led, wires) if (led := _leader(r, page)) else _wire_under(r, wires)
+        j = _wire_led(led, page) if (led := _leader(r, page)) else _wire_under(r, page)
         if j is not None and (sl := split_label(r.s)): lab_runs.append((r, j, sl))
         elif (m := _label_of(r)) and ((m.group("colour") and COLOUR.match(m.group("colour")) and m.group("gauge")[0].isdigit()) or "AWG" in r.s or re.search(r"\d ?mm", r.s)): ob.orphan_labels.append(r)
     used: set[int] = set()
@@ -231,12 +231,10 @@ def parse_sheet(page: Sheet, lead: Any, conns: dict[str, set[str]]) -> SheetObs:
         o.through += THROUGH.findall(r.s)
         used.add(id(r))
     for fo in flags:
-        for j, w in enumerate(wires):
-            for e in (0, 1):
-                p = w.pts[0] if e == 0 else w.pts[-1]
-                if _dist_edge(p, fo.outline.pts) <= TOL + 0.1 and fo.wire < 0:
-                    fo.wire = j
-                    obs[j].ends.append(End("flag", p, text=fo.text, net=wend[(j, e)]))
+        for j, e, p in page.end_at.near(fo.outline.x0, fo.outline.y0, fo.outline.x1, fo.outline.y1):
+            if _dist_edge(p, fo.outline.pts) <= TOL + 0.1 and fo.wire < 0:
+                fo.wire = j
+                obs[j].ends.append(End("flag", p, text=fo.text, net=wend[(j, e)]))
     ob.flags = flags
     # the rest of the ends
     _ends(page, [r for r in free if id(r) not in used], flags, nets, wend, lead, conns, obs)
@@ -245,49 +243,46 @@ def parse_sheet(page: Sheet, lead: Any, conns: dict[str, set[str]]) -> SheetObs:
     return ob
 
 
-def _wire_under(r: Run, wires: list[Any]) -> int | None:
+def _wire_under(r: Run, page: Sheet) -> int | None:
     """The wire a label sits on: a horizontal stretch just below the text and as wide as the text overlaps."""
     best, bd = None, 1e9
-    for j, w in enumerate(wires):
-        for a, b in zip(w.pts, w.pts[1:]):
-            if abs(a[1] - b[1]) > TOL: continue
-            ov = min(max(a[0], b[0]), r.x1) - max(min(a[0], b[0]), r.x0)
-            d = a[1] - r.bot
-            if ov > 0.4 * (r.x1 - r.x0) and -0.8 <= d <= 1.8 and abs(d) < bd: best, bd = j, abs(d)
-    return best if best is not None else _wire_beside(r, wires)
+    for j, a, b in page.wire_at.near(r.x0, r.top, r.x1, r.bot, 3.0):
+        if abs(a[1] - b[1]) > TOL: continue
+        ov = min(max(a[0], b[0]), r.x1) - max(min(a[0], b[0]), r.x0)
+        d = a[1] - r.bot
+        if ov > 0.4 * (r.x1 - r.x0) and -0.8 <= d <= 1.8 and abs(d) < bd: best, bd = j, abs(d)
+    return best if best is not None else _wire_beside(r, page)
 
 
 def _leader(r: Run, page: Sheet) -> Pt | None:
     """Where the leader of a label points: the far end of a thin slanted line that starts at the middle of the label's left or right edge."""
     mid = (r.top + r.bot) / 2
-    for a, b, w, _ in page.segs:
-        if w > 0.25 or abs(a[0] - b[0]) <= TOL or abs(a[1] - b[1]) <= TOL: continue
+    for a, b in page.slanted:
         for p, q in ((a, b), (b, a)):
             if abs(p[1] - mid) < 1 and (0 <= r.x0 - p[0] < 1.5 and q[0] < p[0] or 0 <= p[0] - r.x1 < 1.5 and q[0] > p[0]): return q
     return None
 
 
-def _wire_led(p: Pt, wires: list[Any]) -> int | None:
+def _wire_led(p: Pt, page: Sheet) -> int | None:
     """The one wire a leader ends on; None when it ends on none or on more than one."""
-    on = [j for j, w in enumerate(wires) if any(_on_seg(p, a, b) for a, b in zip(w.pts, w.pts[1:]))]
-    return on[0] if len(on) == 1 else None
+    on = {j for j, a, b in page.wire_at.near(*p, *p) if _on_seg(p, a, b)}
+    return on.pop() if len(on) == 1 else None
 
 
-def _wire_beside(r: Run, wires: list[Any]) -> int | None:
+def _wire_beside(r: Run, page: Sheet) -> int | None:
     """A label that is not above a wire is just below a horizontal stretch or just beside a vertical one (the overview puts it there where wires run close)."""
     best, bd = None, 1e9
-    for j, w in enumerate(wires):
-        for a, b in zip(w.pts, w.pts[1:]):
-            if abs(a[1] - b[1]) <= TOL:
-                ov = min(max(a[0], b[0]), r.x1) - max(min(a[0], b[0]), r.x0)
-                d = r.top - a[1]
-                if ov > 0.4 * (r.x1 - r.x0) and -0.8 <= d <= 1.8 and abs(d) < bd: best, bd = j, abs(d)
-                d = abs(a[1] - r.cy)                                   # the label sits on its own wire (on a white backing)
-                if ov >= 0.95 * (r.x1 - r.x0) and d <= 0.8 and d < bd: best, bd = j, d
-            elif abs(a[0] - b[0]) <= TOL:
-                ov = min(max(a[1], b[1]), r.bot) - max(min(a[1], b[1]), r.top)
-                d = max(r.x0 - a[0], a[0] - r.x1)
-                if ov > 0.5 * (r.bot - r.top) and 0.2 <= d <= 2.6 and d < bd: best, bd = j, d
+    for j, a, b in page.wire_at.near(r.x0, r.top, r.x1, r.bot, 3.0):
+        if abs(a[1] - b[1]) <= TOL:
+            ov = min(max(a[0], b[0]), r.x1) - max(min(a[0], b[0]), r.x0)
+            d = r.top - a[1]
+            if ov > 0.4 * (r.x1 - r.x0) and -0.8 <= d <= 1.8 and abs(d) < bd: best, bd = j, abs(d)
+            d = abs(a[1] - r.cy)                                   # the label sits on its own wire (on a white backing)
+            if ov >= 0.95 * (r.x1 - r.x0) and d <= 0.8 and d < bd: best, bd = j, d
+        elif abs(a[0] - b[0]) <= TOL:
+            ov = min(max(a[1], b[1]), r.bot) - max(min(a[1], b[1]), r.top)
+            d = max(r.x0 - a[0], a[0] - r.x1)
+            if ov > 0.5 * (r.bot - r.top) and 0.2 <= d <= 2.6 and d < bd: best, bd = j, d
     return best
 
 
@@ -360,14 +355,18 @@ def _nets(page: Sheet, strip: tuple[float, float, float, float]) -> tuple[_UF, d
     dots = [d for d in page.dots if d[1] < strip[1] - 0.5]
     # group the end points
     groups: list[tuple[Pt, list[Any]]] = []
+    first: dict[tuple[int, int], list[int]] = {}         # the groups by the millimetre their point is in
     for k, p in ends:
-        for g in groups:
-            if _eq(g[0], p): g[1].append(k); break
-        else: groups.append((p, [k]))
+        ix, iy = int(p[0] // 1), int(p[1] // 1)
+        g = min((g for i in (ix - 1, ix, ix + 1) for j in (iy - 1, iy, iy + 1) for g in first.get((i, j), ()) if _eq(groups[g][0], p)), default=None)
+        if g is not None: groups[g][1].append(k)
+        else: first.setdefault((ix, iy), []).append(len(groups)); groups.append((p, [k]))
+    line_at = Index(lines, lambda k: _span(k[1], k[2]))
+    low = strip[1] - 0.5
     for p, ks in groups:
-        dot = any(_eq(d, p) for d in dots)
-        thru = [k for k, a, b in lines if _interior(p, a, b) and k not in ks]
-        wthru = [j for j, w in enumerate(page.wires) if any(_interior(p, a, b) for a, b in zip(w.pts, w.pts[1:]))]
+        dot = any(_eq(d, p) for d in page.dot_at.near(*p, *p) if d[1] < low)
+        thru = [k for k, a, b in line_at.near(*p, *p) if _interior(p, a, b) and k not in ks]
+        wthru = any(_interior(p, a, b) for _, a, b in page.wire_at.near(*p, *p))
         if dot:
             for k in ks[1:] + thru: uf.union(ks[0], k)
             for k in thru[1:]: uf.union(thru[0], k)
@@ -381,10 +380,11 @@ def _nets(page: Sheet, strip: tuple[float, float, float, float]) -> tuple[_UF, d
             if wthru and any(k[0] == "w" for k in ks): an.append(f"wire end on the body of another wire without a dot at {p[0]:.1f},{p[1]:.1f}")
     # dots that join several lines passing through (a bar) but have no end of their own at the dot
     for d in dots:
-        if any(_eq(d, p) for p, _ in groups): continue
-        thru = [k for k, a, b in lines if _on_seg(d, a, b)]
+        ix, iy = int(d[0] // 1), int(d[1] // 1)
+        if any(_eq(d, groups[g][0]) for i in (ix - 1, ix, ix + 1) for j in (iy - 1, iy, iy + 1) for g in first.get((i, j), ())): continue
+        thru = [k for k, a, b in line_at.near(*d, *d) if _on_seg(d, a, b)]
         for k in thru[1:]: uf.union(thru[0], k)
-        if any(_on_seg(d, a, b) for w in page.wires for a, b in zip(w.pts, w.pts[1:])): an.append(f"dot on the body of a wire at {d[0]:.1f},{d[1]:.1f}")
+        if any(_on_seg(d, a, b) for _, a, b in page.wire_at.near(*d, *d)): an.append(f"dot on the body of a wire at {d[0]:.1f},{d[1]:.1f}")
         if not thru: an.append(f"dot on nothing at {d[0]:.1f},{d[1]:.1f}")
     wend = {(j, e): uf.find(("w", j, e)) for j in range(len(page.wires)) for e in (0, 1)}
     return uf, wend, an
@@ -394,25 +394,29 @@ def _ends(page: Sheet, free: list[Run], flags: list[FlagObs], uf: _UF, wend: dic
           obs: list[WireObs]) -> None:
     """Resolves every wire end that is not at a flag: a node (it shares a net with a dot) or a pin. Appends to each wire's `ends` in point order."""
     net_dots: dict[Any, list[Pt]] = {}
-    lines = [(("s", i), a, b) for i, (a, b, w, st) in enumerate(page.segs) if st]
+    of_net: dict[Any, list[tuple[Pt, Pt]]] = {}           # the straight symbol lines of a net
+    for i, (a, b, _, st) in enumerate(page.segs):
+        if st: of_net.setdefault(uf.find(("s", i)), []).append((a, b))
     for d in page.dots:
-        for k, a, b in lines:
-            if _on_seg(d, a, b): net_dots.setdefault(uf.find(k), []).append(d)
-        for j, w in enumerate(page.wires):
-            for e in (0, 1):
-                if _eq(d, w.pts[0] if e == 0 else w.pts[-1]): net_dots.setdefault(uf.find(("w", j, e)), []).append(d)
+        for i, (a, b, _, st) in page.seg_at.near(*d, *d):
+            if st and _on_seg(d, a, b): net_dots.setdefault(uf.find(("s", i)), []).append(d)
+        for j, e, p in page.end_at.near(*d, *d):
+            if _eq(d, p): net_dots.setdefault(uf.find(("w", j, e)), []).append(d)
+    box = lambda r: (r.x0, r.top, r.x1, r.bot)  # noqa: E731
+    free_at = Index(free, box)
     cand: list[tuple[Run, str]] = []
     cont: set[int] = set()         # lines that only go on a name from the line above
     for r in free:
         if id(r) in cont: continue
-        c, more = _lead_run(r, free, lead)
+        c, more = _lead_run(r, free_at, lead)
         if c: cand.append((r, c)); cont |= {id(q) for q in more}
-    ends_pts = [pt for w in page.wires for pt in (w.pts[0], w.pts[-1])]
-    touch = lambda p: any(_eq(a, p) or _eq(b, p) for _, a, b in lines) or any(_dist_edge(p, o.pts) <= 0.35 for o in page.outlines)  # noqa: E731
+    cand_at, called = Index(cand, lambda k: box(k[0])), {x for r, c in cand for x in (r.s, c)}
+    touch = lambda p: any(st and (_eq(a, p) or _eq(b, p)) for _, (a, b, _, st) in page.seg_at.near(*p, *p)) or any(_dist_edge(p, o.pts) <= 0.35 for o in page.outline_at.near(*p, *p))  # noqa: E731,E501
     outs = sorted((o for o in page.outlines if o.x1 - o.x0 >= 6 and o.y1 - o.y0 >= 6), key=lambda o: -(o.x1 - o.x0) * (o.y1 - o.y0))
     tips = [((o.x0 + o.x1) / 2, (o.y0 + o.y1) / 2) for o in page.outlines if 1.2 <= o.x1 - o.x0 <= 2.4]      # the circles of contacts
     flag_outs = {id(f.outline) for f in flags}
     outs = [o for o in outs if id(o) not in flag_outs]
+    out_at, tip_at = Index(outs, lambda o: (o.x0, o.y0, o.x1, o.y1)), Index(tips, lambda t: (*t, *t))
     for j, w in enumerate(page.wires):
         pend = [e for e in obs[j].ends if e.kind == "flag"]
         flagged = {_which(w, e.p) for e in pend}
@@ -425,78 +429,79 @@ def _ends(page: Sheet, free: list[Run], flags: list[FlagObs], uf: _UF, wend: dic
             if nid not in net_dots and _ground_mark(page, p):     # the only wire on a ground: no dot, the mark hangs from its end
                 net_dots[nid] = [p]
             if nid in net_dots:
-                ends.append(_node(p, nid, net_dots[nid], cand, free, [pt for k, a, b in lines if uf.find(k) == nid for pt in (a, b)], outs))
+                ends.append(_node(p, nid, net_dots[nid], cand_at, called, free_at, [pt for ln in of_net.get(nid, ()) for pt in ln], out_at))
             else:
-                ends.append(_pin(p, q, nid, lines, free, outs, cand, conns, uf, ends_pts, tips, page) if touch(p) else End("pin", p, "?", net=nid))   # an end on nothing is a pin of nothing
+                ends.append(_pin(p, q, nid, of_net.get(nid, []), free_at, out_at, cand_at, conns, tip_at, page) if touch(p) else End("pin", p, "?", net=nid))   # an end on nothing is a pin of nothing
         obs[j].ends = sorted(obs[j].ends + ends, key=lambda x: (x.p[0], x.p[1]))
 
 
 def _ground_mark(page: Sheet, p: Pt) -> bool:
     """A ground symbol hangs from the point p: three level bars centred under it, each shorter than the one above."""
-    bars = sorted((a[1], abs(a[0] - b[0])) for a, b, _, _ in page.segs if abs(a[1] - b[1]) <= 0.05 and abs((a[0] + b[0]) / 2 - p[0]) <= 0.3 and 1.0 <= a[1] - p[1] <= 11 and abs(a[0] - b[0]) <= 11)
+    bars = sorted((a[1], abs(a[0] - b[0])) for _, (a, b, _, _) in page.seg_at.near(p[0] - 6, p[1], p[0] + 6, p[1] + 11) if abs(a[1] - b[1]) <= 0.05 and abs((a[0] + b[0]) / 2 - p[0]) <= 0.3 and 1.0 <= a[1] - p[1] <= 11 and abs(a[0] - b[0]) <= 11)
     return len(bars) == 3 and bars[0][1] > bars[1][1] > bars[2][1]
 
 
 def _which(w: Any, p: Pt) -> int: return 0 if _eq(w.pts[0], p) else 1
 
 
-def _node(p: Pt, nid: Any, dots: list[Pt], cand: list[tuple[Run, str]], free: list[Run], tips: list[Pt], outs: list[Outline]) -> End:
+def _node(p: Pt, nid: Any, dots: list[Pt], cand: Index, called: set[str], free: Index, tips: list[Pt], outs: Index) -> End:
     """A splice, bus or ground, or a pin that several wires share (they meet at dots): the component whose name stands nearest the net's dots, and what is
     printed right beside a dot (a pin name)."""
     best, bd = None, 1e9
-    for r, c in cand:
+    for r, c in cand.by(dots, 14.5):
         d = min(max(r.x0 - q[0], 0, q[0] - r.x1) ** 2 + max(r.top - q[1], 0, q[1] - r.bot) ** 2 for q in dots) ** .5
         if d < bd: best, bd = c, d
     near = sorted((min(abs(r.x0 - q[0]) if r.x0 > q[0] else abs(q[0] - r.x1) for q in dots if abs(r.cy - q[1]) <= 1.4 and -0.5 <= (r.x0 - q[0]) <= 8 or -0.5 <= (q[0] - r.x1) <= 8), r.s)
-                  for r in free if any(abs(r.cy - q[1]) <= 1.4 and (-0.5 <= r.x0 - q[0] <= 8 or -0.5 <= q[0] - r.x1 <= 8) for q in dots))
-    toks = [s for _, s in near if not any(r.s == s or c == s for r, c in cand)]   # a name printed beside the dot is the part's name, not a pin
+                  for r in free.by(dots, 9.0) if any(abs(r.cy - q[1]) <= 1.4 and (-0.5 <= r.x0 - q[0] <= 8 or -0.5 <= q[0] - r.x1 <= 8) for q in dots))
+    toks = [s for _, s in near if s not in called]   # a name printed beside the dot is the part's name, not a pin
     if best is None or bd > 14:      # a pin of a large box: the lines of the net end on its edge, its name stands under it
-        box = next((o for o in outs if any(_dist_edge(t, o.pts) <= 0.35 for t in tips)), None)
-        under = [(r.top, c) for r, c in cand if abs(r.cx - (box.x0 + box.x1) / 2) < 6 and 0 <= r.top - box.y1 < 12] if box else []
+        box = next((o for o in outs.by(tips, 0.5) if any(_dist_edge(t, o.pts) <= 0.35 for t in tips)), None)
+        under = [(r.top, c) for r, c in cand.near(box.x0 - 6, box.y1, box.x1 + 6, box.y1 + 12) if abs(r.cx - (box.x0 + box.x1) / 2) < 6 and 0 <= r.top - box.y1 < 12] if box else []
         if not under: return End("node", p, "?", net=nid, toks=toks)
         best = min(under)[1]
     return End("node", p, best, net=nid, toks=toks)
 
 
-def _by_coil(tip: Pt, page: Sheet, cand: list[tuple[Run, str]]) -> str:
+def _by_coil(tip: Pt, page: Sheet, cand: Index) -> str:
     """The relay a contact belongs to when a dashed line links it to its coil: the name under that coil. The name of the relay drawn above can stand nearer."""
     for a, b, _ in page.dashed:
         (x, top), (_, bot) = sorted((a, b), key=lambda p: p[1])
         if abs(x - tip[0]) > 12 or not -5 <= top - tip[1] <= 5 or bot - top > 60: continue
-        under = [(r.top - bot, c) for r, c in cand if r.x0 - 25 <= x <= r.x1 + 25 and 0 <= r.top - bot <= 14]
+        under = [(r.top - bot, c) for r, c in cand.near(x - 25, bot, x + 25, bot + 14) if r.x0 - 25 <= x <= r.x1 + 25 and 0 <= r.top - bot <= 14]
         if under: return min(under)[1]
     return ""
 
 
-def _pin(p: Pt, q: Pt, nid: Any, lines: list[Any], free: list[Run], outs: list[Outline], cand: list[tuple[Run, str]], conns: dict[str, set[str]], uf: _UF, ends_pts: list[Pt], tips: list[Pt], page: Sheet) -> End:
+def _pin(p: Pt, q: Pt, nid: Any, lines: list[tuple[Pt, Pt]], free: Index, outs: Index, cand: Index, conns: dict[str, set[str]], tips: Index, page: Sheet) -> End:
     """A pin: which symbol is behind the end of the wire (the outline it points into, else the nearest name), the connector header above it and the
     pin number or name standing next to it."""
     # direction into the symbol: along the stub that ends here, else against the wire
     far = None
-    for k, a, b in lines:
-        if uf.find(k) == nid:
-            if _eq(a, p): far = b
-            elif _eq(b, p): far = a
-            if far: break
+    for a, b in lines:
+        if _eq(a, p): far = b
+        elif _eq(b, p): far = a
+        if far: break
     if far is None or _eq(far, p): far = p; dx, dy = p[0] - q[0], p[1] - q[1]
     else: dx, dy = far[0] - p[0], far[1] - p[1]
     n = math.hypot(dx, dy) or 1
     ux, uy = dx / n, dy / n
     probe = (far[0] + ux * 1.0, far[1] + uy * 1.0)
     comp, box = "", None
-    for o in outs:
+    for o in outs.near(*probe, *probe):
         if _inside(probe, o):
-            heads = [(r, c) for r, c in cand if o.x0 - .2 <= r.x0 and r.x1 <= o.x1 + .2 and o.y0 - .2 <= r.top and r.bot <= o.y1 + .2 and r.top - o.y0 < 12]
+            heads = [(r, c) for r, c in cand.near(o.x0, o.y0, o.x1, o.y1) if o.x0 - .2 <= r.x0 and r.x1 <= o.x1 + .2 and o.y0 - .2 <= r.top and r.bot <= o.y1 + .2 and r.top - o.y0 < 12]
             if heads: comp, box = min(heads, key=lambda x: (x[0].top, x[0].x0))[1], o; break
-            under = [(r.top, c) for r, c in cand if abs(r.cx - (o.x0 + o.x1) / 2) < 6 and 0 <= r.top - o.y1 < 12]      # a plain box with its name below it
+            under = [(r.top, c) for r, c in cand.near(o.x0 - 6, o.y1, o.x1 + 6, o.y1 + 12) if abs(r.cx - (o.x0 + o.x1) / 2) < 6 and 0 <= r.top - o.y1 < 12]      # a plain box with its name below it
             if under: comp = min(under)[1]; break
     if not comp: comp = _by_coil(far, page, cand)
     if not comp:
-        near = [(min(max(r.x0 - far[0], 0, far[0] - r.x1) ** 2 + max(r.top - far[1], 0, far[1] - r.bot) ** 2, 1e9) ** .5, c) for r, c in cand]      # from the inner end of the lead
-        near = [x for x in near if x[0] <= (45 if any(_eq(t, far) for t in tips) else 30)]      # a changeover relay with its coil has its name 31 mm below its top terminal
+        reach = 45 if any(_eq(t, far) for t in tips.near(*far, *far)) else 30        # a changeover relay with its coil has its name 31 mm below its top terminal
+        near = [(min(max(r.x0 - far[0], 0, far[0] - r.x1) ** 2 + max(r.top - far[1], 0, far[1] - r.bot) ** 2, 1e9) ** .5, c) for r, c in cand.near(*far, *far, reach)]      # from the inner end of the lead
+        near = [x for x in near if x[0] <= reach]
         if near: comp = min(near, key=lambda x: x[0])[1]
     # tokens on the pin's row, nearest first, on the symbol's side
-    row = [r for r in free if abs(r.cy - p[1]) <= 1.4] if abs(uy) < .5 else [r for r in free if abs(r.cx - p[0]) <= 1.4]
+    round_ = free.near(*p, *p, 17.0)
+    row = [r for r in round_ if abs(r.cy - p[1]) <= 1.4] if abs(uy) < .5 else [r for r in round_ if abs(r.cx - p[0]) <= 1.4]
     toks: list[tuple[float, str]] = []
     for r in row:
         if abs(uy) < .5:
@@ -512,7 +517,7 @@ def _pin(p: Pt, q: Pt, nid: Any, lines: list[Any], free: list[Run], outs: list[O
     names = conns.get(comp, set())
     conn = None
     if box is not None and names - {""}:
-        hs = [r for r in free if r.s in names and not any(abs(q[1] - r.cy) <= 1.4 and r.x0 - 8 <= q[0] <= r.x1 + 8 for q in ends_pts) and box.x0 - .2 <= r.x0 and r.x1 <= box.x1 + .2 and box.y0 <= r.top and r.bot <= p[1] + .5]
+        hs = [r for r in free.near(box.x0, box.y0, box.x1, box.y1) if r.s in names and not any(abs(q[1] - r.cy) <= 1.4 and r.x0 - 8 <= q[0] <= r.x1 + 8 for _, _, q in page.end_at.near(r.x0 - 8, r.cy, r.x1 + 8, r.cy, 2.0)) and box.x0 - .2 <= r.x0 and r.x1 <= box.x1 + .2 and box.y0 <= r.top and r.bot <= p[1] + .5]
         if hs:
             top = max(r.bot for r in hs)
             row_h = [r for r in hs if top - r.bot < 1.0]
@@ -532,7 +537,7 @@ def _crossings(wires: list[Any]) -> int:
     return n
 
 
-def _lead_run(r: Run, free: list[Run], lead: Any) -> tuple[str | None, list[Run]]:
+def _lead_run(r: Run, free: Index, lead: Any) -> tuple[str | None, list[Run]]:
     """The component a text run names, and the further lines of its name. A name that goes on to further lines (a long name) is read with its
     lines: the longest run of stacked lines (same left edge or centre, the next just below) that is a whole name; else the run alone."""
     s, last = r.s, r
@@ -541,7 +546,7 @@ def _lead_run(r: Run, free: list[Run], lead: Any) -> tuple[str | None, list[Run]
     for _ in range(6):
         c, rest = lead(s)
         if c and not rest: best = str(c), list(more)
-        nxt = next((q for q in free if (abs(q.x0 - last.x0) < 0.3 or abs(q.cx - last.cx) < 0.3) and 0 <= q.top - last.bot < 2.4 and abs(q.em - last.em) < 0.05), None)
+        nxt = next((q for q in free.near(last.x0, last.bot, last.x1, last.bot + 2.4) if (abs(q.x0 - last.x0) < 0.3 or abs(q.cx - last.cx) < 0.3) and 0 <= q.top - last.bot < 2.4 and abs(q.em - last.em) < 0.05), None)
         if nxt is None: break
         s, last = s + ("" if s.endswith("-") else " ") + nxt.s, nxt
         more.append(nxt)

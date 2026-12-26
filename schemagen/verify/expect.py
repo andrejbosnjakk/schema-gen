@@ -55,6 +55,9 @@ class Expected:
     roles: dict[str, dict[tuple[str, str], Role]] = field(default_factory=dict)   # switch or relay id -> what its terminals are
 
     @cached_property
+    def leads(self) -> dict[str, tuple[str | None, str]]: return {}
+
+    @cached_property
     def labels(self) -> set[str]: return {c.label for c in self.conds}
 
     def lead(self, text: str) -> tuple[str | None, str]:
@@ -66,6 +69,12 @@ class Expected:
         return self._lead(raw)
 
     def _lead(self, t: str) -> tuple[str | None, str]:
+        """_lead_of, remembered: the same few thousand texts are asked for on every sheet."""
+        r = self.leads.get(t)
+        if r is None: r = self.leads[t] = self._lead_of(t)
+        return r
+
+    def _lead_of(self, t: str) -> tuple[str | None, str]:
         low = t.lower()
         for k, cid in self.names:
             if low == k: return cid, ""

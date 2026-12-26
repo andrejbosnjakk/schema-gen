@@ -7,7 +7,7 @@ from collections import defaultdict
 from typing import TYPE_CHECKING
 
 from .parse import TOL, SheetObs, WireObs, _eq, _on_seg
-from .pdfread import Outline, Pt, Sheet
+from .pdfread import Index, Outline, Pt, Sheet, _span
 from .roles import Role, together
 
 if TYPE_CHECKING: from .check import Drawing
@@ -87,7 +87,9 @@ def contacts(d: Drawing, sh: SheetObs) -> None:
             elif box is not None:
                 coil = abs(box.y1 - box.y0 - 5) < 0.3        # the coil's box is flat; the box of terminals nobody described is higher
                 if coil and role.what != "coil": d.add("contact", f"{name} is not a coil terminal, drawn on the coil", sh.n)
-                if not coil and role.what == "coil": d.add("contact", f"{name} is a coil terminal, not drawn on a coil", sh.n)
+                if not coil and role.what == "coil":
+                    if _listed(d, pg, box, e.comp): d.add("contact_not_shown", f"{name} is a coil terminal; the box it is drawn on shows the terminals only", sh.n)
+                    else: d.add("contact", f"{name} is a coil terminal, not drawn on a coil", sh.n)
                 if role.what != "coil" and any(j != k and not together(rs, k, j) for j in rs):
                     if _listed(d, pg, box, e.comp): d.add("contact_not_shown", f"{name} belongs to a contact; the box it is drawn on shows the terminals only", sh.n)
                     else: d.add("contact", f"{name} belongs to a contact, drawn without one", sh.n)
@@ -160,8 +162,9 @@ def lines(d: Drawing, sh: SheetObs) -> None:
     circles = _circles(sh.page)
     parts: list[tuple[float, float, float, float]] = [(o.x0, o.y0, o.x1, o.y1) for o in sh.page.outlines if o.x1 - o.x0 >= 6 and o.y1 - o.y0 >= 3 and o.y1 <= sh.strip[1] + TOL]
     parts += [(c[0], c[1] - 1.0, c[0] + 12, c[1] + 1.0) for c in circles if any(11 <= q[0] - c[0] <= 13 and abs(q[1] - c[1]) <= 5.3 for q in circles)]        # between the two sides of a contact
+    part_at = Index(parts, lambda r: r)
     for w in sh.wires:
-        if any(_enters(a, b, r) for a, b in zip(w.pts, w.pts[1:]) for r in parts): d.add("through", f"wire {'/'.join(w.labels) or '?'} runs through a part or a flag", sh.n)
+        if any(_enters(a, b, r) for a, b in zip(w.pts, w.pts[1:]) for r in part_at.near(*_span(a, b))): d.add("through", f"wire {'/'.join(w.labels) or '?'} runs through a part or a flag", sh.n)
 
 
 def _enters(a: Pt, b: Pt, r: tuple[float, float, float, float]) -> bool:
