@@ -138,11 +138,14 @@ def _sheet(st: Any, sc: Elem, es: list[tuple[str, Elem]], root: str, nums: dict[
 
 
 def _fit(st: Any, sc: Elem, g: list[tuple[str, Elem]], root: str, size: str, sib: set[str]) -> bool:
+    memo, key = sc.setdefault("_fits", {}), (root, frozenset((k, e["id"]) for k, e in g), frozenset(sib))       # (sc is a copy of its own, _apart)
+    if key in memo: return bool(memo[key])
     _, _, aw, ah = areas(size)["area"]
     elsewhere: dict[str, list[int]] = defaultdict(lambda: [99])      # with the flags to the other sheets, which take room too
     elsewhere[""]                                                    # (an empty map means: no other sheets)
     r = L.place(dict(_sheet(st, sc, g, root, elsewhere, 0, sib), draft=True), size)
-    return bool(r["w"] <= aw and r["h"] <= ah)
+    memo[key] = bool(r["w"] <= aw and r["h"] <= ah)
+    return bool(memo[key])
 
 
 def _most(top: int, guess: int, ok: Any) -> int:
@@ -282,12 +285,17 @@ def place_rows(page: Elem, size: str = "A3", reserve: float = 0.0, tuck: bool = 
     def visit(iid: str, side: str, col: int, row: int, came: str) -> _N:
         n = nodes[iid] = _N(iid, side, col, row, item=items[iid]); rows[side][row].append(n); seen.add(iid)
         first = True
+        at = next((a for a, e, _ in inc[iid] if e["id"] == came), "")      # the terminal that faces the root
+        if len(inc[iid]) > 2 and items[iid]["symbol"] not in L.BARS:       # the highest terminal goes on along the row: the others turn down and do not cross it
+            pr, _ = S.build(items[iid], 0, 0, {a: ("R" if side == "L" else "L") if a == at else side for a, _, _ in inc[iid]})
+            ay_ = {a["id"]: a["y"] for a in pr["anchors"]}
+            inc[iid].sort(key=lambda t: (t[0] == at, ay_.get(t[0], 0.0)))
         for a, e, b in inc[iid]:
             if e["id"] == came: continue
             if b is None:                                   # a flag: the row's next cell when nothing else goes on, else under the part
                 f = _N(e["id"], side, col + 1, row, flag=e)
                 nodes[e["id"]] = f
-                if first and not tuck and not any(bb is not None and owner[bb] not in seen and ee["id"] != came for _, ee, bb in inc[iid]):
+                if first and not tuck and a != at and not any(bb is not None and owner[bb] not in seen and ee["id"] != came for _, ee, bb in inc[iid]):
                     rows[side][row].append(f); links.append((e, n, key(a, e), f, "f", "row")); first = False
                 else: f.under = n; n.tucked.append(f); links.append((e, n, key(a, e), f, "f", "tuck"))
                 continue
@@ -343,8 +351,10 @@ def place_rows(page: Elem, size: str = "A3", reserve: float = 0.0, tuck: bool = 
             sy, tx = S.build(it, x, y, None, [dict(id=k, model=a, side=near if k in toward[n.id] else n.side, text="") for k, a in dict.fromkeys(mine)])
             multi = {}
         else: sy, tx = S.build(it, x, y, sides)
-        if multi and it["symbol"] not in L.BARS and not S.fan_clear(sy["anchors"], multi):      # no room below the pin: a box with a row per wire (D134)
-            sy, tx = S.build(S.boxed(it, multi), x, y, {k: sides[a] for k, a in mine})
+        through = {k for e, u, ku, v, kv, how in links if u is n and n is not rn and how in ("row", "branch") for k, a in mine
+                   if k == ku and sides[a] != n.side}      # a wire outward from the terminal that faces the root: it would run through the symbol
+        if multi and it["symbol"] not in L.BARS and (through or not S.fan_clear(sy["anchors"], multi)):    # a box with a row per wire (D134)
+            sy, tx = S.build(S.boxed(it, multi), x, y, {k: n.side if k in through else sides[a] for k, a in mine})
             sy["id"], multi = it["id"], {}
         for ref, ks in multi.items():
             a0 = next((a for a in sy["anchors"] if a["id"] == ref), None)
@@ -511,7 +521,7 @@ def place_rows(page: Elem, size: str = "A3", reserve: float = 0.0, tuck: bool = 
     sh["texts"] = texts if page.get("draft") else texts + R.labels(sh)
     for w in wires: w.pop("silent", None)
     if W > aw and not tuck: return place_rows(page, size, reserve, True)     # too wide: every flag under its part, none at a row's end
-    if W > aw or H > ah:                                     # still too large: the general layout when that one fits
+    if (W > aw or H > ah) and H <= 1.6 * ah:                 # still too large: the general layout when that one fits (never for rows much too high)
         alt = L.place({k: v for k, v in page.items() if k not in ("root", "up")}, size, None, 1, reserve)
         if alt["w"] <= aw and alt["h"] <= ah and not alt["bad"]: return alt
     return dict(sh, w=W, h=H + (low - (max(ally) + oy + GAP)), bad=0)

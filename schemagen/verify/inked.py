@@ -61,7 +61,18 @@ def _listed(d: Drawing, pg: Sheet, box: Outline, comp: str) -> bool:
     """The box is the part as a list of its terminals: the part's name stands inside it (or inside the box around it), above the rows. It says nothing about contacts, so
     nothing wrong; a switch symbol has its name below."""
     around = [o for o in pg.outlines if o.x0 <= box.x0 + 0.1 and o.x1 >= box.x1 - 0.1 and o.y0 <= box.y0 + 0.1 and o.y1 >= box.y1 - 0.1 and o.x1 - o.x0 < 200]
-    return any(d.ex.lead(r.s)[0] == comp for r in pg.runs for o in around if o.x0 <= r.x0 and r.x1 <= o.x1 + 0.2 and o.y0 <= r.top <= o.y0 + 12 and r.bot <= o.y1)
+    for o in around:
+        inside = sorted((r for r in pg.runs if o.x0 <= r.x0 and r.x1 <= o.x1 + 0.2 and o.y0 <= r.top and r.bot <= o.y1), key=lambda r: r.top)
+        for i, r in enumerate(inside):
+            if r.top > o.y0 + 12: break
+            if d.ex.lead(r.s)[0] == comp: return True
+            text, last = r.s, r                              # a long name goes on over the lines below it, from the same edge
+            for q in inside[i + 1:]:
+                if q.top - last.top > 6: break
+                if abs(q.x0 - r.x0) > 0.5 or q.top - last.top < 1: continue
+                text, last = f"{text} {q.s}", q
+                if d.ex.lead(text)[0] == comp: return True
+    return False
 
 
 def contacts(d: Drawing, sh: SheetObs) -> None:
