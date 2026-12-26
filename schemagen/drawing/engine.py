@@ -25,10 +25,10 @@ def draw(st: Any, scope: Any, size: str = "A3", meta: dict[str, str] | None = No
     I.annotate(sc, where or (lambda d, c, r: []))
     meta = dict(meta or {})
     flat = where or (lambda d, c, r: [])
-    if P.applies(st, sc): pages = P.pages(st, sc, size)     # a power distribution: a bus per sheet (D126)
+    if P.applies(st, sc): pages = P.pages(st, sc, size, _plan(st, sc, size))     # a power distribution: a bus per sheet (D126)
     elif H.is_hub(sc): pages = H.pages(sc, size, flat)
     elif sc["scope"]["kind"] in ("component", "harness"): pages = L.one_page(sc, size) or H.pages(sc, size, flat)      # a net of wires on one sheet, else a strip
-    else: pages = L.paginate(sc, size)  # type: ignore[arg-type]
+    else: pages = L.paginate(sc, size, _plan(st, sc, size))  # type: ignore[arg-type]
     info: dict[str, str] = dict(title=sc["title"], scope=sc["scope"]["text"], project=sc["project"], revision=meta.get("revision", ""), date=meta.get("date", ""),
                 drawn_by=meta.get("drawn_by", ""), source=meta.get("source", ""))
     ah = areas(size)["area"][3]
@@ -71,6 +71,13 @@ def draw(st: Any, scope: Any, size: str = "A3", meta: dict[str, str] | None = No
         sheet.update(S.furniture(info, size, n, of, [], ["Wire table of sheet " + ", ".join(map(str, shown)) + "."]))
         sheets.append(sheet)
     return dict(version=1, drawing=info, sheets=sheets)  # type: ignore[return-value,typeddict-item]
+
+
+def _plan(st: Any, sc: Any, size: str) -> dict[str, Any]:
+    """Where the cut of this drawing into sheets is remembered, until the project is loaded again."""
+    memo = getattr(st, "_plans", None)
+    if memo is None or memo[0] is not st.m: memo = st._plans = (st.m, {})
+    return memo[1].setdefault((sc["scope"]["text"], size), {})
 
 
 def stem(scope: str) -> str:
