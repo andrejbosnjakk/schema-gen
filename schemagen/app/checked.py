@@ -8,7 +8,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from . import refresh, userdata
+from . import aside, refresh, userdata
 
 REPORT = "drawing-check.txt"
 SHOWN = 200      # findings listed in the report
@@ -64,8 +64,9 @@ def _findings(st: Any, folder: Path) -> tuple[list[dict[str, Any]], bool]:
         d = check_pdf(pdfs[0], ex)
         known = ex.scope(d.scope) is not None
         return (list(d.findings) if known else []), known
-    r = check_drawings(st.cfg.root, folder)
-    return r["findings"], bool(r["drawings"])
+    ov = aside.checked(st, folder / "overview.pdf")              # the overview was read back where it was drawn (aside.py)
+    r = check_drawings(st.cfg.root, folder, overview=ov is None)
+    return r["findings"] + (ov or []), bool(r["drawings"])
 
 
 def _name(f: dict[str, Any]) -> str:

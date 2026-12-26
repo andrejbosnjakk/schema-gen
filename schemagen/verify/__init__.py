@@ -49,10 +49,11 @@ def check_pdf(path: str | Path, project: Any, source: dict[str, str] | None = No
 def _sig(sheet: Any) -> str: return hashlib.sha1("\n".join(sorted(f"{r.s}@{r.x0:.0f},{r.top:.0f}" for r in sheet.runs)).encode()).hexdigest()
 
 
-def check_drawings(project: str | Path, pdf_dir: str | Path, source: str | Path | None = None, only: list[str] | None = None, book: bool = True) -> dict[str, Any]:
+def check_drawings(project: str | Path, pdf_dir: str | Path, source: str | Path | None = None, only: list[str] | None = None, book: bool = True, overview: bool = True) -> dict[str, Any]:  # noqa: E501
     """Checks every drawing PDF in `pdf_dir` against the wire list of `project`.
 
     source: the spreadsheet the title block hash is checked against (default: the project's own source file or wirelist folder). only: PDF stems to check.
+    overview=False: overview.pdf is left out, the caller has checked it.
     Returns {"project", "pdf_dir", "source": {name, sha256}, "ok": bool, "totals": {...}, "drawings": {stem: {scope, sheets, wires, crossings, per_sheet, by_kind}},
     "findings": [{kind, drawing, sheet, msg, ...}]}. Finding kinds: missing extra ends gauge colour label net table junction (the PDF differs from the wire list),
     book (completeness), flag (a flag leads nowhere), flag_no_target flag_no_drawing flag_no_sheet (a flag does not say where it goes), title (wrong),
@@ -82,7 +83,7 @@ def check_drawings(project: str | Path, pdf_dir: str | Path, source: str | Path 
     ov = next((p for p in (Path(pdf_dir) / OVERVIEW, Path(pdf_dir) / "drawings" / OVERVIEW) if p.exists()), None)
     if any(d.scope.startswith("component:") for d in ds.values()) or not ds and ov is None: findings += _book(ex, ds, bookpdf if book else None)      # a folder with only the overview has no drawings to complete
     if book and bookpdf is not None and ds: findings += check_toc(ex, ds, read(bookpdf))
-    if ov is not None and not only:
+    if ov is not None and overview and not only:
         pages, more = check_overview(ex, ov, src)
         ds.update({d.name: d for d in pages})
         findings += more

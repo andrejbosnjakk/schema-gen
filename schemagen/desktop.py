@@ -48,6 +48,9 @@ def _error(msg: str) -> None:
 def main(argv: list[str] | None = None) -> int:
     """Start the server on a free 127.0.0.1 port, open the window, stop the server when the window closes."""
     argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ["--overview-aside"]:          # not the app: the second process of an export (app/aside.py)
+        from .app.aside import main as aside
+        return aside(argv[1:])
     logfile = _logging()
     ex = bundled_example()
     if ex and "SCHEMAGEN_EXAMPLE" not in os.environ: os.environ["SCHEMAGEN_EXAMPLE"] = str(ex)

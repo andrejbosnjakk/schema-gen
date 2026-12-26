@@ -17,7 +17,7 @@ from ..drawing.render_pdf import Book
 from ..drawing.render_svg import svg
 from ..drawing.scope import members, parse
 from ..drawing.sheet import symbol_sheet
-from . import userdata
+from . import aside, userdata
 from .errors import AppError
 from .workspace import _natural
 
@@ -203,6 +203,7 @@ def export_all(st: Any, out: Path, progress: Callable[[int, int, str], None] = l
     nothing in `out`. A drawing that cannot be drawn is logged and left out; returns (files, ids of the components that failed). Only when none could be
     drawn is it an error. progress(n, N, id) is called before each drawing."""
     stage = Path(tempfile.mkdtemp(prefix="schemagen-drawings-"))
+    next_door = aside.start(st)        # a big overview is drawn meanwhile
     try:
         cs = scopes or [f"component:{c.id}" for c in sorted(st.m.components, key=lambda c: _natural(c.id)) if c.kind != "splice"]  # a splice is drawn inside its runs  # noqa: E501
         info: dict[str, Any] = {}
@@ -256,9 +257,12 @@ def export_all(st: Any, out: Path, progress: Callable[[int, int, str], None] = l
         if done:
             from ..drawing.overview import draw as overview
             try:       # a book is not lost to an overview that cannot be drawn
-                g = overview(st, meta(st.cfg))
-                export(g, stage / "overview.pdf")
-                failed += lost(g)
+                gone = next_door.take(st, stage / "overview.pdf") if next_door else None
+                if gone is None:
+                    g = overview(st, meta(st.cfg))
+                    export(g, stage / "overview.pdf")
+                    gone = lost(g)
+                failed += gone
             except Exception:
                 userdata.log().exception("the overview could not be drawn")
                 failed.append("overview")
@@ -271,7 +275,9 @@ def export_all(st: Any, out: Path, progress: Callable[[int, int, str], None] = l
             (out / f).parent.mkdir(parents=True, exist_ok=True)
             shutil.move(str(stage / f), str(out / f))
         return files, list(dict.fromkeys(failed))
-    finally: shutil.rmtree(stage, ignore_errors=True)
+    finally:
+        if next_door: next_door.stop()
+        shutil.rmtree(stage, ignore_errors=True)
 
 
 class Job:
