@@ -34,7 +34,7 @@ export interface Overlay {
   breakers: { id: string; current_A: number; rating_A: number | null; loading: number | null; trips: boolean }[];
   items: Record<string, OverlayItem>; assumptions: string[];
 }
-export interface ExportStatus { job: string; state: "running" | "done" | "failed" | "cancelled"; n: number; N: number; current: string; failed: string[]; folder?: string; files?: string[]; error?: string }   // /api/export and /api/export/{job}
+export interface ExportStatus { job: string; state: "running" | "done" | "failed" | "cancelled"; n: number; N: number; current: string; failed: string[]; folder?: string; files?: string[]; error?: string; check?: DrawingCheck | null }   // /api/export and /api/export/{job}
 export interface Chapter { scope: string; title: string; sheet: number; sheets: number }   // /api/chapter: the manual's chapter that draws a component
 export interface DiagramSheets { title: string; scope: string; sheets: string[] }   // /api/diagram: one SVG per sheet
 
@@ -52,3 +52,10 @@ export type CardTarget = { type: "component" | "wire"; id: string } | { type: "l
 export interface DrawingSeg { wire: string; label: string; name: string; gauge: string; colour: string; hex: string; sev: string; reason: string; at: string; comp: string; role: string }
 export interface Drawing { id: string; name: string; kind: string; to: { id: string; name: string } | null; project: string; sides: string[];
   groups: { name: string; rows: { pin: string; pin_name: string; left: DrawingSeg[]; right: DrawingSeg[] }[] }[]; wires: number; cut: number }
+
+export interface DrawingCheck { ok: boolean | null; text: string; problems: { at: string; msg: string }[]; hard_to_read: number }   // what reading the exported PDFs back said; ok null: not checked
+export interface SheetStatus { name: string; changed: boolean; missing: boolean; read: string }   // /api/sheet
+export interface WireLine { id: string; label: string; name: string; from: string; to: string }
+export interface Changes { added: WireLine[]; removed: WireLine[]; changed: (WireLine & { fields: { field: string; old: string; new: string }[] })[];
+  parts: { added: string[]; removed: string[] }; issues: { new: number[]; fixed: number } }   // /api/refresh and /api/update; issues.new: places in Workspace.issues
+export interface Refreshed { workspace: Workspace; changes: Changes | null }   // changes null: the sheet is the one already shown

@@ -9,13 +9,13 @@ were written, so an early one may have been changed by a later one. Find the sub
 | subject | in force |
 |---|---|
 | Model, tables, change sets | D4 D5 D6 D7 D8 D10 D26 |
-| Readable sheet, component list | D36 D123 D124 D131 |
+| Readable sheet, component list | D36 D123 D124 D131 D136 D137 |
 | Rules and checks | D9 D11 D12 D13 D32 D33 D35 D40 D97 D98 D99 |
 | Sub-systems, owners, zones, Wire IDs | D120 D121 D122 D125 D126 D128 D129 D130 |
-| Drawing engine | D106 D108 D109 D110 D111 D112 D114 D115 D116 D119 D132 |
+| Drawing engine | D106 D108 D109 D110 D111 D112 D114 D115 D116 D119 D132 D134 |
 | What a drawing or manual shows | D113 D117 D120 D125 D126 D127 D130 |
 | Contacts of switches and relays | D132 |
-| The verifier (`check-drawings`) | D110 D133 |
+| The verifier (`check-drawings`) | D110 D133 D135 |
 | Simulation | D14 D15 D16 D18 D19 D29 D44 D45 D48 D75 D84 D86 D96 |
 | App: screens and behaviour | D42 D49 D50 D51 D53 D55 to D58 D76 to D80 D82 D87 D88 D95 D105 D131 |
 | App: server, errors, session | D22 D24 D46 D47 D100 D104 |
@@ -1028,3 +1028,36 @@ may show again next launch. Replay from the help menu works at any time and reco
   apart (`supply splice (tail)`); a `+ N more wires` flag repeated on a later sheet stays one; a coil or contact with only its second terminal wired on a sheet
   is mirrored, so its wire does not run through it; an overview wire with no room beside it gets its label at a thin slanted leader.
 - Why: the wiring manual is what people wire from and nothing independent had read it. The faults of D132 passed every check that compares wire ends.
+
+## D134. A terminal many wires share, and a page that cannot be drawn
+- Choice: the wires of one terminal are fanned out below it only when nothing is in the way; else the part is drawn as a box with a row per wire. More than six wires
+  that go on elsewhere from one terminal are one summary flag (`+ 12 more wires on SW1 pin 3`), as at a bus, which names a sheet that shows the terminal. A zone line
+  stops at names, parts and flags, and its codes stand where nothing else is written. An overview page or a chapter that cannot be drawn leaves a sheet in
+  the book that says so; the rest of the book is written. Without a component list a flag leads to the sub-system chapter too.
+- Why: the fan ran over the next terminal, so a switch was drawn with its terminals 3 and 4 joined; in the overview the same thing blocked the wire of the next terminal
+  and the whole manual was lost after minutes. A flag per wire on every sheet left no room for the sheet's own wires: on a fictional sheet of 502 wires 264 sheets ran off
+  the paper.
+
+## D135. Every export of drawings is checked before it is handed over
+- Choice: the app writes an export aside, has `schemagen.verify` read the PDFs back, and moves the files to the output folder with the verdict in `drawing-check.txt`. The
+  message after the export is the verdict: the drawings match the sheet, do not use these sheets, or not checked (never silent). A wrong drawing is still delivered, marked;
+  a check that fails to run does not fail the export. pdfplumber (MIT) is a core dependency for this and ships in the installer.
+- What was corrected in the verifier so that its verdict can be trusted (each was a false alarm on a right drawing, none lets a wrong one pass: the seeded faults of
+  `tests/test_verify.py` are still all caught): "mm" inside a name is not a gauge; a contact belongs to the coil its dashed line leads to, not to the nearest name; a shared
+  pin of a large box is read by the box; a chapter's name may have spaces; the title block of a low page is looked for in the strip, not in the last quarter;
+  a switch drawn as a box that lists its terminals (the drawings per component) is noted as `contact_not_shown`, not as wrong: it claims nothing about the contact.
+- Why: the check existed only on the command line, and a wrong drawing (D134) left the app without a word.
+
+## D136. Refresh from the sheet
+- Choice: `Refresh` reads the project's sheet again and lists what changed; the button says so when the file on disk is newer. A sheet chosen or dropped while a
+  project is open can take the place of the project's sheet: the old one goes to `previous/`, and a sheet that cannot be read changes nothing. A wire is recognised by its label,
+  one that only got another label by its name and ends.
+- Why: every import made a new project folder, so settings, zones, map positions and sources were lost with each new export of the team's sheet.
+- It writes in the project folder only after the user chose it in the dialog (the wire sheet is never written silently).
+
+## D137. What the importer passed over is a finding
+- Choice: new rules `row-incomplete` (a row without From or To is left out and named; the rest is read), `column-missing`, `pin-missing`, `voltage-clash` (two voltages on
+  one net, through fuses and breakers, or on the two terminals of a battery; ground nets left out; more than a factor 1.3 apart), and `import-note` (what reading the
+  sheet warned about; cells that say TBD are one finding). A cell that describes a place ("the red one near left") does not parse. Without a To or connector / pin
+  column the sheet is refused, with the name of the column.
+- Why: these passed in silence: the importer's warnings were never shown in the app.

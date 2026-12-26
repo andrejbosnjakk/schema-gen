@@ -169,18 +169,19 @@ def title_fields(page: Sheet) -> dict[str, str]:
     a scope is an id, so its lines join without a space) and the drawing title (the large text left of SHEET, or its bold lines when it is long)."""
     caps = {"SHEET", "PROJECT", "SCOPE", "REV", "DATE", "DRAWN BY", "SOURCE"}
     out: dict[str, str] = {}
+    foot = min(page.h * 0.75, _areas(page)[1][1] - 0.2)       # the title block is in the strip along the foot, which is more than a quarter of a low page
     for r in page.runs:
-        if r.s == "SHEET · PAGE" and r.top > page.h * 0.75:       # the review edition: `16 of 32 · 21 of 86`, the sheet of the chapter and the page of the book
+        if r.s == "SHEET · PAGE" and r.top > foot:       # the review edition: `16 of 32 · 21 of 86`, the sheet of the chapter and the page of the book
             v = next((q.s for q in page.runs if abs(q.x0 - r.x0) < 1.0 and 2.0 < q.top - r.top < 6.0), "")
             out["sheet"], _, out["page"] = (x.strip() for x in v.partition("·"))
             out["page_caption"] = r.s
-        if r.s in caps and r.top > page.h * 0.75:
+        if r.s in caps and r.top > foot:
             below = sorted((q for q in page.runs if abs(q.x0 - r.x0) < 1.0 and 2.0 < q.top - r.top < 11.0), key=lambda q: q.top)
             out[r.s.lower().replace(" ", "_")] = ("" if r.s == "SCOPE" else " ").join(q.s for q in below)
-        if r.s in ("SHEET", "SHEET · PAGE") and r.top > page.h * 0.75:
-            big = [q for q in page.runs if q.top > page.h * 0.75 and q.em > 4.0 and q.x1 <= r.x0 + 0.5]
+        if r.s in ("SHEET", "SHEET · PAGE") and r.top > foot:
+            big = [q for q in page.runs if q.top > foot and q.em > 4.0 and q.x1 <= r.x0 + 0.5]
             if big: out["title"] = max(big, key=lambda q: q.em).s
-            else: out["title"] = " ".join(q.s for q in sorted((q for q in page.runs if q.top > page.h * 0.75 and r.x0 - 100.5 <= q.x0 and q.x1 <= r.x0 + 0.5 and r.top - 1 < q.top < r.top + 8), key=lambda q: q.top))
+            else: out["title"] = " ".join(q.s for q in sorted((q for q in page.runs if q.top > foot and r.x0 - 100.5 <= q.x0 and q.x1 <= r.x0 + 0.5 and r.top - 1 < q.top < r.top + 8), key=lambda q: q.top))
     return out
 
 

@@ -182,3 +182,17 @@ button.dw-at { cursor: pointer; } button.dw-at:hover { border-color: var(--accen
 .sheet-rows strong { color: var(--text); font-weight: var(--fw-med); }
 .first-line { position: absolute; top: var(--s2); left: var(--first-left, var(--s2)); max-width: calc(100% - 400px); z-index: var(--z-panel); display: flex; align-items: center; gap: var(--s1);
               padding: 4px 4px 4px 12px; background: var(--surface); border: var(--border-w) solid var(--border); border-radius: var(--radius); color: var(--text-2); line-height: 1.4; }
+
+/* ---- refresh from the sheet ---- */
+.btn.btn-attn { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.changes { width: min(720px, calc(100vw - 32px)); }
+.chg h3 { margin: 16px 0 4px; font-size: var(--fs-sm); font-weight: var(--fw-bold); }
+.chg h3 .count { margin-left: 4px; color: var(--text-2); font-weight: var(--fw-med); }
+.chg ul { list-style: none; margin: 0; padding: 0; }
+.chg li { border-bottom: var(--border-w) solid var(--border); }
+.chg-row { display: block; width: 100%; padding: 6px 8px; border: 0; background: none; color: var(--text); font: inherit; text-align: left; overflow-wrap: anywhere; }
+button.chg-row { cursor: pointer; } button.chg-row:hover { background: var(--surface-2); }
+.chg-row b { margin-right: 6px; } .chg-ends, .chg-field { display: block; color: var(--text-2); font-size: var(--fs-sm); }
+.chg-field del { color: var(--text-2); } .chg-field ins { color: var(--text); text-decoration: none; font-weight: var(--fw-med); }
+.chg .gone b { text-decoration: line-through; }
+.chg-parts { margin: 12px 0 0; color: var(--text-2); font-size: var(--fs-sm); }

@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased (branch dev/1.4): drawings you can rely on
+
+- Fixed a wrong picture: a switch, relay or battery terminal with several wires was drawn over the terminal below it, as if the two were joined (D134).
+- Fixed a crash that lost the whole manual ("a wire has no route"). A page or chapter that cannot be drawn now says so in the book, and the rest is written.
+- Sheets no longer run off the paper when one terminal feeds many wires: the ones that go on elsewhere are one flag, `+ 12 more wires on SW1 pin 3`.
+- Zone lines no longer run through names, parts and flags.
+- Every export of drawings is checked: the app reads the PDFs back, compares them with the sheet and says the result; `drawing-check.txt` goes with the files (D135).
+- Refresh: read the sheet again, or update the open project with a newer copy, and see which wires, parts and issues changed. Settings, map and sources stay (D136).
+- The sheet's mistakes are findings instead of silence: unfinished rows, missing columns, empty or unclear pin cells, wires joined at different voltages, numbers that
+  do not read, names that look like one device (D137).
+- Without a Components tab the manual's flags lead to the sub-system chapters.
+- `check-drawings` gives fewer false alarms (D135).
+
 ## 1.3.0: the wiring manual, checked
 
 Everything in 1.3.0-rc1 below, and:

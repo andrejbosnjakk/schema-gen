@@ -6,10 +6,11 @@ import { CatLegend, Diagram, Legend, type Focus } from "./diagram/Diagram";
 import type { ColourBy } from "./diagram/category";
 import { Issues, SkeletonRows, Wires } from "./panels";
 import { NeedSourceDialog, SimSummary } from "./simulate";
+import { ChangesDialog, summary, useSheet, WhereDialog } from "./refresh";
 import { classVoltage, SourceDialog } from "./source";
 import { Logo } from "./theme/icons";
 import { startTour, stopTour, Tour } from "./tour";
-import type { CardTarget, ExportStatus, Issue, NeedSource, Node, Overlay, Session, SimGroup, Wire, Workspace } from "./types";
+import type { CardTarget, Changes, ExportStatus, Issue, NeedSource, Node, Overlay, Refreshed, Session, SimGroup, Wire, Workspace } from "./types";
 import { ExportProgress, Glyph, MenuButton, Toasts, type Toast } from "./ui";
 import { DiagramViewer } from "./viewer";
 
@@ -58,7 +59,7 @@ export function App() {
   const show = (w: Workspace) => {
     setFirstLine(!w.view.hint);
     if (!w.view.hint) post("/api/view", { hint: true }).catch(() => { /* shown again next time */ });
-    setWs(w); clearSel(); setToasts([]); setIssuesOpen(true); setWiresOpen(true); setSim(null); setCard(null); setDiagram(null); setPick(false); setSrcAt(null); setNeed(null); simOpt.current = {}; };
+    setWs(w); clearSel(); setToasts([]); setIssuesOpen(true); setWiresOpen(true); setSim(null); setCard(null); setDiagram(null); setPick(false); setSrcAt(null); setNeed(null); setAsked(null); setChanges(null); simOpt.current = {}; };
   /** An edit came back as a Workspace: swap it in without touching the view, and the simulation no longer matches it. */
   const edited = useCallback((w: Workspace) => { setWs(w); setSim((s) => s && { ...s, stale: true }); }, []);
 
@@ -79,12 +80,35 @@ export function App() {
     }, (e) => fail(e, () => open(body))).finally(() => setBusy(false));
   }, [fail, session]);
 
-  const importFile = useCallback((f: File) => {
+  // ---- refresh: the open project's sheet read again, or a newer copy of it (refresh.tsx)
+  const [sheet, lookAtSheet] = useSheet(ws?.project.root ?? null);
+  const [asked, setAsked] = useState<File | null>(null);          // a sheet chosen while a project is open: update it, or a new project?
+  const [changes, setChanges] = useState<Changes | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const took = useCallback((r: Refreshed) => {
+    lookAtSheet(); setToasts([]);
+    if (!r.changes) { toast({ tone: "info", text: "The sheet has not changed.", action: { label: "Choose a newer file", run: () => picker.current?.click() } }); return; }
+    clearSel(); setCard(null); setDiagram(null); setPick(false); setSrcAt(null); edited(r.workspace);
+    if (summary(r.changes)) setChanges(r.changes); else toast({ tone: "ok", text: "The sheet was read again. No wire changed." });
+    act("refreshed");
+  }, [edited, lookAtSheet, toast]);
+  const refresh = useCallback(() => {
+    setRefreshing(true);
+    post<Refreshed>("/api/refresh").then(took, (e) => fail(e, refresh)).finally(() => setRefreshing(false));
+  }, [fail, took]);
+  const update = useCallback((f: File) => {
+    setAsked(null); setRefreshing(true); setImporting({ name: f.name, p: 0 });
+    upload<Refreshed>("/api/update", f, (p) => setImporting({ name: f.name, p })).then(took, (e) => fail(e)).finally(() => { setRefreshing(false); setImporting(null); });
+  }, [fail, took]);
+
+  const importFile = useCallback((f: File, anew = false) => {
     if (!SHEET.test(f.name)) { toast({ tone: "err", text: `${f.name} is not a wire sheet. Import an .xlsx or .csv file.` }); return; }
+    if (wsRef.current && !anew) { setAsked(f); return; }
+    setAsked(null);
     act("import-start");
     setBusy(true); setToasts([]); setImporting({ name: f.name, p: 0 });
     upload<Workspace>("/api/import", f, (p) => setImporting({ name: f.name, p })).then((w) => { show(w); act("import-done"); },
-      (e) => fail(e, () => importFile(f))).finally(() => { setBusy(false); setImporting(null); });
+      (e) => fail(e, () => importFile(f, true))).finally(() => { setBusy(false); setImporting(null); });
   }, [fail, toast]);
 
   // a sheet dropped anywhere on the window imports it
@@ -141,7 +165,12 @@ export function App() {
       if (s.state === "cancelled") toast({ tone: "info", text: `${what}: cancelled, nothing was saved.` });
       else if (s.state === "failed") toast({ tone: "err", text: s.error || `${what} could not be saved.` });
       else {
-        const files = s.files ?? [], show = () => { post("/api/reveal", { path: s.folder }).catch((e) => fail(e)); };
+        const files = (s.files ?? []).filter((f) => f !== "drawing-check.txt"), show = () => { post("/api/reveal", { path: s.folder }).catch((e) => fail(e)); };
+        if (s.check) {   // drawings: the app read them back and compared them with the sheet
+          toast({ tone: s.check.ok ? "ok" : s.check.ok === null ? "info" : "err", text: `${what}: ${files.length} ${files.length === 1 ? "file" : "files"} saved. ${s.check.text}`, action: { label: "Show folder", run: show } });
+          if (kind === "drawings") show();
+          return;
+        }
         toast({ tone: "ok", text: `${what}: ${files.length} ${files.length === 1 ? "file" : "files"} saved.${s.failed.length ? ` ${s.failed.length} could not be drawn: ${s.failed.join(", ")}.` : ""}`,
           action: { label: "Show folder", run: show } });
         if (kind === "drawings") show();   // a long export: the folder opens by itself
@@ -208,7 +237,7 @@ export function App() {
     return () => document.removeEventListener("keydown", key);
   }, [pick]);
   // Esc clears the selection when nothing else (a dialog, a menu, source placing) is using the key
-  const busyKey = card !== null || srcAt !== null || pick;
+  const busyKey = asked !== null || changes !== null || card !== null || srcAt !== null || pick;
   useEffect(() => {
     if (busyKey) return;
     const key = (e: KeyboardEvent) => {
@@ -257,6 +286,9 @@ export function App() {
     <header className="topbar">
       <div className="brand"><button className="btn btn-ghost btn-icon logo-btn" onClick={closeProject} aria-label="Back to the start screen" title="Back to the start screen"><Logo size={20} /></button><h1 className="project" title={ws?.project.root}>{ws ? ws.project.name : <span className="skeleton" style={{ width: 160, height: 14, display: "inline-block" }} />}</h1></div>
       <div className="actions">
+        {ws && <button className={`btn${sheet?.changed ? " btn-attn" : ""}`} onClick={refresh} disabled={refreshing || busy} aria-busy={refreshing}
+          title={sheet?.changed ? `${sheet.name} was saved again since it was read` : `Read ${sheet?.name ?? "the wire sheet"} again and see what changed`}>
+          <Glyph name="refresh" />{refreshing ? "Reading…" : sheet?.changed ? "Sheet changed: refresh" : "Refresh"}</button>}
         <button className="btn" data-tour="import" onClick={() => picker.current?.click()} title="Import your wire sheet (.xlsx or .csv)"><Glyph name="upload" />Import</button>
         <MenuButton label="Export" tour="export" tip="Save the wiring manual, the lists and the drawings as files" items={[
           { label: "Wiring manual", hint: "PDF, by sub-system", run: () => exportAs("manual", "Wiring manual") },
@@ -304,6 +336,10 @@ export function App() {
     {diagram && <DiagramViewer scope={diagram.scope} sheet={diagram.sheet} onClose={() => setDiagram(null)} onSave={() => exportAs("diagram", "Wiring diagram", diagram.scope)} />}
     {need && <NeedSourceDialog n={need} onClose={() => { setNeed(null); act("simulate-cancel"); }} onAdd={() => addSourceFor(need)} onBatteries={() => { setNeed(null); simulate({ batteries: true }); }} />}
     {srcAt && ws && <SourceDialog at={srcAt} volt={classVoltage(ws, srcAt.id)} onClose={() => setSrcAt(null)} onSaved={sourceAdded} onError={fail} />}
+    {asked && ws && <WhereDialog file={asked.name} project={ws.project.name} onClose={() => setAsked(null)} onUpdate={() => update(asked)} onNew={() => importFile(asked, true)} />}
+    {changes && ws && <ChangesDialog c={changes} issues={ws.issues} onClose={() => setChanges(null)}
+      onWire={(id) => { const w = ws.conductors.find((x) => x.id === id); setChanges(null); if (w) { setWiresOpen(true); showWire(w); setReveal({ id: w.id, n: Date.now() }); } }}
+      onIssue={(k) => { const i = ws.issues[k]; setChanges(null); if (i) { setIssuesOpen(true); focusOn(i.objects); setSelIssue(i.k); } }} />}
     {filePicker}{overlays}
   </div>;
 }

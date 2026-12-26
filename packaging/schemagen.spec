@@ -2,6 +2,8 @@
 # onedir (not onefile): a onefile exe unpacks ~100 MB to %TEMP% on every start; onedir starts at once and the installer packs it anyway.
 from pathlib import Path
 
+from PyInstaller.utils.hooks import collect_all
+
 HERE = Path(SPECPATH)
 ROOT = HERE.parent
 ASSETS = HERE / "assets"
@@ -18,12 +20,18 @@ datas = [
 ]
 datas += [(str(p), "assets") for p in ASSETS.glob("icon-*.png")]
 
+# the drawings an export writes are read back (D135): pdfplumber reads its character maps and pdfium from data files
+extra_bins, extra_hidden = [], []
+for pkg in ("pdfminer", "pypdfium2", "pypdfium2_raw"):
+    d, b, h = collect_all(pkg)
+    datas += d; extra_bins += b; extra_hidden += h
+
 # WireViz is GPL-3.0 and only ever run as a command: it, and what only it needs, never ships in the bundle (Pillow does: reportlab imports it).
 EXCLUDES = ["wireviz", "graphviz", "tkinter", "_tkinter", "matplotlib", "IPython", "pytest", "hypothesis", "setuptools", "pip",
             "webview.platforms.qt", "webview.platforms.gtk", "webview.platforms.cef", "webview.platforms.android", "webview.platforms.cocoa"]
 
-a = Analysis([str(HERE / "launch.py")], pathex=[str(ROOT)], datas=datas, excludes=EXCLUDES,
-             hiddenimports=["schemagen.app.server", "uvicorn.lifespan.on", "uvicorn.protocols.http.h11_impl", "uvicorn.loops.asyncio"])
+a = Analysis([str(HERE / "launch.py")], pathex=[str(ROOT)], datas=datas, binaries=extra_bins, excludes=EXCLUDES,
+             hiddenimports=["schemagen.app.server", "uvicorn.lifespan.on", "uvicorn.protocols.http.h11_impl", "uvicorn.loops.asyncio", *extra_hidden])
 pyz = PYZ(a.pure)
 exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name="schemagen", icon=str(ICON), console=False, upx=False)
 coll = COLLECT(exe, a.binaries, a.datas, name="schemagen", upx=False)

@@ -112,7 +112,7 @@ def test_export_one_diagram(client):
     c, d = client
     r = run_export(c, kind="diagram", scope="connection:CB-ECU~ECU")
     assert r.status_code == 200, r.text
-    assert r.json() == dict(folder=str(d / "out"), files=["drawings/connection-CB-ECU_ECU.pdf"])
+    assert r.json() == dict(folder=str(d / "out"), files=["drawings/connection-CB-ECU_ECU.pdf", "drawing-check.txt"])
     assert _pages(d / "out" / "drawings" / "connection-CB-ECU_ECU.pdf") >= 1
     assert run_export(c, kind="diagram").status_code == 400
     assert run_export(c, kind="diagram", scope="component:NOPE").status_code == 400

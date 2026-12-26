@@ -70,6 +70,7 @@ test.describe("import", () => {
     await page.goto("/");
     await expect(page.locator(".node-card").first()).toBeVisible({ timeout: 20_000 });
     await page.locator("input[type=file]").setInputFiles(csv);
+    await page.getByRole("button", { name: "Open as a new project" }).click();   // a project is open: the app asks
     await expect(page.locator(".importbar")).toHaveCount(0, { timeout: 30_000 });
     await expect(page.locator(".node-card").first()).toBeVisible();
     await expect(page.locator(".issue").first()).toBeVisible();
@@ -80,7 +81,9 @@ test.describe("import", () => {
 
   test("the example workbook imports", async ({ page }) => {
     await page.goto("/");
+    await expect(page.locator(".node-card").first()).toBeVisible({ timeout: 20_000 });
     await page.locator("input[type=file]").setInputFiles(path.join(ROOT, "examples", "aircraft", "wires.xlsx"));
+    await page.getByRole("button", { name: "Open as a new project" }).click();   // a project is open: the app asks
     await expect(page.locator(".importbar")).toHaveCount(0, { timeout: 30_000 });
     await expect(page.locator(".node-card").first()).toBeVisible();
     await expect(page.locator("[role=row][data-id]").first()).toBeVisible();
@@ -91,6 +94,7 @@ test.describe("import", () => {
     await page.goto("/");
     await expect(page.locator(".node-card").first()).toBeVisible({ timeout: 20_000 });
     await page.locator("input[type=file]").setInputFiles({ name: "broken.xlsx", mimeType: "application/octet-stream", buffer: Buffer.from("this is not a workbook") });
+    await page.getByRole("button", { name: "Open as a new project" }).click();   // a project is open: the app asks
     const toast = page.locator(".toast.err");
     await expect(toast).toBeVisible({ timeout: 20_000 });
     await expect(toast).not.toContainText(/\b(400|404|422|500)\b|Failed to fetch|Traceback|detail/i);

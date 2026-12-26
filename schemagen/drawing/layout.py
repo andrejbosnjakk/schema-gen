@@ -471,8 +471,8 @@ def _more(sc: Elem, it: Elem, lst: list[tuple[str, Elem, str]], mk: list[Elem], 
     cov += [c for _, e, _ in lst for c in e.get("covers", [])]
     there = next((m.group(0) for _, e, _ in lst if e.get("covers") and (m := re.search(r"\s*\(drawing [^)]*\)$", e["text"]))), "")
     sub = sc["scope"]["kind"] == "subsystem"
-    sh = [] if sub and pin is None else sorted(shown or []) if pin is not None else sorted({int(m["sheet"]) for m in mk if m.get("sheet")})     # in the manual: the bus's own chapter, or no place when it has none
-    return dict(mk[0], id=f"cont:+{_cid(mk[0])}", text=f"+ {len(cov)} more wires on {it['code']}{pin or ''}" + (I.suffix(sc["scope"]["ids"][0] if sub else _own(sc), sh) if sh else there),
+    sh = [] if sub and pin is None else sorted(shown or []) if pin is not None else sorted({int(m["sheet"]) for m in mk if m.get("sheet")})     # in the manual: the bus's own chapter, or no place when it has none  # noqa: E501
+    return dict(mk[0], id=f"cont:+{_cid(mk[0])}", text=f"+ {len(cov)} more wires on {it['code']}{pin or ''}" + (I.suffix(sc["scope"]["ids"][0] if sub else _own(sc), sh) if sh else there),  # noqa: E501
                 kind="off_sheet" if sub else "continuation", sheet=sh[0] if sh else None, covers=cov, at=cov[0]["at"], target=cov[0]["target"])
 
 
@@ -520,12 +520,12 @@ def _page(sc: Elem, elems: list[tuple[str, Elem]], nums: dict[str, list[int]] | 
         mk = [dict(e, id=f"cont:+{_cid(e)}") if e.get("covers") else     # a summary flag stays one: it speaks for the bus, not for its first wire
               _flag(sc, e, a, o, sheet(e), e["text"].removeprefix("→ ") if "a" not in e else None) for a, e, o in lst]
         if it["symbol"] in ("bus", "ground") and it["role"] != "in_scope" and len(mk) >= 4: mk = [_more(sc, it, lst, mk)]
-        elif it["symbol"] not in ("block", "harness", "dcdc"):      # a terminal many wires share: a flag each on every sheet would leave no room for the sheet's own wires (D134)
+        elif it["symbol"] not in ("block", "harness", "dcdc"):      # a terminal many wires share: a flag each on every sheet would leave no room for the sheet's own wires (D134)  # noqa: E501
             at = Counter(a for a, _, _ in lst)
             for a in [a for a in dict.fromkeys(a for a, _, _ in lst) if at[a] > SHARED]:
                 here = [i for i, t in enumerate(lst) if t[0] == a]
                 pin = next((p["n"] for b in it["blocks"] for p in b["pins"] if p["anchor"] == a), "")
-                one = _more(sc, it, [lst[i] for i in here], [mk[i] for i in here], f" pin {pin}" if pin and it["symbol"] not in BARS else "", [n for n in nums.get("@" + a, []) if n != me])
+                one = _more(sc, it, [lst[i] for i in here], [mk[i] for i in here], f" pin {pin}" if pin and it["symbol"] not in BARS else "", [n for n in nums.get("@" + a, []) if n != me])  # noqa: E501
                 keep = [i for i in range(len(lst)) if i not in here]
                 lst, mk = [lst[i] for i in keep] + [(a, one, one["target"])], [mk[i] for i in keep] + [one]
         cont += mk

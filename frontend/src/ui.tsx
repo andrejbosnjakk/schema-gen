@@ -11,6 +11,7 @@ const G: Record<string, ReactNode> = {
   moon: <path d="M12.9 9.8A5.25 5.25 0 0 1 6.2 3.1a5.25 5.25 0 1 0 6.7 6.7Z" />,
   help: <><circle cx="8" cy="8" r="6.25" /><path d="M6.3 6.3a1.8 1.8 0 1 1 2.4 1.7c-.5.2-.7.6-.7 1.1v.3" /><circle cx="8" cy="11.4" r=".4" fill="currentColor" /></>,
   upload: <path d="M8 10.5V3M5 6l3-3 3 3M3 10.5v1.75c0 .7.55 1.25 1.25 1.25h7.5c.7 0 1.25-.55 1.25-1.25V10.5" />,
+  refresh: <path d="M13.5 8a5.5 5.5 0 1 1-1.61-3.89l1.61 1.64M13.5 2.5v3.25h-3.25" />,
   play: <path d="M5 3.5v9l7-4.5-7-4.5Z" />, x: <path d="M4 4l8 8M12 4l-8 8" />,
   file: <><path d="M4 1.75h5L12 4.75v9.5H4z" /><path d="M9 1.75v3h3" /></>,
   search: <><circle cx="7" cy="7" r="4.25" /><path d="M10.2 10.2 13.5 13.5" /></>,

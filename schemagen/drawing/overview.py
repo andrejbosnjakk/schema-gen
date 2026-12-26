@@ -264,6 +264,10 @@ def _place(ns: list[Node], edges: list[tuple[int, int, float]], x0: np.ndarray) 
 
 
 # ---------------------------------------------------------------- routing
+class NoRoute(RuntimeError):
+    """A page on which some wire finds no way to its other end."""
+
+
 class Grid:
     """The routing grid (5 mm): blocked cells (symbols, stubs), reserved cells (a pin's first cell belongs to its wire), and what routed wires use of the rest."""
 
@@ -494,11 +498,23 @@ def page_of(w: Elem) -> str:
     return "can" if c.startswith("CAN") else "signal" if c == "signal" else "power"
 
 
+def _info(sc: Any, title: str, meta: dict[str, str]) -> dict[str, str]:
+    return dict(title=title, scope="overview", project=sc["project"], revision=meta.get("revision", ""), date=meta.get("date", ""),
+                drawn_by=meta.get("drawn_by", ""), source=meta.get("source", ""))
+
+
+def _blank(info: dict[str, str], pn: int, of: int, note: str) -> dict[str, Any]:
+    """A page with nothing on it but its title block and a note that says why."""
+    out: dict[str, Any] = dict(n=pn, of=of, size="330x200", w_mm=330.0, h_mm=200.0, grid_mm=5.0, symbols=[], wires=[], texts=[], flags=[], rules=[],
+                               table=dict(sheet=pn, rows=[]), late=0, unlabeled=0)
+    out.update(S.furniture(info, "330x200", pn, of, [], [note]))
+    return out
+
+
 def _page(sc: Any, kind: str, title: str, meta: dict[str, str], pn: int, of: int, scale0: float = 1.0) -> tuple[dict[str, Any], dict[str, str]]:
     """One page of the overview: the conductors of `kind` (power, can, all) as a sheet of the size the content needs, and its title block data."""
     sel = [w for w in sc["wires"] if kind == "all" or page_of(w) == kind]
-    info = dict(title=title, scope="overview", project=sc["project"], revision=meta.get("revision", ""), date=meta.get("date", ""),
-                drawn_by=meta.get("drawn_by", ""), source=meta.get("source", ""))
+    info = _info(sc, title, meta)
     touched = {w[e] for w in sel for e in "ab"}
     its: dict[str, Elem] = {}
     for i in sc["items"]:
@@ -509,11 +525,7 @@ def _page(sc: Any, kind: str, title: str, meta: dict[str, str], pn: int, of: int
     gnd = {i["id"] for i in sc["items"] if i["symbol"] == "ground"}
     owner = {p["anchor"]: iid for iid, i in its.items() for b in i["blocks"] for p in b["pins"]} | {p["anchor"]: g["id"] for g in sc["items"] if g["id"] in gnd for b in g["blocks"] for p in b["pins"]}  # noqa: E501
     wires = [dict(w, dash=w["cls"].startswith("CAN")) for w in sel if not (owner[w["a"]] in gnd and owner[w["b"]] in gnd)]
-    if not wires:
-        empty: dict[str, Any] = dict(n=pn, of=of, size="330x200", w_mm=330.0, h_mm=200.0, grid_mm=5.0, symbols=[], wires=[], texts=[], flags=[], rules=[],
-                                     table=dict(sheet=pn, rows=[]))
-        empty.update(S.furniture(info, "330x200", pn, of, [], ["The wire list has no conductors of this kind."]))
-        return dict(empty, late=0, unlabeled=0), info
+    if not wires: return _blank(info, pn, of, "The wire list has no conductors of this kind."), info
     cnt: dict[str, int] = defaultdict(int)
     for w in wires:
         for e in "ab": cnt[w[e]] += 1
@@ -693,7 +705,7 @@ def _page(sc: Any, kind: str, title: str, meta: dict[str, str], pn: int, of: int
             break
         scale *= 1.25
     else:
-        raise RuntimeError("overview: a wire has no route")
+        raise NoRoute("overview: a wire has no route")
     # ---- geometry
     syms: list[Any] = []; texts: list[Any] = []; out: list[Any] = []
     for n in sorted(ns, key=lambda n: n.id):
@@ -757,7 +769,10 @@ def draw(st: Any, meta: dict[str, str] | None = None, pages: tuple[str, ...] = (
     sheets: list[Any] = []
     info: dict[str, str] = {}
     for k, kind in enumerate(pages, 1):
-        sh, info = _page(sc, kind, titles[kind], meta, k, len(pages))
+        try: sh, info = _page(sc, kind, titles[kind], meta, k, len(pages))
+        except NoRoute:                # this page only: the others are still good, and the page says what happened to it (D134)
+            info = _info(sc, titles[kind], meta)
+            sheets.append(dict(_blank(info, k, len(pages), "THIS PAGE COULD NOT BE DRAWN: too many wires for one page. Use the sub-system drawings."), lost=titles[kind])); continue  # noqa: E501
         for scale in (1.3, 1.7, 2.2, 3.0):         # a wire with no room for its label: the same page with the parts farther apart (only where that is quick)
             if not sh["unlabeled"] or len(sh["wires"]) > RETRY: break
             sh2, info2 = _page(sc, kind, titles[kind], meta, k, len(pages), scale)

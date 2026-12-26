@@ -35,6 +35,7 @@ class Loaded:
         import dataclasses
         m, _, problems = build(self.cfg, self.naming, dataclasses.replace(self.inputs, rows=records))
         if problems: raise ModelError(problems)
+        m._import = self.model._import
         return m
 
 
@@ -94,6 +95,7 @@ def load(cfg: Config | str | Path, apply_changes: bool = True) -> Loaded:
     m, w, p = build(cfg, naming, inp)
     problems += p
     if problems: raise ModelError(problems)
+    m._import = t.findings + [dict(rule="import-note", message=x, fix="", title="") for x in warnings + w]      # shown with the other findings: nobody reads a log
     return Loaded(cfg, m, naming, display, prot_raw, warnings + w, t.rows, inp)
 
 

@@ -7,6 +7,7 @@ Edits are stored as change sets in <project>/changes/ (git-friendly; undo remove
 """
 from __future__ import annotations
 
+import datetime as _dt
 import subprocess
 import threading
 import webbrowser
@@ -70,6 +71,9 @@ class State:
         return self._json
 
     def reload(self) -> None:
+        from . import refresh
+        self.stamp = refresh.stamp(self.cfg)       # before reading: a file saved meanwhile counts as changed
+        self.read_at = _dt.datetime.now().replace(microsecond=0).isoformat()
         L = load(self.cfg)
         self.L: Loaded = L
         self.m = L.model
@@ -402,6 +406,41 @@ def create_app(project: str | Path | None = None, background: bool = False) -> F
             a = convert(e, f"import {name}")
             raise AppError("import-failed", f"{name} could not be read: {a.message}" if a.code == "internal" else a.message) from None
 
+    @app.get("/api/sheet")
+    def sheet() -> dict[str, Any]:
+        """Whether the open project's sheet changed on disk since it was read."""
+        from . import refresh
+        return refresh.status(cur())
+
+    def refreshed(old: State, load_: Any) -> dict[str, Any]:
+        """The workspace of the project loaded again and what changed in it; on any failure the project stays open as it was."""
+        from . import refresh
+        try: new = load_()
+        except AppError: raise
+        except BaseException as e:  # noqa: BLE001
+            a = convert(e, "refresh")
+            raise AppError("import-failed", f"The sheet could not be read, so nothing was changed: {a.message}") from None
+        return dict(workspace=ws.workspace(new or old), changes=refresh.changes(old, new) if new else None)
+
+    @app.post("/api/refresh")
+    def refresh_() -> dict[str, Any]:
+        """Reads the project's sheet again (D136)."""
+        from . import refresh
+        old = cur()
+        p = refresh.sheet(old.cfg)
+        if p is not None and not p.is_file(): raise AppError("not-found", f"{p.name} is no longer in the project's folder. Choose the new sheet with Import.")
+        if refresh.stamp(old.cfg) == old.stamp: return dict(workspace=ws.workspace(old), changes=None)
+        return refreshed(old, lambda: S.start(old.cfg.root, need_wires=p.name if p else ""))
+
+    @app.post("/api/update")
+    async def update(file: UploadFile = File(...)) -> dict[str, Any]:  # noqa: B008
+        """A newer copy of the sheet for the open project; the old one is kept in its folder `previous`."""
+        import anyio
+        from . import refresh
+        old, name, data = cur(), file.filename or "sheet.xlsx", await file.read()
+        if not data: raise AppError("import-failed", f"{name} is empty.")
+        return await anyio.to_thread.run_sync(lambda: refreshed(old, lambda: refresh.replace(old, name, data, lambda: S.start(old.cfg.root, need_wires=name))))
+
     @app.post("/api/close")
     def close() -> dict[str, Any]:
         S.st = None  # the start screen shows again
@@ -677,13 +716,20 @@ def create_app(project: str | Path | None = None, background: bool = False) -> F
 def _export_work(st: State, kind: str, scope: str | None, out: Path, job: Any) -> tuple[list[str], list[str]]:
     """What an export job does (docs/api.md, Export): the files written (relative to `out`) and the components that could not be drawn."""
     if kind in ("manual", "review", "diagram", "drawings", "overview"):
+        from . import checked
         from . import diagrams as dg
-        if kind == "manual": return dg.export_manual(st, out, job.progress)
-        if kind == "review": return [dg.export_review(st, out, job.progress)[0].name], []
-        if kind == "drawings": return dg.export_all(st, out, job.progress)
-        if kind == "overview": return dg.export_overview(st, out, job.progress), []
-        job.progress(0, 1, str(scope))
-        return dg.export_one(st, str(scope), out), []
+
+        def work(to: Path) -> tuple[list[str], list[str]]:
+            if kind == "manual": return dg.export_manual(st, to, job.progress)
+            if kind == "review":
+                failed: list[str] = []
+                return [dg.export_review(st, to, job.progress, failed)[0].name], failed
+            if kind == "drawings": return dg.export_all(st, to, job.progress)
+            if kind == "overview": return dg.export_overview(st, to, job.progress)
+            job.progress(0, 1, str(scope))
+            return dg.export_one(st, str(scope), to), []
+        files, failed, job.check = checked.run(st, out, work, lambda what: job.progress(job.n, job.N, what))
+        return files, failed
     before = {p: p.stat().st_mtime for p in out.rglob("*") if p.is_file()} if out.exists() else {}
     out.mkdir(parents=True, exist_ok=True)
     if kind == "pinout":

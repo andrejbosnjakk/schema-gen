@@ -3,12 +3,14 @@
 What is open. Released work is in `CHANGELOG.md`, reasons are in `docs/decisions.md`, the plans up to 1.1 are in
 `docs/history/roadmap-to-1.1.md`.
 
-## Now: 1.3.0
+## Now: 1.4.0
 
-The wiring manual by system and sub-system, its review edition, a verifier that reads both (D133), and a simpler app. Open after the release:
+Drawings you can rely on (D134 to D137), on branch `dev/1.4`. Open before the release: use on a real project by the owner, the Windows build with the PDF reader.
 
-- Text that sits on a symbol or zone line on dense manual sheets (`text_on_line`, `text_overlaps_text` in `check-drawings`)
-- Use of the release on a real project by the owner
+## Next: speed
+
+- The overview's router: most of the time of a manual of 500 wires
+- Every chapter is laid out twice, and once more by `draw --manual`; draw again only what a refresh changed
 
 ## Later, no order
 
