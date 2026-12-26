@@ -75,7 +75,7 @@ def draw(st: Any, scope: Any, size: str = "A3", meta: dict[str, str] | None = No
 
 def _plan(st: Any, sc: Any, size: str) -> dict[str, Any]:
     """Where the cut of this drawing into sheets is remembered, until the project is loaded again."""
-    memo = getattr(st, "_plans", None)
+    memo: tuple[Any, dict[Any, dict[str, Any]]] | None = getattr(st, "_plans", None)
     if memo is None or memo[0] is not st.m: memo = st._plans = (st.m, {})
     return memo[1].setdefault((sc["scope"]["text"], size), {})
 

@@ -12,10 +12,10 @@ were written, so an early one may have been changed by a later one. Find the sub
 | Readable sheet, component list | D36 D123 D124 D131 D136 D137 |
 | Rules and checks | D9 D11 D12 D13 D32 D33 D35 D40 D97 D98 D99 |
 | Sub-systems, owners, zones, Wire IDs | D120 D121 D122 D125 D126 D128 D129 D130 |
-| Drawing engine | D106 D108 D109 D110 D111 D112 D114 D115 D116 D119 D132 D134 |
+| Drawing engine | D106 D108 D109 D110 D111 D112 D114 D115 D116 D119 D132 D134 D138 |
 | What a drawing or manual shows | D113 D117 D120 D125 D126 D127 D130 |
 | Contacts of switches and relays | D132 |
-| The verifier (`check-drawings`) | D110 D133 D135 |
+| The verifier (`check-drawings`) | D110 D133 D135 D138 |
 | Simulation | D14 D15 D16 D18 D19 D29 D44 D45 D48 D75 D84 D86 D96 |
 | App: screens and behaviour | D42 D49 D50 D51 D53 D55 to D58 D76 to D80 D82 D87 D88 D95 D105 D131 |
 | App: server, errors, session | D22 D24 D46 D47 D100 D104 |
@@ -1061,3 +1061,21 @@ may show again next launch. Replay from the help menu works at any time and reco
   sheet warned about; cells that say TBD are one finding). A cell that describes a place ("the red one near left") does not parse. Without a To or connector / pin
   column the sheet is refused, with the name of the column.
 - Why: these passed in silence: the importer's warnings were never shown in the app.
+
+## D138. An export of 500 wires in half a minute, its check included
+- Target: at most 30 s at the 95th percentile for each export of a 500-wire sheet, checked, on two cores. `benchmarks/exports.py` measures it on fictional sheets, with and
+  without a component list. It was up to four and a half minutes, and another minute for the overview's check.
+- The overview's search is C (`drawing/_route.c`, `setup.py`), with the same search in Python beside it (`SCHEMAGEN_PURE=1`): both find the same path, a test compares
+  them. Without a C compiler the install goes on, slowly; the installer refuses to be built without it. The wheel is per platform for this reason.
+- A page of more than 150 wires starts with more room between its parts. Before, the router gave up on finding a free way for some wires and drew them on top of others.
+- A chapter is cut into sheets once: the second pass, which only fills in sheet numbers, keeps the cut (and cuts again if a sheet no longer fits). How much fits on a power
+  sheet is searched for, not counted down one wire at a time, and a trial sheet is measured without its labels.
+- The overview of 150 wires or more is drawn and checked in a second process (`app/aside.py`) while the app draws the rest. It reads the project itself and gives up when the files are
+  not the ones the app has read; then, or when it fails, the overview is drawn in the app. Its verdict counts only for the file with the same hash.
+- The verifier reads the app's PDFs with its own small reader (`verify/fastread.py`), some thirteen times faster than pdfplumber. It knows only what the app writes; anything else
+  goes to pdfplumber. A test compares both on whole manuals.
+- The verifier now looks for wires on one line, and wires through parts, on the overview too. It had not, and at 500 wires there were hundreds.
+- Two false alarms gone: a coil terminal, or a part name on several lines, on a box that lists the terminals; a part's name directly above a wire's label. The seeded faults are
+  all still caught.
+- On a power sheet the highest terminal of a part goes on along its row, so the others turn down without crossing it, and a wire that leaves by the terminal facing the bus does not
+  run back through the part.

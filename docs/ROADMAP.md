@@ -7,10 +7,11 @@ What is open. Released work is in `CHANGELOG.md`, reasons are in `docs/decisions
 
 Drawings you can rely on (D134 to D137), on branch `dev/1.4`. Open before the release: use on a real project by the owner, the Windows build with the PDF reader.
 
-## Next: speed
+## Next: 1.5, speed
 
-- The overview's router: most of the time of a manual of 500 wires. With that, room for every label on its all-wires page (at 500 wires three have none; the check says so)
-- Every chapter is laid out twice, and once more by `draw --manual`; draw again only what a refresh changed
+Exports in half a minute (D138), on branch `dev/1.5-speed`. Open before the release: the Windows installer with the compiled search and the second process.
+
+- Draw again only what a refresh changed
 
 ## Later, no order
 

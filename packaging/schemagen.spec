@@ -30,8 +30,12 @@ for pkg in ("pdfminer", "pypdfium2", "pypdfium2_raw"):
 EXCLUDES = ["wireviz", "graphviz", "tkinter", "_tkinter", "matplotlib", "IPython", "pytest", "hypothesis", "setuptools", "pip",
             "webview.platforms.qt", "webview.platforms.gtk", "webview.platforms.cef", "webview.platforms.android", "webview.platforms.cocoa"]
 
+# the overview's compiled search (D138): without it the app works but a big overview takes minutes, so an installer is not built without it
+if not list((ROOT / "schemagen" / "drawing").glob("_route*.pyd")) + list((ROOT / "schemagen" / "drawing").glob("_route*.so")):
+    raise SystemExit("schemagen/drawing/_route is not compiled: install a C compiler (Visual Studio Build Tools), then `pip install -e .` again")
+
 a = Analysis([str(HERE / "launch.py")], pathex=[str(ROOT)], datas=datas, binaries=extra_bins, excludes=EXCLUDES,
-             hiddenimports=["schemagen.app.server", "uvicorn.lifespan.on", "uvicorn.protocols.http.h11_impl", "uvicorn.loops.asyncio", *extra_hidden])
+             hiddenimports=["schemagen.app.server", "schemagen.drawing._route", "uvicorn.lifespan.on", "uvicorn.protocols.http.h11_impl", "uvicorn.loops.asyncio", *extra_hidden])
 pyz = PYZ(a.pure)
 exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name="schemagen", icon=str(ICON), console=False, upx=False)
 coll = COLLECT(exe, a.binaries, a.datas, name="schemagen", upx=False)

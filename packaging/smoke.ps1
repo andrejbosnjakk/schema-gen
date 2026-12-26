@@ -6,6 +6,12 @@ if (-not $env:RUNNER_TEMP) { $Home_ = Join-Path $env:TEMP "schemagen-smoke" }
 Remove-Item -Recurse -Force $Home_ -ErrorAction SilentlyContinue
 $env:SCHEMAGEN_HOME = $Home_; $log = "$Home_\logs\schemagen.log"
 
+# the second process of an export (D138): the exe draws an overview without opening a window; 3 = "these are not the files the app has read"
+$ex = Get-ChildItem "$(Split-Path $Exe)" -Recurse -Filter schemagen.yml | Select-Object -First 1
+$a = Start-Process $Exe -ArgumentList "--overview-aside", "`"$($ex.DirectoryName)`"", "`"$env:TEMP`"", "{}" -PassThru
+if (-not $a.WaitForExit(60000)) { $a.Kill(); throw "--overview-aside did not end" }
+if ($a.ExitCode -ne 3) { throw "--overview-aside ended with $($a.ExitCode), expected 3" }
+
 $sw = [Diagnostics.Stopwatch]::StartNew(); $p = Start-Process $Exe -PassThru; $url = $null
 while (-not $url -and $sw.Elapsed.TotalSeconds -lt 90) {
     if ($p.HasExited) { throw "the app exited during startup (code $($p.ExitCode)); see $log" }

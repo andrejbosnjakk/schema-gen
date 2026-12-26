@@ -20,7 +20,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 KINDS = ("manual", "review", "overview", "drawings", "diagram")
-CODES = {"Power distribution": ("EPS", "DST"), "Avionics": ("AVI", "DSP"), "Engine": ("PRP", "ENG"), "Environmental": ("CAB", "ENV"), "Exterior lighting": ("LGT", "EXT"),
+CODES = {"Power distribution": ("EPS", "DST"), "Avionics": ("AVI", "DSP"), "Engine": ("PRP", "ENG"), "Environmental": ("CAB", "ENV"), "Exterior lighting": ("LGT", "EXT"),  # noqa: E501
          "Interior lighting": ("LGT", "INT"), "Flight controls": ("FLT", "TRM"), "Fuel": ("FUE", "PMP")}
 
 
@@ -55,7 +55,7 @@ def run(st, kind: str, out: Path) -> tuple[float, float, dict]:
     from schemagen.app import checked
     from schemagen.app import diagrams as D
     big = max(st.m.components, key=lambda c: (len(st.ctx.net.by_dev[c.raw]), c.id)).id       # the part with the most wires: the slowest single diagram
-    work = {"manual": lambda to: D.export_manual(st, to), "review": lambda to: ([D.export_review(st, to)[0].name], []), "overview": lambda to: D.export_overview(st, to),
+    work = {"manual": lambda to: D.export_manual(st, to), "review": lambda to: ([D.export_review(st, to)[0].name], []), "overview": lambda to: D.export_overview(st, to),  # noqa: E501
             "drawings": lambda to: D.export_all(st, to), "diagram": lambda to: (D.export_one(st, f"component:{big}", to), [])}[kind]
     mark: list[float] = []
     t = time.perf_counter()
@@ -71,7 +71,7 @@ def p95(xs: list[float]) -> float: return sorted(xs)[max(0, -(-95 * len(xs) // 1
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--project"); ap.add_argument("--wires", type=int, default=500); ap.add_argument("--seeds", type=int, nargs="*", default=[1, 2, 3])
-    ap.add_argument("--kinds", nargs="*", default=list(KINDS), choices=KINDS); ap.add_argument("--runs", type=int, default=1); ap.add_argument("--limit", type=float, default=30.0)
+    ap.add_argument("--kinds", nargs="*", default=list(KINDS), choices=KINDS); ap.add_argument("--runs", type=int, default=1); ap.add_argument("--limit", type=float, default=30.0)  # noqa: E501
     a = ap.parse_args()
     from schemagen.app.server import State
     tmp = Path(tempfile.mkdtemp(prefix="schemagen-bench-"))

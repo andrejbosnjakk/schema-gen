@@ -236,7 +236,7 @@ def _spread(ns: list[Node], pads: list[float], P: np.ndarray, gap: float, rounds
         first = np.where(i < j, 1.0, -1.0)
         alongx = ax <= ay
         F = np.empty_like(P)
-        for k, push in enumerate((np.where(alongx, ax * np.where(ux != 0, np.sign(ux), first), 0.0), np.where(alongx, 0.0, ay * np.where(uy != 0, np.sign(uy), first)))):
+        for k, push in enumerate((np.where(alongx, ax * np.where(ux != 0, np.sign(ux), first), 0.0), np.where(alongx, 0.0, ay * np.where(uy != 0, np.sign(uy), first)))):  # noqa: E501
             full.fill(0.0); full[i, j] = push
             F[:, k] = -full.sum(1) / 2 * 0.55
         P += np.clip(F, -40, 40)
@@ -315,7 +315,7 @@ class Grid:
         for iy in range(round((y0 - s.y0) / GRID) + 1, round((y1 - s.y0) / GRID) + 2):
             for ix in range(round((x0 - s.x0) / GRID) + 1, round((x1 - s.x0) / GRID) + 2): s.blk[iy * s.W + ix] = 1
 
-    def sealed(s, c: int, me: int, res: list[int]) -> bool:
+    def sealed(s, c: int, me: int, res: Any) -> bool:
         """The cell lies in a pocket of fewer than POCKET free cells (symbols and the pin reservations of other wires close it): no wire gets out of it."""
         blk, W = s.blk, s.W
         seen = {c}
@@ -863,7 +863,7 @@ def _labels(syms: list[Any], wires: list[Any], texts: list[Any], bounds: tuple[f
         for v in V:
             if v[0] != h[0] and h[1] < v[1] < h[3] and v[2] < h[2] < v[4]: cross.append((v[1], h[2]))
     cell = 20.0
-    boxes_at: dict[tuple[int, int], list[Any]] = defaultdict(list); segs_at: dict[tuple[int, int], list[Any]] = defaultdict(list); cross_at: dict[tuple[int, int], list[Any]] = defaultdict(list)
+    boxes_at: dict[tuple[int, int], list[Any]] = defaultdict(list); segs_at: dict[tuple[int, int], list[Any]] = defaultdict(list); cross_at: dict[tuple[int, int], list[Any]] = defaultdict(list)  # noqa: E501
 
     def put(to: dict[tuple[int, int], list[Any]], item: Any, x0: float, y0: float, x1: float, y1: float) -> None:
         for i in range(int(x0 // cell), int(x1 // cell) + 1):
@@ -885,7 +885,7 @@ def _labels(syms: list[Any], wires: list[Any], texts: list[Any], bounds: tuple[f
                 if w != k:
                     if x0 < nx1 and nx0 < x1 and y0 < ny1 and ny0 < y1: return False
                 # its own wire: not through the label (the wire it sits on, under it, is fine)
-                elif x0 < X1 and bx0 < x1 + 0.3 and y0 < Y1 and by0 < y1 + 0.3 and not (y0 == y1 and (by1 - 0.3 <= y0 <= by1 + 2.0 or by0 - 2.0 <= y0 <= by0 + 0.3 or inline and by0 < y0 < by1)): return False
+                elif x0 < X1 and bx0 < x1 + 0.3 and y0 < Y1 and by0 < y1 + 0.3 and not (y0 == y1 and (by1 - 0.3 <= y0 <= by1 + 2.0 or by0 - 2.0 <= y0 <= by0 + 0.3 or inline and by0 < y0 < by1)): return False  # noqa: E501
         for ij in at:
             for x, y in cross_at.get(ij, ()):
                 if bx0 - 3 < x < bx1 + 3 and by0 - 3 < y < by1 + 3: return False
