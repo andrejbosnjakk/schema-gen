@@ -37,6 +37,9 @@ def verdict(st: Any, folder: Path, failed: list[str]) -> dict[str, Any]:
         userdata.log().exception("the exported drawings could not be checked")
         return dict(ok=False if failed else None, text=_lost(failed) + "These drawings were not checked against your sheet: the check did not run.", problems=[], hard_to_read=0)  # noqa: E501
     from ..verify import HARD
+    gone = {f"overview-{k}" for k, t in enumerate(("power distribution", "can network", "all wires"), 1) if f"overview, {t}" in failed}
+    gone |= {f"{k}-{x}" for x in failed for k in ("subsystem", "component")}
+    found = [f for f in found if str(f["drawing"] or "").rsplit("/", 1)[-1] not in gone]       # what could not be drawn is said once, not wire by wire
     bad = [f for f in found if f["kind"] in HARD]
     soft = len(found) - len(bad)
     where = sorted({_name(f) for f in bad})
@@ -45,6 +48,7 @@ def verdict(st: Any, folder: Path, failed: list[str]) -> dict[str, Any]:
     if refresh.stamp(st.cfg) != st.stamp:
         text = "The sheet has changed since it was opened, so these drawings are out of date. Refresh, then export again."
     elif bad: text = f"Do not use {_list(where)}: {'it does' if len(where) == 1 else 'they do'} not match your sheet ({len(bad)} {'difference' if len(bad) == 1 else 'differences'})."  # noqa: E501
+    elif failed: text = "The rest matches your sheet."
     elif not seen: return dict(ok=False if failed else None, text=_lost(failed) + "This kind of drawing is not checked against your sheet.", problems=[], hard_to_read=0)  # noqa: E501
     else: text = "Checked: the drawings match your sheet."
     return dict(ok=not bad and not failed and refresh.stamp(st.cfg) == st.stamp, text=_lost(failed) + text + rows, problems=[dict(at=_name(f), msg=f["msg"]) for f in (bad + [f for f in found if f not in bad])[:SHOWN]], hard_to_read=soft)  # noqa: E501

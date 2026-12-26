@@ -95,6 +95,13 @@ def _ground(pg: Sheet, p: tuple[float, float], q: tuple[float, float]) -> bool:
     return bars >= 2
 
 
+def _led(pg: Sheet, p: tuple[float, float], dot: tuple[float, float]) -> bool:
+    """The wire end p is at the dot, or one level line of the splice leads from it to the dot (longer when the splice's pins have names)."""
+    if abs(dot[1] - p[1]) >= 0.3: return False
+    lo, hi = sorted((p[0], dot[0]))
+    return hi - lo < 0.3 or any(abs(a[1] - p[1]) < 0.3 and abs(b[1] - p[1]) < 0.3 and min(a[0], b[0]) <= lo + 0.3 and max(a[0], b[0]) >= hi - 0.3 for a, b, _, _ in pg.segs)
+
+
 def _wires(d: Drawing) -> None:
     """The wires of the page against the wire list: every conductor of the selection once, no other; gauge, colour and both ends of each (a splice or bus by the
     wires that meet on it, a ground by its mark, a pin by its part, connector and pin)."""
@@ -120,7 +127,7 @@ def _wires(d: Drawing) -> None:
         i = 0 if e.p == w.pts[0] else -1
         if t[0] in ex.ground: return _ground(d.pages[0], e.p, w.pts[1 if i == 0 else -2])
         if ex.kind.get(t[0]) in ("splice", "bus"):      # the wires of a splice or bus meet at dots, one at each end
-            return e.kind == "node" and e.comp in ("?", t[0]) and net[e.net] == node(t[0]) and (ex.kind[t[0]] == "bus" or any(abs(x - e.p[0]) < 5.6 and abs(y - e.p[1]) < 0.3 for x, y in d.pages[0].dots))
+            return e.kind == "node" and e.comp in ("?", t[0]) and net[e.net] == node(t[0]) and (ex.kind[t[0]] == "bus" or any(_led(d.pages[0], e.p, q) for q in d.pages[0].dots))
         return end_matches(e, t, ex)
     for lab, cs in by_label.items():
         if lab not in d.recs:

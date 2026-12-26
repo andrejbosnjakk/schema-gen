@@ -80,7 +80,7 @@ def _trim(it: Elem, touched: set[str]) -> Elem:
     live = lambda p: p["anchor"] in touched and not p["spare"]  # noqa: E731
     if it["symbol"] == "harness":
         used = {p["n"] for b in it["blocks"] for p in b["pins"] if live(p)}
-        bl = [dict(b, part="", mate="", pins=[p for p in b["pins"] if p["n"] in used and live(p)]) for b in it["blocks"]]
+        bl = [dict(b, part="", mate="", pins=[p for p in b["pins"] if p["n"] in used and live(p)]) for b in it["blocks"]] if used else []      # no wire of this page: not on it  # noqa: E501
     else: bl = [b for b in (dict(b, part="", mate="", pins=[p for p in b["pins"] if live(p)]) for b in it["blocks"]) if b["pins"]]
     return dict(it, part="", location="", blocks=bl, **({"code": ""} if it["symbol"] == "splice" else {}))
 
@@ -692,7 +692,12 @@ def _page(sc: Any, kind: str, title: str, meta: dict[str, str], pn: int, of: int
                 late += path is not None
             if path is None:                                # rip up what is near its ends, route this wire first, then the others again
                 victims = grid.near([ca, cb], (3, 6, 10, 10)[tries[w["id"]]]) if tries[w["id"]] < 4 else []
-                if not victims: ok = False; break
+                if not victims:                             # nothing to move out of the way: the searches above gave up early, look for as long as it takes
+                    path = grid.route(w["id"], ca, da, cb, db, 10000, False, 4000000)
+                    if path is None: ok = False; break
+                    grid.take(w["id"], path)
+                    wp[w["id"]] = R.trace([(ax, ay)] + [grid.xy(c) for c, _ in path] + [(bx, by)])
+                    continue
                 tries[w["id"]] += 1
                 for vid in victims:
                     grid.release(vid); wp.pop(vid, None); queue.append(by_id[vid])

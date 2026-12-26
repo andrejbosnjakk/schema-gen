@@ -9,7 +9,7 @@ Drawings you can rely on (D134 to D137), on branch `dev/1.4`. Open before the re
 
 ## Next: speed
 
-- The overview's router: most of the time of a manual of 500 wires
+- The overview's router: most of the time of a manual of 500 wires. With that, room for every label on its all-wires page (at 500 wires three have none; the check says so)
 - Every chapter is laid out twice, and once more by `draw --manual`; draw again only what a refresh changed
 
 ## Later, no order

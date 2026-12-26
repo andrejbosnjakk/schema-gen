@@ -74,3 +74,14 @@ def test_zone_lines_keep_clear_of_names_parts_and_flags(tmp_path):
         export(g, out / "drawings" / f"{sc.replace(':', '-')}.pdf")
     kinds = {f["kind"] for f in check_drawings(p, out)["findings"]}
     assert n > 10 and not kinds & {"text_on_line", "text_overlaps_text"}
+
+
+def test_a_page_has_no_part_without_a_wire_and_reads_splices_with_named_pins(tmp_path):
+    st = project(tmp_path / "p", [("Data", "Display", "pin 1", "CAN1 H splice", "3, in"), ("Data", "CAN1 H splice", "2, drop", "Radio", "pin 1"),
+                                  ("Data", "CAN1 H splice", "3, out", "Terminator", "pin 1"), ("Power", "Main battery", "positive terminal", "Wing connector X-WR", "cabin side, pin 1"),  # noqa: E501
+                                  ("Power", "Wing connector X-WR", "wing side, pin 1", "Lamp", "pin 1")])
+    g = overview.draw(st, meta(st.cfg))
+    can = next(sh for sh in g["sheets"] if any(s["kind"] == "splice" for s in sh["symbols"]))
+    assert all(s["anchors"] for sh in g["sheets"] for s in sh["symbols"]) and not any(s["kind"] == "harness" for s in can["symbols"])
+    _, _, v = checked.run(st, tmp_path / "out", lambda to: D.export_overview(st, to))
+    assert v["ok"] is True, v

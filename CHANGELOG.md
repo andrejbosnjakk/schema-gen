@@ -5,6 +5,7 @@
 - Fixed a wrong picture: a switch, relay or battery terminal with several wires was drawn over the terminal below it, as if the two were joined (D134).
 - Fixed a crash that lost the whole manual ("a wire has no route"). A page or chapter that cannot be drawn now says so in the book, and the rest is written.
 - Sheets no longer run off the paper when one terminal feeds many wires: the ones that go on elsewhere are one flag, `+ 12 more wires on SW1 pin 3`.
+- The overview's pages no longer show the names of connectors that have no wire on them.
 - Zone lines no longer run through names, parts and flags.
 - Every export of drawings is checked: the app reads the PDFs back, compares them with the sheet and says the result; `drawing-check.txt` goes with the files (D135).
 - Refresh: read the sheet again, or update the open project with a newer copy, and see which wires, parts and issues changed. Settings, map and sources stay (D136).
