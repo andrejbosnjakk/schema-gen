@@ -641,7 +641,9 @@ def _page(sc: Any, kind: str, title: str, meta: dict[str, str], pn: int, of: int
     for w, u, ku, v, kv in edges:
         if u != v: wmap[tuple(sorted((idx[u], idx[v])))] += 1.0       # type: ignore[index]
     el = [(i, j, wt) for (i, j), wt in sorted(wmap.items())]
-    P = _place(ns, el, np.array([[n.x + n.w / 2, n.y + n.h / 2] for n in ns], dtype=float))
+    place = sc.get("place")                            # a summary places its parts itself (summary.py)
+    P = np.array(place(ns), dtype=float) if place else _place(ns, el, np.array([[n.x + n.w / 2, n.y + n.h / 2] for n in ns], dtype=float))
+    pads = [sc["pad"] if place else 6.0 + 2.5 * min(len(ends_of[n.id]), 40) for n in ns]
     big = len(wires) > RETRY
     scale = scale0 * ROOMY if big else scale0
     sheet: dict[str, Any] = {}
@@ -652,9 +654,9 @@ def _page(sc: Any, kind: str, title: str, meta: dict[str, str], pn: int, of: int
         measure()
         Q = Pa.copy()
         for k, n in enumerate(ns): Q[k] = (pos[n.id][0], pos[n.id][1])
-        _spread(ns, [6.0 + 2.5 * min(len(ends_of[n.id]), 40) for n in ns], Q, 2.0, 300, False)
+        _spread(ns, pads, Q, 2.0, 300, False)
         Q[:] = np.round(Q / GRID) * GRID
-        _spread(ns, [6.0 + 2.5 * min(len(ends_of[n.id]), 40) for n in ns], Q, 0.0, 300, True)
+        _spread(ns, pads, Q, 0.0, 300, True)
         for k, n in enumerate(ns): n.x, n.y = float(Q[k, 0] - n.w / 2) // GRID * GRID, float(Q[k, 1] - n.h / 2) // GRID * GRID
         if _overlap(ns):                       # the boxes did not come apart in the rounds given (a crowded column): more room and again
             scale *= 1.25
@@ -769,8 +771,9 @@ def _page(sc: Any, kind: str, title: str, meta: dict[str, str], pn: int, of: int
             if "points" in q: q["points"] = [[px + dx, py + dy] for px, py in q["points"]]
     for t in texts: t["x"] += dx; t["y"] += dy
     for w in out: w["points"] = [[p[0] + dx, p[1] + dy] for p in w["points"]]
-    W = max(330.0, ceil_to(max(xs) - min(xs) + 2 * (MARGIN + PAD)))
-    H = ceil_to(max(ys) - min(ys) + 2 * (MARGIN + PAD) + STRIP_H)
+    least = sc.get("least", (330.0, 0.0))
+    W = max(least[0], ceil_to(max(xs) - min(xs) + 2 * (MARGIN + PAD)))
+    H = max(least[1], ceil_to(max(ys) - min(ys) + 2 * (MARGIN + PAD) + STRIP_H))
     unlabeled = _labels(syms, out, texts, (MARGIN + 1, MARGIN + 1, W - MARGIN - 1, H - STRIP_H - 1))
     size = f"{W:g}x{H:g}"
     led = any("leader" in t for t in texts)
