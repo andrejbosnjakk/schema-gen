@@ -247,14 +247,12 @@ test("F: + Source lands near its bus, clear of cards and labels, with its edge d
 });
 
 // ---- G: export menu ----
-test("G: Component diagrams is always in the Export menu and saves the set", async ({ page }) => {
+test("G: the Export menu has one way to get the drawings: no set of component diagrams, no overview of its own (D140)", async ({ page }) => {
   await open(page);
   await page.getByRole("button", { name: "Export" }).click();
-  const diagrams = page.getByRole("menuitem", { name: /Component diagrams/ });
-  await expect(diagrams).not.toHaveAttribute("aria-disabled", "true");
+  await expect(page.getByRole("menuitem")).toHaveCount(5);
+  await expect(page.getByRole("menuitem", { name: /Component diagrams|^Overview/ })).toHaveCount(0);
   await shot(page, "export-menu");
-  await diagrams.click();
-  await expect(page.locator(".toast.ok")).toContainText("Component diagrams: 3 files saved.");
 });
 
 // ---- H: back to the start screen ----

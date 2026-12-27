@@ -10,6 +10,7 @@ import pytest
 from openpyxl import load_workbook
 from pypdfium2 import PdfDocument
 
+from schemagen.drawing import summary
 from schemagen.app.diagrams import export_manual, export_review
 from schemagen.app.server import State
 from schemagen.core import contacts
@@ -233,11 +234,12 @@ def test_a_book_with_wrong_pages_is_found(world, books, tmp_path):
 
 
 @pytest.mark.slow
-def test_a_false_contact_is_found_in_the_book_itself(world, books, tmp_path, monkeypatch):
-    """The review edition is judged by its own pages: the sub-system PDFs beside it are right."""
-    shutil.copytree(books / "drawings", tmp_path / "o" / "drawings")
-    real = contacts.of
-    monkeypatch.setattr(contacts, "of", lambda ctx, comp: CONTACTS[0][2] if comp.id == "SW-RED-STOP-SWITCH" else real(ctx, comp))
+def test_a_wrong_line_is_found_in_the_book_itself(world, books, tmp_path, monkeypatch):
+    """The review edition is judged by its own pages: the manual beside it is right."""
+    (tmp_path / "o").mkdir()
+    shutil.copy(books / "wiring-manual.pdf", tmp_path / "o" / "wiring-manual.pdf")
+    real = summary.words
+    monkeypatch.setattr(summary, "words", lambda x: real(x).replace("W140", "W141"))
     export_review(State(world[2] / "ac"), tmp_path / "o")
     bad = {(f["kind"], f["drawing"].partition("/")[0]) for f in check_drawings(world[2] / "ac", tmp_path / "o")["findings"] if f["kind"] in HARD}
-    assert bad == {("contact", "wiring-manual-review")}
+    assert ("label", "wiring-manual-review") in bad and {b for _, b in bad} == {"wiring-manual-review"}

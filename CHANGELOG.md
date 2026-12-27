@@ -2,6 +2,13 @@
 
 ## 1.5.0 (not released yet): drawings you can rely on, in half a minute
 
+A manual you can follow (D140):
+
+- Each sub-system starts with its parts on a few sheets and one line per connection, then the tables with every wire: both pins, gauge and colour. The sheets with one splice or
+  one connector each are gone from the manual and the review edition; so is the PDF per component from the Export menu. A component's own diagram is still on its card.
+- The Export menu has five entries; the overview comes with the wiring manual.
+- The check reads the new sheets and tables.
+
 Exports in half a minute:
 
 - Every export of a 500-wire sheet, its check included, takes less than 30 s on two cores (D138). The manual took about four and a half minutes, the overview's check one more.

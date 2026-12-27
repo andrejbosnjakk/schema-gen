@@ -168,12 +168,10 @@ export function App() {
         const files = (s.files ?? []).filter((f) => f !== "drawing-check.txt"), show = () => { post("/api/reveal", { path: s.folder }).catch((e) => fail(e)); };
         if (s.check) {   // drawings: the app read them back and compared them with the sheet
           toast({ tone: s.check.ok ? "ok" : s.check.ok === null ? "info" : "err", text: `${what}: ${files.length} ${files.length === 1 ? "file" : "files"} saved. ${s.check.text}`, action: { label: "Show folder", run: show } });
-          if (kind === "drawings") show();
           return;
         }
         toast({ tone: "ok", text: `${what}: ${files.length} ${files.length === 1 ? "file" : "files"} saved.${s.failed.length ? ` ${s.failed.length} could not be drawn: ${s.failed.join(", ")}.` : ""}`,
           action: { label: "Show folder", run: show } });
-        if (kind === "drawings") show();   // a long export: the folder opens by itself
       }
     }).catch((e) => { setJob(null); fail(e, () => exportAs(kind, what, scope)); });
   };
@@ -291,13 +289,11 @@ export function App() {
           <Glyph name="refresh" />{refreshing ? "Reading…" : sheet?.changed ? "Sheet changed: refresh" : "Refresh"}</button>}
         <button className="btn" data-tour="import" onClick={() => picker.current?.click()} title="Import your wire sheet (.xlsx or .csv)"><Glyph name="upload" />Import</button>
         <MenuButton label="Export" tour="export" tip="Save the wiring manual, the lists and the drawings as files" items={[
-          { label: "Wiring manual", hint: "PDF, by sub-system", run: () => exportAs("manual", "Wiring manual") },
+          { label: "Wiring manual", hint: "PDF: every sub-system with its wire tables, and the overview", run: () => exportAs("manual", "Wiring manual") },
           { label: "Review edition", hint: "PDF with cover and open findings, to send for review", run: () => exportAs("review", "Review edition") },
           { label: "Wire sheet", hint: "your sheet written back", run: () => exportAs("wirelist", "Wire sheet") },
           { label: "Wiring checklist", hint: "print for reintegration: each wire under both ends", run: () => exportAs("pinout", "Wiring checklist") },
-          { label: "Overview", hint: "3-page PDF", run: () => exportAs("overview", "Overview") },
-          { label: "Fault sweep", hint: "what breaks if one part fails", run: () => exportAs("faults", "Fault sweep") },
-          { label: "Component diagrams", hint: "one PDF per component", run: () => exportAs("drawings", "Component diagrams") }]} />
+          { label: "Fault sweep", hint: "what breaks if one part fails", run: () => exportAs("faults", "Fault sweep") }]} />
         <button className="btn btn-primary" data-tour="simulate" onClick={() => simulate()} disabled={!ws || simulating} aria-busy={simulating} title="Switch the power on and check every wire, breaker and bus">
           <Glyph name="play" />{simulating ? "Simulating…" : "Simulate"}</button>
         {sim && <SimSummary o={sim.o} stale={sim.stale} open={simOpen} onOpen={setSimOpen} onGroup={pickGroup} onFlip={flip} onClear={clearSim} />}

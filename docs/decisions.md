@@ -12,10 +12,10 @@ were written, so an early one may have been changed by a later one. Find the sub
 | Readable sheet, component list | D36 D123 D124 D131 D136 D137 |
 | Rules and checks | D9 D11 D12 D13 D32 D33 D35 D40 D97 D98 D99 |
 | Sub-systems, owners, zones, Wire IDs | D120 D121 D122 D125 D126 D128 D129 D130 |
-| Drawing engine | D106 D108 D109 D110 D111 D112 D114 D115 D116 D119 D132 D134 D138 D139 |
+| Drawing engine | D106 D108 D109 D110 D111 D112 D114 D115 D116 D119 D132 D134 D138 D139 D140 |
 | What a drawing or manual shows | D113 D117 D120 D125 D126 D127 D130 |
 | Contacts of switches and relays | D132 |
-| The verifier (`check-drawings`) | D110 D133 D135 D138 D139 |
+| The verifier (`check-drawings`) | D110 D133 D135 D138 D139 D140 |
 | Simulation | D14 D15 D16 D18 D19 D29 D44 D45 D48 D75 D84 D86 D96 |
 | App: screens and behaviour | D42 D49 D50 D51 D53 D55 to D58 D76 to D80 D82 D87 D88 D95 D105 D131 |
 | App: server, errors, session | D22 D24 D46 D47 D100 D104 |
@@ -1086,3 +1086,14 @@ may show again next launch. Replay from the help menu works at any time and reco
 - The verifier read the second line of a stacked label in mm² (`Q78` over `25 mm² BK`) as a label of its own (since D138). A line is a whole label only when it starts with a label
   of the wire list.
 - Two wires on a contact of a part with a coil are read as that part, by the rule used for one wire: its name stands under the coil, too far away for the rule for nodes.
+
+## D140. The wiring manual shows a sub-system as one picture and a table, not a sheet per splice
+- Why: on a real sheet of 500 wires the manual had some 300 pages, 85 sheets for one sub-system of 190 wires, most with one part on them. Its owner could not follow them.
+- A chapter is now a few sheets with all parts of the sub-system and one line per connection, then the wire tables, grouped by those lines (`drawing/summary.py`). The
+  lines say what is wired to what; the tables say how: both pins, gauge, colour, splices. So nothing that is needed to wire is lost with the detail sheets, except the
+  picture of a switch's or relay's contacts, which the diagram of that component in the app still has.
+- A line follows the wires: splices and connectors are walked through, a part is not. Where a splice joins more than two parts, the lines are a star around what feeds them.
+- Sheets have the proportions of A3 and are at most 500 x 355 mm; what does not fit is cut in two at the middle of its lines, the parts at the cut on both.
+- Both books and the viewer use these chapters. The Export menu lost `Component diagrams` (a PDF per component) and `Overview` (it comes with the manual). The engine for
+  single components stays: a component's card shows and saves its diagram, and `schemagen draw --scope` draws any scope.
+- The verifier has its own reading of these chapters (`verify/brief.py`). tests/test_summary.py makes thirteen things wrong on them, one by one; each is found.

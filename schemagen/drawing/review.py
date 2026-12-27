@@ -11,7 +11,6 @@ from ..core import wdm
 from . import symbols as S
 from . import zonemap as Z
 from .geometry import SHEETS
-from .sheet import READING
 from .style import SIZE, areas, wrap_all
 
 Page = dict[str, Any]
@@ -61,7 +60,10 @@ def reading(st: Any, info: dict[str, str]) -> Page:
     B = S._B({"model": ""}, 0, 0)
     B.text("How to read this manual", ax, ay + 2.5, "left", "title", S.SIZE_TITLE)
     y = ay + 12
-    for k, t in READING:
+    for k, t in [("block", "A part of the sub-system, one row per connection with the connector or pin it is at."),
+                 ("partial", "Broken edge: a part of another sub-system; the text says which."),
+                 ("bus", "A bus bar or a CAN bus, one tap per part on it."), ("ground", "Ground: the wire goes to the ground bus."),
+                 ("text", "The words on a line. The wire tables spell every wire out.")]:
         C = S._B({"model": ""}, ax, y - 2.5)
         if k == "partial": C.poly([(1, 0.5), (9, 0.5), (9, 1.5), (8, 2), (9, 2.5), (8, 3), (9, 3.5), (9, 4.5), (1, 4.5)], True)
         elif k == "fault": C.line(0, 2.5, 10, 2.5, S.N, True)
@@ -90,14 +92,13 @@ def reading(st: Any, info: dict[str, str]) -> Page:
     y += 3
     for head, body in (
             ("Wire ID", f"The label printed on the wire: {scheme}" + (f", for example {ex.wire_id} ({ex.label})." if ex else ".")
-             + " TBD in it marks what the wire list does not say yet. The wire table of each sheet lists the Wire ID with both ends."),
-            ("Flags", "A pointed flag: the wire leaves this sheet; it says what the far end is and the chapter (drawing) and sheet that show it. "
-             "A box flag with a number: the wire continues on that sheet of this chapter. '+ N more wires on' a bus: the bus's other wires, "
-             "each drawn in the chapter of its own sub-system."),
-            ("Breakers", "A breaker is drawn with both sides. In a sub-system's chapter its line side is a flag to the power distribution chapter of "
-             "the bus that feeds it; the power distribution chapters draw each bus with what feeds it on the left and its breakers on the right."),
-            ("Zones", f"Every part carries its zone code: {zs}. A dashed line across a sheet is a zone boundary; it runs through the disconnect "
-             "that joins the two zones."),
+             + " TBD in it marks what the wire list does not say yet. The wire tables list the Wire ID with both ends."),
+            ("Sub-system sheets", "A box is a part; one with a broken edge belongs to the sub-system it names. A line is one connection: it names its wires, or says "  # noqa: E501
+             "how many there are, then what they are, then the connectors they go through. Red is power, black signals, blue dashed CAN. A bar is a bus. Splices are "  # noqa: E501
+             "left out: where one joins several parts, the lines start at the part that feeds them. A ground mark carries the part's ground wires."),
+            ("Wire tables", "After the sheets of a sub-system: every wire under the line it belongs to, with its gauge, its colour and the connector and pin at both ends, "  # noqa: E501
+             "splices included. This is what to wire from. A wire between two sub-systems is in the tables of both."),
+            ("Zones", f"A part of the sub-system carries its zone code: {zs}."),
             ("Disconnects and pass-throughs", "A disconnect is a harness connector: two halves, each in its own zone, the same pin number on both. "
              "A pass-through is a named feed-through between two zones with no connector; a wire through a closed one carries its name"
              + (f" ('through {shut}')" if shut else "") + ", an open one (no wall) is not marked. The zone map and its tables name them all."),

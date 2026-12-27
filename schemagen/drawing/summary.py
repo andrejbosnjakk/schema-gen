@@ -1,10 +1,12 @@
-"""The summary of a sub-system: its parts on one sheet (a few when there are many), one line per connection instead of one per wire. SAMPLE, not part of an export yet.
+"""The chapter of a sub-system in the wiring manual (D140): its parts on a few sheets with one line per connection instead of one per wire, then the wires of every
+line in a table, with both pins, gauge and colour.
 
 boxes     every part of the sub-system, and the parts of others it is wired to with a broken edge and the name of their sub-system. Splices and connectors have no box:
-          a line runs from part to part and says which connector it goes through.
-lines     `L05 (14 V)`, `6 wires (signal) via HPW`: the wires counted where they leave the part. Where a splice joins more than two parts the lines are a star around what feeds them; a CAN bus is
-          a bar all its parts are on. Ground is a mark at the part with the number of its ground wires.
-sheets    at most FULL boxes; a part wired to very many others (a controller) is on each sheet that needs it."""  # noqa: E501
+          a line runs from part to part and says which connectors it goes through.
+lines     `L05 (14 V)`, `6 wires (signal) via HPW`: the wires counted where they leave the part. Where a splice joins more than two parts the lines are a star around
+          what feeds them; a CAN bus is a bar all its parts are on. Ground is a mark at the part with its ground wires.
+sheets    the proportions of A3, at most BIG (printed on A3 at 84 %); what does not fit goes on to a further sheet, a part on both when lines of it are on both.
+tables    the wires by connection, `Sheet 2: VCU - Relay`, in the order of the sheets."""  # noqa: E501
 from __future__ import annotations
 
 import re
@@ -15,12 +17,17 @@ from ..app.workspace import _natural
 from . import overview as O
 from . import symbols as S
 from .scope import adopted, scene, symbol
-from .style import SIZE, text_w
+from . import table as T
+from .geometry import SHEETS
+from .style import SIZE, areas, text_w
 
 Elem = dict[str, Any]
+A3 = (420.0, 297.0)
+BIG = (500.0, 355.0)
 FULL = 16         # boxes on a sheet
 PAD_ = 5.0        # half the room between two boxes above each other
 WIDTH = 390.0     # blocks of parts stand side by side up to this width
+FEW = 4           # a sheet with no more lines than this joins another one when there is room
 HUB = 7           # a part wired to more others than this is repeated on the sheets instead of holding them together
 FEEDS = {"battery": 0, "dcdc": 1, "breaker": 2, "fuse": 2, "relay": 3, "switch": 4, "controller": 5}
 
@@ -36,9 +43,9 @@ def joined(net: Any, i: int) -> set[int]:
     return on
 
 
-def connections(st: Any, key: str) -> tuple[dict[str, Any], list[Elem], set[str]]:
+def connections(st: Any, key: str) -> tuple[dict[str, Any], list[Elem], dict[str, set[frozenset[str]]]]:
     """The parts of the drawing of sub-system `key` ({raw name: component}), its connections [{a, b, wires, cls, via}] (b: a raw name, `can:<bus>` or `ground`)
-    and the wires they stand for."""
+    and, for every wire of the chapter, the connections ({a, b}) it is a part of."""
     ctx, net, conds = st.ctx, st.ctx.net, st.m.conductors
     sc = scene(st, f"subsystem:{key}")
     role = {i["id"].partition(":")[2]: i["role"] for i in sc["items"]}
@@ -47,9 +54,11 @@ def connections(st: Any, key: str) -> tuple[dict[str, Any], list[Elem], set[str]
     ids = {w["id"] for w in sc["wires"]}
     con: dict[tuple[str, str], Elem] = {}
     seen: set[Any] = set()
-    said: set[str] = set()
+    behind: dict[str, set[frozenset[str]]] = defaultdict(set)
+    on: set[int] = set()
 
     def add(a: str, b: str, js: list[tuple[int, int]], via: set[str], there: list[tuple[int, int]] = []) -> None:  # noqa: B006
+        for k in on: behind[conds[k].id].add(frozenset((a, b)))
         if b in mine and a not in mine: a, b = b, a
         x = con.setdefault((b, a) if (b, a) in con else (a, b), dict(a=a, b=b, wires={}, cls=set(), via=set(), at=defaultdict(set)))
         for j, e in js:
@@ -62,7 +71,7 @@ def connections(st: Any, key: str) -> tuple[dict[str, Any], list[Elem], set[str]
     for i, cd in enumerate(conds):
         if cd.id not in ids or i in seen: continue
         on = joined(net, i)
-        if any(conds[j].can for j in on): on = {j for j, _ in net.net_ends(i)}       # a CAN bus is one bar, also where it goes on from a part's own pins
+        if any(conds[j].can for j in on): on = set().union(*(joined(net, j) for j, _ in net.net_ends(i) if conds[j].can))       # a CAN bus is one bar, also where it goes on from a part's own pins  # noqa: E501
         seen |= on
         ends = [(j, e) for j in sorted(on) for e in (1, 2)]
         parts: dict[str, list[tuple[int, int]]] = defaultdict(list)
@@ -72,15 +81,14 @@ def connections(st: Any, key: str) -> tuple[dict[str, Any], list[Elem], set[str]
         via = {net.hcode[conds[j].end(e).device] for j, e in ends if net.role(conds[j].end(e).device) == "harness"}
         bars = [p for p in parts if ctx.comp.get(p) and ctx.comp[p].kind == "bus"]
         here = {p: js for p, js in parts.items() if p in shown and p not in bars}
-        said |= {conds[j].id for j in on} & ids
         far = lambda j, e: {net.hcode[conds[k].end(3 - f).device] for r in net.runs(j, e) for k, f in r if net.role(conds[k].end(3 - f).device) == "harness"}  # noqa: E731
         if any(symbol(st, ctx.comp[b]) == "ground" for b in bars) or not bars and all(conds[j].kind == "GND" for j in on) and len(parts) < 2:
             for p, js in here.items():
                 if p in mine or any(conds[j].id in ids for j, _ in js): add(p, "ground", js, {v for j, e in js for v in far(j, e)})
         elif bars:
             for b in bars:
-                for p, js in here.items():
-                    if p in mine or b in mine: add(p, b, js, {v for j, e in js for v in far(j, e)})
+                for p, js in [*here.items(), *((q, parts[q]) for q in bars if q > b)]:
+                    if p in mine or b in mine or any(conds[j].id in ids for j, _ in js): add(p, b, js, {v for j, e in js for v in far(j, e)})
         elif any(conds[j].can for j in on) and len(parts) > 2:
             said_by = [x for j in sorted(on) for x in (conds[j].bus, conds[j].name, conds[j].func, conds[j].from_.device, conds[j].to.device)]
             names = Counter(m.group(1).upper() for x in said_by if (m := re.search(r"\b(\w{0,3}CAN\s?\d*)\b", x or "", re.I)))
@@ -89,8 +97,12 @@ def connections(st: Any, key: str) -> tuple[dict[str, Any], list[Elem], set[str]
         elif len(here) > 1:
             hub = min(here, key=lambda p: (p not in mine and ctx.comp[p].kind not in FEEDS, FEEDS.get(ctx.comp[p].kind, 9) if len(here) > 2 else 0, -len(here[p]), _natural(p)))  # noqa: E501
             for p, js in here.items():
-                if p != hub and (p in mine or hub in mine or len(here) == 2): add(p, hub, js, {v for j, e in js for v in far(j, e)} if len(here) > 2 else via, here[hub])  # noqa: E501
-    return {p: ctx.comp[p] for p in shown}, list(con.values()), said
+                if p != hub and (p in mine or hub in mine or len(here) == 2 or any(conds[j].id in ids for j, _ in js)): add(p, hub, js, {v for j, e in js for v in far(j, e)} if len(here) > 2 else via, here[hub])  # noqa: E501
+        elif here:          # it ends at a splice or a connector from which nothing goes on, or at the part it comes from
+            dead = sorted({conds[j].end(e).device for j, e in ends if net.role(conds[j].end(e).device) in ("splice", "harness")} | (set(parts) - set(here)))
+            what = f"{ctx.comp[dead[0]].id if dead[0] in ctx.comp else dead[0]}, goes no further" if dead else "another pin of the same part"
+            for p, js in here.items(): add(p, f"open:{what}", js, set())
+    return {p: ctx.comp[p] for p in shown}, list(con.values()), {i: behind[i] for i in ids}
 
 
 def sheets(cons: list[Elem]) -> list[list[Elem]]:
@@ -208,68 +220,147 @@ def words(x: Elem) -> str:
     return f"{n} ({' + '.join(cls)})" + (f" via {', '.join(sorted(x['via'], key=_natural))}" if x["via"] else "")
 
 
-def details(st: Any, key: str) -> dict[str, str]:
-    """{component id: the sheets of the chapter of `key` it is drawn on}: `sheets 3-9, 12`, the first few when there are many."""
-    from .engine import draw as chapter
-    on: dict[str, set[int]] = defaultdict(set)
-    for sh in chapter(st, f"subsystem:{key}")["sheets"]:
-        for y in sh["symbols"]: on[y["model"].partition(":")[2]].add(sh["n"])
-    out = {}
-    for c, ns in on.items():
-        runs: list[list[int]] = []
-        for n in sorted(ns):
-            if runs and n == runs[-1][1] + 1: runs[-1][1] = n
-            else: runs.append([n, n])
-        out[c] = ("sheet " if len(ns) == 1 else "sheets ") + ", ".join(f"{a}-{b}" if b > a else f"{a}" for a, b in runs[:3]) + (", ..." if len(runs) > 3 else "")
-    return out
+NOTES = ["One line is one connection, with its wires or their number; the table after the sheets lists every wire with both pins, gauge and colour. Black: signals, red: power, blue: CAN.",  # noqa: E501
+         "Splices are left out: where one joins several parts, the lines start at the part that feeds them. A box with a broken edge belongs to another sub-system. "
+         "A ground mark carries the part's ground wires."]
 
 
-def draw(st: Any, key: str, meta: dict[str, str] | None = None, where: dict[str, str] | None = None) -> tuple[Any, set[str]]:
-    """The summary sheets of sub-system `key` as a geometry, and the wires they stand for. where: {component id: the sheets of its details}."""
-    parts, cons, said = connections(st, key)
-    ad = adopted(st)
-    where = details(st, key) if where is None else where
-    pages = sheets(cons)
-    out: list[Any] = []
-    info: dict[str, str] = {}
-    whole = scene(st, f"subsystem:{key}")
-    mine = {i["id"].partition(":")[2] for i in whole["items"] if i["role"] == "in_scope"}
-    for n, pg in enumerate(pages, 1):
+class Chapter:
+    """What the sheets of one sub-system are drawn from."""
+
+    def __init__(self, st: Any, key: str, meta: dict[str, str]):
+        self.meta, self.whole = meta, scene(st, f"subsystem:{key}")
+        self.parts, self.cons, self.behind = connections(st, key)
+        self.mine = {i["id"].partition(":")[2] for i in self.whole["items"] if i["role"] == "in_scope"}
+        ad = adopted(st)
+        self.home = {p: c.key or ad.get(p) or next(iter(c.power), "") for p, c in self.parts.items()}
+        self.feeds: dict[str, set[str]] = defaultdict(set)          # a breaker or a bus of this sub-system: the others it feeds
+        at = {p["anchor"]: i["id"].partition(":")[2] for i in self.whole["items"] for b in i["blocks"] for p in b["pins"]}
+        for f in self.whole["flags"]:
+            for d in ([c["drawing"] for c in f["covers"]] if f.get("covers") else [f.get("drawing", "")]):
+                if d and d != key: self.feeds[at.get(f["at"], "")].add(d)
+
+    def item(self, p: str, pins: list[Elem]) -> Elem:
+        c = self.parts.get(p)
+        i = f"component:{c.id if c else p}"
+        if c is None or c.kind == "bus":
+            return dict(id=i, model=i, role="in_scope", symbol="ground" if p == "ground" else "bus", kind="bus", code="", name=(c.name or c.id) if c else p.partition(":")[2] or p,  # noqa: E501
+                        part="", location="", partial=False, column=0, blocks=[dict(id="", part="", mate="", side="", pins=[dict(q, name="") for q in pins])], attrs={})  # noqa: E501
+        own = c.id in self.mine
+        fed = sorted(self.feeds.get(c.id, ()), key=_natural) if own else []
+        return dict(id=i, model=i, role="in_scope", symbol="block", kind=c.kind, code=(f"zone {c.zone}" if c.zone else "") if own else f"see {self.home[p]}" if self.home[p] else "other sub-system",  # noqa: E501
+                    name=c.name or c.id, part=("also wired in " + ", ".join(fed[:3]) + (", ..." if len(fed) > 3 else "")) if fed else "", location="", partial=not own, column=0,  # noqa: E501
+                    blocks=[dict(id="", part="", mate="", side="", pins=pins)], attrs={})
+
+    def sheet(self, pg: list[Elem], least: tuple[float, float]) -> dict[str, Any]:
+        """The sheet with these connections, at least that large."""
         pins: dict[str, list[Elem]] = defaultdict(list)
         wires = []
         for k, x in enumerate(pg):
-            ref = {e: f"pin:{x[e]}/{k}" for e in "ab"}
             for e in "ab":
-                conn = ", ".join(sorted((c for c in x["at"].get(x[e], ()) if c), key=_natural)) if x[e] in parts and parts[x[e]].kind != "bus" else ""
-                pins[x[e]].append(dict(n="", name=conn if len(conn) < 34 else conn[:31] + "...", type="", anchor=ref[e], spare=False))
-            can = x["cls"] == {"CAN"}
-            power = not x["cls"] & {"CAN", "signal"}
+                p = x[e]
+                at = sorted((c for c in x["at"].get(p, ()) if c), key=_natural) if p in self.parts else []
+                while len(at) > 1 and len(", ".join(at)) > 34: at = [*at[:-2], "..."] if at[-1] == "..." else [*at[:-1], "..."]
+                pins[p].append(dict(n="", name=", ".join(at), type="", anchor=f"pin:{p}/{k}", spare=False))
+            can, power = x["cls"] == {"CAN"}, not x["cls"] & {"CAN", "signal"}
             wires.append(dict(id=f"c{k}", model="", label=words(x), gauge="", colour="", hex="#0060c0" if can else "#c00000" if power else "#000000", cls="CAN" if can else "power",  # noqa: E501
-                              weight="medium" if len(x["wires"]) > 2 else "light", a=ref["a"], b=ref["b"], pair="", shield="", fault=None))
-        items: list[Elem] = []
-        for p, ps in pins.items():
-            c = parts.get(p)
-            sym = "ground" if p == "ground" else "bus" if p.startswith("can:") or c and c.kind == "bus" else "block"
-            own = c is not None and c.id in mine
-            if sym == "bus": ps = [dict(q, name="") for q in ps]
-            see = "" if not c else where[c.id] if c is not None and own and c.id in where else "" if own else f"see {home}" if (home := c.key or ad.get(c.raw) or next(iter(c.power), "")) else "other sub-system"  # noqa: E501
-            items.append(dict(id=f"component:{c.id if c else p}", model=f"component:{c.id if c else p}", role="in_scope", symbol=sym, kind=c.kind if c else "bus", code=see,  # noqa: E501
-                              name=(c.name or c.id) if c else p.partition(":")[2] or p, part="", location="", partial=not own and sym == "block", column=0,
-                              blocks=[dict(id="", part="", mate="", side="", pins=ps)], attrs={}))
-        sc = dict(items=sorted(items, key=lambda i: i["id"]), wires=wires, project=whole["project"], pad=PAD_,
-                  place=place(pg, {p: f"component:{parts[p].id if p in parts else p}" for p in pins}, {f"component:{c.id}": c.kind for c in parts.values()}),
-                  least=(420.0, 297.0))
-        title = whole["title"] + " - summary"
-        best = None
-        for scale in (1.0, 1.3, 1.7, 2.2, 3.0):
-            try: sh, info = O._page(sc, "all", title, meta or {}, n, len(pages), scale)
+                              weight="medium" if len(x["wires"]) > 2 else "light", a=f"pin:{x['a']}/{k}", b=f"pin:{x['b']}/{k}", pair="", shield="", fault=None))
+        items = [self.item(p, ps) for p, ps in pins.items()]
+        ident = {p: i["id"] for p, i in zip(pins, items)}
+        sc = dict(items=sorted(items, key=lambda i: i["id"]), wires=wires, project=self.whole["project"], pad=PAD_, least=least,
+                  place=place(pg, ident, {ident[p]: self.parts[p].kind for p in pins if p in self.parts}))
+        best: dict[str, Any] | None = None
+        for scale in (1.0, 1.3, 1.7, 2.2, 3.0):         # a line with no room for its words: the parts farther apart
+            try: sh, self.info = O._page(sc, "all", self.whole["title"], self.meta, 1, 1, scale)
             except O.NoRoute: continue
             if best is None or sh["unlabeled"] < best["unlabeled"]: best = sh
             if not best["unlabeled"]: break
-        if best is None: raise ValueError(f"the summary of {key} could not be drawn")
-        size = best["size"]
-        best.update(S.furniture(info, size, n, len(pages), [], [
-            "One line is one connection of one or more wires, named or counted; black: signals, red: power, blue: CAN. Splices are left out: where one joins several parts, the lines start at the part that feeds them.",  # noqa: E501
-            "A box with a broken edge belongs to another sub-system. A ground mark carries the part's ground wires."]))
-        out.append(best)
-    return dict(version=1, drawing=dict(info, title=whole["title"] + " - summary"), sheets=out), said
+        if best is None: raise ValueError(f"the sheets of {self.whole['title']} could not be drawn")
+        return best
+
+    def fit(self, pg: list[Elem]) -> dict[str, Any] | None:
+        """The sheet when it is no larger than BIG and every line has its words."""
+        for size in (A3, BIG):
+            sh = self.sheet(pg, size)
+            if sh["w_mm"] <= size[0] and sh["h_mm"] <= size[1] and not sh["unlabeled"]: return sh
+        return None
+
+    def cut(self, pg: list[Elem]) -> list[tuple[list[Elem], dict[str, Any]]]:
+        """The connections as sheets that fit: a sheet that is too wide or too high is cut in two there, at the middle of its lines."""
+        sh = self.fit(pg)
+        wired = {x[e] for x in pg if x["b"] != "ground" for e in "ab"}
+        lines = [k for k, x in enumerate(pg) if x["b"] != "ground" or x["a"] not in wired]
+        if sh is not None: return [(pg, sh)]
+        sh = self.sheet(pg, A3)
+        if len(lines) < 2: return [(pg, sh)]
+        ax = 0 if sh["w_mm"] / BIG[0] >= sh["h_mm"] / BIG[1] else 1
+        mid = {w["id"]: min(p[ax] for p in w["points"]) + max(p[ax] for p in w["points"]) for w in sh["wires"]}
+        lines.sort(key=lambda k: (mid[f"c{k}"], k))
+        first = set(lines[:len(lines) // 2])
+        one, two = [pg[k] for k in sorted(first)], [pg[k] for k in sorted(set(lines) - first)]
+        here = {x[e] for x in one for e in "ab"}
+        for k, x in enumerate(pg):
+            if k not in lines: (one if x["a"] in here else two).append(x)
+        return self.cut(one) + self.cut(two)
+
+    def pages(self) -> list[tuple[list[Elem], dict[str, Any]]]:
+        out = [q for pg in sheets(self.cons) for q in self.cut(pg)]
+        for i in range(len(out) - 1, 0, -1):             # a sheet with a few lines goes onto another one that has room
+            if len(out[i][0]) > FEW: continue
+            for j in range(i):
+                if len(out[j][0]) <= FULL and (sh := self.fit(out[j][0] + out[i][0])) is not None: out[j] = (out[j][0] + out[i][0], sh); del out[i]; break
+        return out
+
+    def name(self, p: str) -> str:
+        c = self.parts.get(p)
+        return (c.name or c.id) if c else "ground" if p == "ground" else p.partition(":")[2]
+
+    def groups(self, pages: list[list[Elem]]) -> list[tuple[str, list[Elem]]]:
+        """The rows of the wire table under the connection they belong to, in the order of the sheets."""
+        on = {frozenset((x["a"], x["b"])): (n, k) for n, pg in enumerate(pages, 1) for k, x in enumerate(pg)}
+        by: dict[Any, list[Elem]] = defaultdict(list)
+        for row in T.rows(dict(items=self.whole["items"], wires=self.whole["wires"], flags=[])):
+            by[frozenset(self.behind[row["id"]])].append(row)
+        out = []
+        for cons in sorted(by, key=lambda cs: (not cs, min((on[c] for c in cs), default=(0, 0)), sorted(sorted(c) for c in cs))):
+            if not cons: out.append(("Not on a sheet: wires that lead to no other part", by[cons])); continue
+            all_ = {p for c in cons for p in c}
+            hub = next(iter(sorted((p for p in all_ if all(p in c for c in cons)), key=lambda p: (p == "ground", p not in self.parts or self.parts[p].id not in self.mine, _natural(p)))), "")  # noqa: E501
+            rest = [self.name(p) for p in sorted(all_ - {hub}, key=_natural)]
+            text = f"Sheet {min(on[c] for c in cons)[0]}: {self.name(hub) if hub else ''} - "
+            while rest and text_w(text + ", ".join(rest)) > areas("A3")["area"][2] - 30: rest = [*rest[:-2], "..."] if rest[-1] == "..." else [*rest[:-1], "..."]
+            out.append((text + ", ".join(rest), by[cons]))
+        return out
+
+    def tables(self, pages: list[list[Elem]]) -> list[dict[str, Any]]:
+        groups = self.groups(pages)
+        cols, high = T.columns([r for _, rs in groups for r in rs]), areas("A3")["area"][3]
+        out: list[tuple[list[tuple[str, Any]], list[Elem]]] = [([], [])]
+        used = T.ROW
+        for head, rs in groups:
+            for i, r in enumerate(rs):
+                need = T.row_h(r, cols) + (0 if i else T.ROW)
+                if out[-1][0] and used + need > high:
+                    out.append(([], [])); used = T.ROW
+                    if i: out[-1][0].append(("head", head + " (continued)")); used += T.ROW
+                if not i: out[-1][0].append(("head", head)); used += T.ROW
+                out[-1][0].append(("row", r)); out[-1][1].append(r); used += T.row_h(r, cols)
+        made = []
+        for lines, rows in out:
+            rules, texts = T.draw(lines, "A3", areas("A3")["area"][1], cols)
+            made.append(dict(size="A3", w_mm=SHEETS["A3"][0], h_mm=SHEETS["A3"][1], grid_mm=5.0, symbols=[], wires=[], texts=texts, flags=[], rules=rules, table=dict(sheet=0, rows=T.row_data(rows))))  # noqa: E501
+        return made
+
+
+def draw(st: Any, key: str, meta: dict[str, str] | None = None) -> Any:
+    """The chapter of sub-system `key` as a geometry: its sheets, then its wire tables."""
+    ch = Chapter(st, key, meta or {})
+    pages = ch.pages()
+    if not pages: ch.info = O._info(ch.whole, ch.whole["title"], ch.meta)
+    out = [sh for _, sh in pages] + ch.tables([pg for pg, _ in pages])
+    info = dict(ch.info, title=ch.whole["title"], scope=f"summary:{key}")
+    for n, sh in enumerate(out, 1):
+        sh.pop("unlabeled", None)
+        sh.update(n=n, of=len(out), table=dict(sh["table"], sheet=n))
+        sh.update(S.furniture(info, sh["size"], n, len(out), [], NOTES if sh["symbols"] else ["The wires of this sub-system by connection, in the order of the sheets before. LABEL is what is printed on the wire."]))  # noqa: E501
+    return dict(version=1, drawing=info, sheets=out)

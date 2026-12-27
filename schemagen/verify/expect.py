@@ -116,6 +116,19 @@ class Expected:
         the sub-system's power distribution, a conductor of another sub-system is shown, its run is not followed."""
         if key not in self.chapters: return None
         ctx, net, conds = self.ctx, self.ctx.net, self.ctx.m.conductors
+        drawn, nodes = self._runs(key)
+        for j in drawn:
+            for e in (1, 2):
+                d = conds[j].end(e).device
+                if net.role(d) == "breaker" or d in ctx.comp and ctx.comp[d].kind in ("switch", "relay"): nodes.update(net.node(k, f) for k, f in net.by_dev[d])
+        return {i for i, c in enumerate(conds) if net.node(i, 1) in nodes or net.node(i, 2) in nodes}
+
+    def wired(self, key: str) -> set[int]:
+        """The conductors a sub-system's wire tables must hold: every one it owns, and every one on its parts and on the runs from there."""
+        return self._runs(key)[0]
+
+    def _runs(self, key: str) -> tuple[set[int], set[Any]]:
+        ctx, net, conds = self.ctx, self.ctx.net, self.ctx.m.conductors
         nodes: set[Any] = set()
         drawn: set[int] = set()
         for raw in self.chapters[key]:
@@ -132,11 +145,7 @@ class Expected:
                         if j2 not in seen: seen.add(j2); todo.append((j2, 3 - k2))
         for i, c in enumerate(conds):
             if c.owner == key: drawn.add(i); nodes |= {net.node(i, 1), net.node(i, 2)}
-        for j in drawn:
-            for e in (1, 2):
-                d = conds[j].end(e).device
-                if net.role(d) == "breaker" or d in ctx.comp and ctx.comp[d].kind in ("switch", "relay"): nodes.update(net.node(k, f) for k, f in net.by_dev[d])
-        return {i for i, c in enumerate(conds) if net.node(i, 1) in nodes or net.node(i, 2) in nodes}
+        return drawn, nodes
 
     def reach(self, c: Cond, end: int) -> set[str]:
         """Component ids on the run that leaves end 1 or 2 of a conductor: the end itself, then through splices and harness pins until devices."""

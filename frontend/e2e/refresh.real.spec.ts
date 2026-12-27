@@ -62,7 +62,7 @@ test("a newer copy: update this project, the old sheet is kept", async ({ page }
 test("an export of drawings says whether it matches the sheet", async ({ page }) => {
   await page.goto(srv.url);
   await page.getByRole("button", { name: "Export" }).click();
-  await page.getByRole("menuitem", { name: /^Overview/ }).click();
+  await page.getByRole("menuitem", { name: /^Wiring manual/ }).click();
   await expect(page.getByText("Checked: the drawings match your sheet.")).toBeVisible({ timeout: 50_000 });
   await page.screenshot({ path: shot("4-checked") });
 });

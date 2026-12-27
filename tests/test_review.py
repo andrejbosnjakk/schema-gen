@@ -114,11 +114,9 @@ def test_close_session_and_recent(empty, home, tmp_path):  # noqa: F811
 @pytest.mark.slow
 def test_manual_of_an_imported_sheet(empty, tmp_path):  # noqa: F811
     """A sheet without a Components tab gives no component a sub-system (its wires take theirs from the section titles): the manual then has a
-    chapter per sub-system of the wires, as the drawings place them, not one 'unassigned' chapter that draws nothing; a title with a slash
-    is one drawing file."""
+    chapter per sub-system of the wires, as the drawings place them, not one 'unassigned' chapter that draws nothing."""
     from schemagen.app.diagrams import manual_scopes
     from schemagen.app.server import State
-    from schemagen.drawing.engine import stem
     wb = load_workbook(AIRCRAFT / "wires.xlsx")
     del wb["Components"]
     wb["Wires"]["A6"] = "Power generation / storage"
@@ -130,5 +128,4 @@ def test_manual_of_an_imported_sheet(empty, tmp_path):  # noqa: F811
     assert "subsystem:Power generation / storage" in scopes and "subsystem:unassigned" not in scopes
     r = run_export(empty, wait=600, kind="manual")
     assert r.status_code == 200 and "wiring-manual.pdf" in r.json()["files"], r.text
-    assert {f"drawings/{stem(sc)}.pdf" for sc in scopes} <= set(r.json()["files"])  # every chapter drawn
-    assert "drawings/subsystem-Power generation - storage.pdf" in r.json()["files"]
+    assert "Checked: the drawings match your sheet." in (st.cfg.out / "drawing-check.txt").read_text(encoding="utf-8")   # every chapter drawn, a title with a slash too

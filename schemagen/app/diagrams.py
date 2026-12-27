@@ -2,6 +2,7 @@
 (a PDF per component plus one book with the symbol sheet first)."""
 from __future__ import annotations
 
+import copy
 import json
 import shutil
 import tempfile
@@ -25,9 +26,18 @@ VIEW_MAX = 25  # components in one viewer scope
 
 
 def geometry(st: Any, scope: str) -> Any:
-    """The A3 drawing of `scope`; a scope the engine does not know becomes a plain message."""
-    try: return draw(st, scope, "A3", meta(st.cfg))
+    """The A3 drawing of `scope`; a scope the engine does not know becomes a plain message. A sub-system is its chapter of the wiring manual (D140)."""
+    try: return subsystem(st, scope) if scope.startswith("subsystem:") else draw(st, scope, "A3", meta(st.cfg))
     except ValueError as e: raise AppError("bad-request", f"{str(e).rstrip('.').capitalize()}.") from None
+
+
+def subsystem(st: Any, scope: str) -> Any:
+    """The chapter of a sub-system (drawing/summary.py), kept until the project changes: the manual, the review edition and the viewer show the same one."""
+    from ..drawing import summary
+    memo: tuple[Any, dict[str, Any]] | None = getattr(st, "_summaries", None)
+    if memo is None or memo[0] is not st.m: memo = st._summaries = (st.m, {})
+    if scope not in memo[1]: memo[1][scope] = summary.draw(st, parse(scope)["ids"][0], meta(st.cfg))
+    return copy.deepcopy(memo[1][scope])          # a book puts its own page numbers on the sheets
 
 
 def sheets(st: Any, scope: str) -> dict[str, Any]:
@@ -66,9 +76,9 @@ def placeholder(st: Any, scope: str, of: int = 1) -> Any:
     return dict(version=1, drawing=info, sheets=[sh])
 
 
-def _chapter(st: Any, sc: str, where: Any, failed: list[str]) -> Any:
+def _chapter(st: Any, sc: str, failed: list[str]) -> Any:
     """The drawing of a chapter; when it cannot be drawn, its placeholder, and its name in `failed`."""
-    try: return draw(st, sc, "A3", meta(st.cfg), where)
+    try: return subsystem(st, sc)
     except Exception:
         userdata.log().exception("wiring diagram of %s could not be drawn", sc)
         if (k := sc.partition(":")[2]) not in failed: failed.append(k)
@@ -136,7 +146,7 @@ def chapter(st: Any, cid: str) -> dict[str, Any] | None:
 
 
 def export_manual(st: Any, out: Path, progress: Callable[[int, int, str], None] = lambda n, N, cur: None) -> tuple[list[str], list[str]]:
-    """`<out>/wiring-manual.pdf`: the symbol sheet, the contents, then a drawing per sub-system in key order, bookmarked (D120)."""
+    """`<out>/wiring-manual.pdf`: the symbol sheet, the contents, then a chapter per sub-system in key order (its sheets and wire tables, D140), bookmarked, and `overview.pdf`."""  # noqa: E501
     return export_all(st, out, progress, manual_scopes(st), "wiring-manual.pdf", by_key=True)
 
 
@@ -156,13 +166,9 @@ def export_review(st: Any, out: Path, progress: Callable[[int, int, str], None] 
     power = [sc for sc in scopes if P.applies(st, dict(scope=dict(kind="subsystem", ids=[sc[10:]])))]
     rest = sorted((sc for sc in scopes if sc not in power and sc != f"subsystem:{UNASSIGNED}"), key=rank)
     late = [sc for sc in scopes if sc == f"subsystem:{UNASSIGNED}"]
-    M, where = meta(st.cfg), {}
-    for n, sc in enumerate(scopes):    # first pass: where each drawing puts each conductor, so that a flag names the sheet of its far end
-        progress(n, 2 * len(scopes), sc); where.update(I.index_of(_chapter(st, sc, I.guess, failed)))
-    sheets_of: I.Where = lambda d, cid, ref: where.get((d, cid, ref)) or where.get((d, cid, ""), [])  # noqa: E731
+    M = meta(st.cfg)
     gs: dict[str, Any] = {}
-    for n, sc in enumerate(power + rest + late):
-        progress(len(scopes) + n, 2 * len(scopes), sc); gs[sc] = _chapter(st, sc, sheets_of, failed)
+    for n, sc in enumerate(power + rest + late): progress(n, len(scopes), sc); gs[sc] = _chapter(st, sc, failed)
     info = dict(next(iter(gs.values()))["drawing"]) if gs else dict(M, project=st.cfg.root.name)
     zone = [("Zone map", zonemap.zone_map(st, info)), ("Disconnects and pass-throughs", zonemap.disconnect_pages(st, info))] if zonemap.zones(st) else []
     cross = zonemap.crossing_pages(st, info) if zonemap.zones(st) and zonemap.crossings(st) else []
@@ -214,9 +220,9 @@ def export_all(st: Any, out: Path, progress: Callable[[int, int, str], None] = l
             did = sc.partition(":")[2]
             progress(n, 2 * len(cs), did)
             try:
-                g: Any = _chapter(st, sc, I.guess, failed) if by_key else draw(st, sc, "A3", meta(st.cfg), I.guess)
-                where.update(I.index_of(g))
-                if did in failed or any(sh["wires"] or sh["flags"] for sh in g["sheets"]): count[did] = (g["drawing"]["title"], len(g["sheets"])); info = dict(g["drawing"])  # noqa: E501
+                g: Any = _chapter(st, sc, failed) if by_key else draw(st, sc, "A3", meta(st.cfg), I.guess)
+                if not by_key: where.update(I.index_of(g))
+                if by_key or any(sh["wires"] or sh["flags"] for sh in g["sheets"]): count[did] = (g["drawing"]["title"], len(g["sheets"])); info = dict(g["drawing"])  # noqa: E501
             except Exception:
                 userdata.log().exception("wiring diagram of %s could not be drawn", did)
                 failed.append(did)
@@ -224,12 +230,16 @@ def export_all(st: Any, out: Path, progress: Callable[[int, int, str], None] = l
         done = 0
         for attempt in range(2):     # the contents are written first from the first pass's sheet counts; if a count changed, once more with the real ones
             if (stage / "drawings").exists(): shutil.rmtree(stage / "drawings")
-            (stage / "drawings").mkdir()
+            if not by_key: (stage / "drawings").mkdir()
             order = [(t, i, k) for i, (t, k) in sorted(count.items(), key=lambda x: _natural(x[0]) if x[0] != "unassigned" else ["~"])] if by_key                 else toc.order([(t, i, k) for i, (t, k) in count.items()])  # noqa: E501
             book = Book(stage / book_name, symbol_sheet()["drawing"].get("title", ""), meta(st.cfg)["date"])
-            book.add(symbol_sheet())
+            if by_key:
+                from ..drawing import review as R
+                guide: Any = dict(version=1, drawing=info, sheets=[R.reading(st, info)])      # only what these chapters use
+            else: guide = symbol_sheet()
+            book.add(guide)
             front = _zone_front(st, info) if by_key else []   # the manual: zone map and disconnect table after the contents (1.3b)
-            pages = toc.sheets(order, info, 3 + len(toc.split(order)) + sum(len(z) for _, z in front) + 1)
+            pages = toc.sheets(order, info, len(guide["sheets"]) + len(toc.split(order)) + sum(len(z) for _, z in front) + 1)
             book.add(dict(version=1, drawing=info, sheets=pages))   # type: ignore[arg-type,typeddict-item]
             for title, z in front: book.add(dict(version=1, drawing=info, sheets=z), title)  # type: ignore[arg-type,typeddict-item]
             kind = {sc.partition(":")[2]: sc.partition(":")[0] for sc in cs}
@@ -240,8 +250,8 @@ def export_all(st: Any, out: Path, progress: Callable[[int, int, str], None] = l
                 progress(len(cs) + n, 2 * len(cs), cid)
                 try:
                     sc = f"{kind[cid]}:{cid}"
-                    g = _chapter(st, sc, sheets_of, failed) if by_key else draw(st, sc, "A3", meta(st.cfg), sheets_of)
-                    export(g, stage / "drawings" / f"{stem(g['drawing']['scope'])}.pdf")
+                    g = _chapter(st, sc, failed) if by_key else draw(st, sc, "A3", meta(st.cfg), sheets_of)
+                    if not by_key: export(g, stage / "drawings" / f"{stem(g['drawing']['scope'])}.pdf")
                     book.add(g, g["drawing"]["title"] if by_key else "")
                     actual[cid] = (g["drawing"]["title"], len(g["sheets"]))
                     done += 1

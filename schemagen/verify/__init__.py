@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from . import expect as X
+from .brief import Brief, check_brief, joined
 from .check import Drawing, check_drawing, summary  # noqa: F401
 from .manual import BOOKS, chapters, check_book, complete
 from .overview import check_overview
@@ -75,9 +76,12 @@ def check_drawings(project: str | Path, pdf_dir: str | Path, source: str | Path 
     chaps = {n: d for n, d in ds.items() if d.scope.startswith("subsystem:")}
     if chaps and not only: findings += complete(ex, chaps, "sub-system drawings")
     books = [p for p in (Path(pdf_dir) / b for b in BOOKS) if p.exists()] if book and not only else []
+    groups = joined(ex) if books else []
     for p in books:
         cs, front, more = chapters(p, ex)
-        for d in cs.values(): check_drawing(d, src, cs)
+        for d in cs.values():
+            if isinstance(d, Brief): check_brief(d, src, groups)
+            else: check_drawing(d, src, cs)
         ds.update({d.name: d for d in cs.values()})
         findings += more + [f for d in cs.values() for f in d.findings] + check_book(p, ex, cs, front)
     ov = next((p for p in (Path(pdf_dir) / OVERVIEW, Path(pdf_dir) / "drawings" / OVERVIEW) if p.exists()), None)

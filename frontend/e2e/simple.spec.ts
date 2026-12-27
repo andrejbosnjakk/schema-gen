@@ -109,9 +109,9 @@ test("D: the Export menu, in order, each with one plain line; the wiring manual 
   await open(page);
   await page.getByRole("button", { name: "Export" }).click();
   const items = page.getByRole("menu", { name: "Export" }).getByRole("menuitem");
-  await expect(items.locator("span:first-child")).toHaveText(["Wiring manual", "Review edition", "Wire sheet", "Wiring checklist", "Overview", "Fault sweep", "Component diagrams"]);
-  await expect(items.locator(".menu-hint")).toHaveText(["PDF, by sub-system", "PDF with cover and open findings, to send for review", "your sheet written back",
-    "print for reintegration: each wire under both ends", "3-page PDF", "what breaks if one part fails", "one PDF per component"]);
+  await expect(items.locator("span:first-child")).toHaveText(["Wiring manual", "Review edition", "Wire sheet", "Wiring checklist", "Fault sweep"]);
+  await expect(items.locator(".menu-hint")).toHaveText(["PDF: every sub-system with its wire tables, and the overview", "PDF with cover and open findings, to send for review", "your sheet written back",
+    "print for reintegration: each wire under both ends", "what breaks if one part fails"]);
   await items.first().click();
   await expect(page.locator(".toast", { hasText: "wiring-manual.pdf" }).or(page.locator(".toast", { hasText: "Wiring manual" })).first()).toBeVisible();
 });
