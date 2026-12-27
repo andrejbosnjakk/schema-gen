@@ -27,7 +27,7 @@ BIG = (500.0, 355.0)
 FULL = 16         # boxes on a sheet
 PAD_ = 5.0        # half the room between two boxes above each other
 WIDTH = 390.0     # blocks of parts stand side by side up to this width
-FEW = 4           # a sheet with no more lines than this joins another one when there is room
+MOST = 24         # and at most when two sheets that fit together become one
 HUB = 7           # a part wired to more others than this is repeated on the sheets instead of holding them together
 FEEDS = {"battery": 0, "dcdc": 1, "breaker": 2, "fuse": 2, "relay": 3, "switch": 4, "controller": 5}
 
@@ -307,10 +307,14 @@ class Chapter:
 
     def pages(self) -> list[tuple[list[Elem], dict[str, Any]]]:
         out = [q for pg in sheets(self.cons) for q in self.cut(pg)]
-        for i in range(len(out) - 1, 0, -1):             # a sheet with a few lines goes onto another one that has room
-            if len(out[i][0]) > FEW: continue
-            for j in range(i):
-                if len(out[j][0]) <= FULL and (sh := self.fit(out[j][0] + out[i][0])) is not None: out[j] = (out[j][0] + out[i][0], sh); del out[i]; break
+        boxes = lambda pg: {x[e] for x in pg for e in "ab" if x[e] in self.parts}  # noqa: E731
+        i = 0
+        while i < len(out):                    # two sheets that fit on one become one, the ones with a part in common first
+            tries = sorted(range(i + 1, len(out)), key=lambda k: (-len(boxes(out[i][0]) & boxes(out[k][0])), k))
+            for k in tries:
+                both = out[i][0] + out[k][0]
+                if len(boxes(both)) <= MOST and (sh := self.fit(both)) is not None: out[i] = (both, sh); del out[k]; break
+            else: i += 1
         return out
 
     def name(self, p: str) -> str:
