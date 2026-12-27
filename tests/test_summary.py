@@ -117,3 +117,10 @@ def test_a_jumper_and_two_long_buses(tmp_path):
     assert not failed and v["ok"] is True, v["problems"][:4]
     _, cons, _ = summary.connections(st, "Fuel")
     assert len(cons) == 2 and "open:another pin of the same part" in {x["b"] for x in cons}
+
+
+
+@pytest.mark.parametrize("cls,want", [({"GND"}, "#000000"), ({"signal", "GND"}, "#000000"), ({"signal", "14 V"}, "#000000"), ({"14 V", "GND"}, "#c00000"), ({"24 V"}, "#c00000"), ({"CAN"}, "#0060c0")])  # noqa: E501
+def test_the_colour_of_a_line(cls, want):
+    """Ground is not drawn as power."""
+    assert summary.ink(cls) == want

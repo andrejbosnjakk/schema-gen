@@ -220,9 +220,14 @@ def words(x: Elem) -> str:
     return f"{n} ({' + '.join(cls)})" + (f" via {', '.join(sorted(x['via'], key=_natural))}" if x["via"] else "")
 
 
-NOTES = ["One line is one connection, with its wires or their number; the table after the sheets lists every wire with both pins, gauge and colour. Black: signals, red: power, blue: CAN.",  # noqa: E501
+NOTES = ["One line is one connection, with its wires or their number; the table after the sheets lists every wire with both pins, gauge and colour. Black: signals and ground, red: power, blue: CAN.",  # noqa: E501
          "Splices are left out: where one joins several parts, the lines start at the part that feeds them. A box with a broken edge belongs to another sub-system. "
          "A ground mark carries the part's ground wires."]
+
+
+def ink(cls: set[str]) -> str:
+    """The colour of a line: CAN blue, power red, signals and ground black."""
+    return "#0060c0" if cls == {"CAN"} else "#000000" if cls & {"CAN", "signal"} or cls == {"GND"} else "#c00000"
 
 
 class Chapter:
@@ -264,8 +269,8 @@ class Chapter:
                 while len(at) > 1 and len(", ".join(at)) > 34: at.pop()
                 if len(at) < full: at[-1] += f" and {full - len(at)} more"
                 pins[p].append(dict(n="", name=", ".join(at), type="", anchor=f"pin:{p}/{k}", spare=False))
-            can, power = x["cls"] == {"CAN"}, not x["cls"] & {"CAN", "signal"}
-            wires.append(dict(id=f"c{k}", model="", label=words(x), gauge="", colour="", hex="#0060c0" if can else "#c00000" if power else "#000000", cls="CAN" if can else "power",  # noqa: E501
+            can = x["cls"] == {"CAN"}
+            wires.append(dict(id=f"c{k}", model="", label=words(x), gauge="", colour="", hex=ink(x["cls"]), cls="CAN" if can else "power",  # noqa: E501
                               weight="medium" if len(x["wires"]) > 2 else "light", a=f"pin:{x['a']}/{k}", b=f"pin:{x['b']}/{k}", pair="", shield="", fault=None))
         items = [self.item(p, ps) for p, ps in pins.items()]
         ident = {p: i["id"] for p, i in zip(pins, items)}

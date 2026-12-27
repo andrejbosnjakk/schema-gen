@@ -94,7 +94,7 @@ def reading(st: Any, info: dict[str, str]) -> Page:
             ("Wire ID", f"The label printed on the wire: {scheme}" + (f", for example {ex.wire_id} ({ex.label})." if ex else ".")
              + " TBD in it marks what the wire list does not say yet. The wire tables list the Wire ID with both ends."),
             ("Sub-system sheets", "A box is a part; one with a broken edge belongs to the sub-system it names. A line is one connection: it names its wires, or says "  # noqa: E501
-             "how many there are, then what they are, then the connectors they go through. Red is power, black signals, blue dashed CAN. A bar is a bus. Splices are "  # noqa: E501
+             "how many there are, then what they are, then the connectors they go through. Red is power, black signals and ground, blue dashed CAN. A bar is a bus. Splices are "  # noqa: E501
              "left out: where one joins several parts, the lines start at the part that feeds them. A ground mark carries the part's ground wires."),
             ("Wire tables", "After the sheets of a sub-system: every wire under the line it belongs to, with its gauge, its colour and the connector and pin at both ends, "  # noqa: E501
              "splices included. This is what to wire from. A wire between two sub-systems is in the tables of both."),
