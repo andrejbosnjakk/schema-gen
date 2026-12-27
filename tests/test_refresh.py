@@ -153,15 +153,15 @@ def test_every_export_of_drawings_is_checked(app, body):
 
 
 def test_a_wrong_drawing_is_not_passed(app, monkeypatch):
-    from schemagen.app import diagrams
-    real = diagrams.draw
+    from schemagen.drawing import summary
+    real = summary.draw
 
-    def swapped(st, scope, *a, **k):        # an engine that draws the wrong label on a wire
+    def swapped(st, scope, *a, **k):        # an engine that draws the wrong label on a line
         g = real(st, scope, *a, **k)
         for sh in g["sheets"]:
-            for t in sh["texts"]: t["s"] = t["s"].replace("L2 20 AWG", "L3 20 AWG")
+            for t in sh["texts"]: t["s"] = t["s"].replace("L2 (", "L3 (")
         return g
-    monkeypatch.setattr(diagrams, "draw", swapped)
+    monkeypatch.setattr(summary, "draw", swapped)
     c, d = app
     j = export(c, kind="manual")
     assert j["check"]["ok"] is False and "Do not use" in j["check"]["text"] and j["check"]["problems"]
@@ -175,15 +175,14 @@ def test_a_sheet_that_changed_since_it_was_opened(app):
 
 
 def test_a_lost_page_or_chapter_does_not_lose_the_book(app, monkeypatch):
-    from schemagen.app import diagrams
-    from schemagen.drawing import overview
+    from schemagen.drawing import overview, summary
 
     def no(*a, **k): raise overview.NoRoute("no way")
     monkeypatch.setattr(overview, "_page", no)
     c, d = app
     j = export(c, kind="manual")
     assert j["state"] == "done" and "wiring-manual.pdf" in j["files"] and any("all wires" in f for f in j["failed"]) and j["check"]["ok"] is False
-    monkeypatch.setattr(diagrams, "draw", no)
+    monkeypatch.setattr(summary, "draw", no)
     j = export(c, kind="review")
     assert j["state"] == "done" and j["failed"] == ["Lighting"] and j["check"]["ok"] is False and "Could not be drawn: Lighting" in j["check"]["text"]
 

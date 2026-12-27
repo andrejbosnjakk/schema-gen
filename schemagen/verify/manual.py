@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from . import expect as X
+from .brief import SCOPE, Brief
 from .check import Drawing
 from .parse import split_label, title_fields
 from .pdfread import Sheet, read
@@ -24,7 +25,7 @@ def chapters(path: Path, ex: X.Expected) -> tuple[dict[str, Drawing], list[tuple
     last = ""
     for k, pg in enumerate(read(path), 1):
         scope = title_fields(pg).get("scope", "")
-        if not scope.startswith("subsystem:"):
+        if not scope.startswith(("subsystem:", SCOPE)):
             front.append((k, pg)); last = ""
             continue
         if scope in by and scope != last: out.append(_f("book", path, f"page {k} belongs to {scope}, whose chapter ended before", k))
@@ -35,7 +36,7 @@ def chapters(path: Path, ex: X.Expected) -> tuple[dict[str, Drawing], list[tuple
         stem = scope.replace(":", "-", 1)
         at = [pg.n for pg in pages]
         for n, pg in enumerate(pages, 1): pg.n = n          # sheets of a chapter are counted from 1
-        d = ds[stem] = Drawing(path, ex, pages, f"{path.stem}/{stem}")
+        d = ds[stem] = Brief(path, ex, pages, f"{path.stem}/{stem}") if scope.startswith(SCOPE) else Drawing(path, ex, pages, f"{path.stem}/{stem}")
         d.book_pages = at
     return ds, front, out
 
@@ -101,7 +102,7 @@ def _cover(path: Path, front: list[tuple[int, Sheet]], pages: dict[int, Sheet]) 
     for name, p in at:
         t = title_fields(pages[p]) if p in pages else {}
         first = t.get("sheet", "").startswith("1 of")
-        chapter = t.get("scope", "").startswith("subsystem:")
+        chapter = t.get("scope", "").startswith(("subsystem:", SCOPE))
         if not first or chapter != (name in ("Power distribution", "Sub-systems")): out.append(_f("toc", path, f"the cover says '{name}' starts on page {p}, which is not its first page", k0))
     if [p for _, p in at] != sorted({p for _, p in at}): out.append(_f("toc", path, "the pages on the cover are not in order", k0))
     return out

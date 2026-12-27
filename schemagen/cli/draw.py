@@ -86,8 +86,8 @@ def _faults(st):
     """Checks every sheet of the manual for wires drawn on top of each other, through a part or off the sheet (D132); prints them, 1 when there are any."""
     from ..app.diagrams import manual_scopes
     from ..drawing import checks
-    from ..drawing.engine import draw as sheets
-    bad = [(sc, f) for sc in manual_scopes(st) for f in checks.wrong(sheets(st, sc))]
+    from ..app.diagrams import subsystem
+    bad = [(sc, f) for sc in manual_scopes(st) for f in checks.wrong(subsystem(st, sc))]
     for sc, f in bad: print(f"DO NOT USE {sc} sheet {f['sheet']}: {f['msg']}", file=sys.stderr)
     print(f"sheets drawn wrong: {len({(sc, f['sheet']) for sc, f in bad})}")
     return 1 if bad else 0

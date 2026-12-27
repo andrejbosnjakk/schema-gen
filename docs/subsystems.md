@@ -192,9 +192,15 @@ feed a bus), the other sub-systems in `systems:` order, "To be assigned" (only t
 saying why, then their drawing), zone crossings (left out when there are none) and the open findings (errors, plus
 `gauge-protection`, `gauge-tbd` on a gauge that is blank or TBD, `component-unassigned` and `owner-ambiguous`). PDF bookmarks per
 part, per chapter and per sheet; every title block reads `n of N · p of P`, the sheet of its chapter and the page of the
-book. The normal manual is unchanged.
+book. The normal manual has the same chapters without the front and back matter.
+
+## The chapter of a sub-system (1.5, D140)
+
+A few sheets with the parts of the sub-system and one line per connection (`6 wires (signal) via HPW`), then the wire tables: every wire under its line, with gauge,
+colour and both pins, splices included. `subsystem:<key>` in the app and in both books is this chapter (`schemagen/drawing/summary.py`; its title block scope is
+`summary:<key>`). `schemagen draw --scope subsystem:<key>` still draws every wire on sheets of its own, as the manual did up to 1.4.
 
 A switch, relay, fuse, breaker or terminator with no sub-system and no power is drawn in the sub-system that owns most of
-its wires (D130). `schemagen check-drawings` reads the sub-system drawings and both books back and compares them with the wire list (D133): every
+its wires (D130). `schemagen check-drawings` reads the sub-system drawings and both books back and compares them with the wire list (D133, D140): every
 wire in the chapter of its sub-system, its ends, label, Wire ID, gauge, colour and pass-through, the contacts and coils drawn, wires on one line or
 through a part, flags, tables, contents and page numbers. It reports a terminal with neither a wire nor a dashed lead (`dangling`).

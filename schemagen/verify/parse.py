@@ -243,7 +243,7 @@ def parse_sheet(page: Sheet, lead: Any, conns: dict[str, set[str]]) -> SheetObs:
     return ob
 
 
-def _wire_under(r: Run, page: Sheet) -> int | None:
+def _wire_under(r: Run, page: Sheet, beside: bool = True) -> int | None:
     """The wire a label sits on: a horizontal stretch just below the text and as wide as the text overlaps."""
     best, bd = None, 1e9
     for j, a, b in page.wire_at.near(r.x0, r.top, r.x1, r.bot, 3.0):
@@ -251,7 +251,7 @@ def _wire_under(r: Run, page: Sheet) -> int | None:
         ov = min(max(a[0], b[0]), r.x1) - max(min(a[0], b[0]), r.x0)
         d = a[1] - r.bot
         if ov > 0.4 * (r.x1 - r.x0) and -0.8 <= d <= 1.8 and abs(d) < bd: best, bd = j, abs(d)
-    return best if best is not None else _wire_beside(r, page)
+    return best if best is not None or not beside else _wire_beside(r, page)
 
 
 def _leader(r: Run, page: Sheet) -> Pt | None:
