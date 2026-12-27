@@ -1,7 +1,10 @@
 """The chapters of the wiring manual (D140): every wire is behind a line and in the tables, a line stands for wires that do join its two parts, the sheets have the
 proportions of A3, and the verifier finds what is made wrong on them."""
 import copy
+import os
 import re
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -124,3 +127,12 @@ def test_a_jumper_and_two_long_buses(tmp_path):
 def test_the_colour_of_a_line(cls, want):
     """Ground is not drawn as power."""
     assert summary.ink(cls) == want
+
+
+def test_the_same_list_gives_the_same_sheets():
+    """Also in another process, where Python puts the elements of a set in another order."""
+    code = ("import hashlib, json, sys; from schemagen.app.server import State; from schemagen.app.diagrams import manual_scopes; from schemagen.drawing import summary\n"  # noqa: E501
+            "st = State(sys.argv[1]); print(hashlib.sha1(json.dumps([summary.draw(st, s.partition(':')[2])['sheets'] for s in manual_scopes(st)], sort_keys=True).encode()).hexdigest())")  # noqa: E501
+    said = {subprocess.run([sys.executable, "-c", code, str(ROOT / "examples" / "aircraft")], env={**os.environ, "PYTHONHASHSEED": str(n), "PYTHONPATH": str(ROOT)},
+                           capture_output=True, text=True, check=True).stdout for n in range(4)}
+    assert len(said) == 1

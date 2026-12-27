@@ -84,6 +84,7 @@ def _texts(d: Brief, sh: Any) -> dict[int, list[str]]:
     out: dict[int, list[str]] = defaultdict(list)
     for chain, s in whole:
         on = {j for q in chain if (j := _wire_led(p, sh.page) if (p := _leader(q, sh.page)) else _wire_under(q, sh.page)) is not None}
+        if len(on) > 1 and len(low := {j for q in chain if (j := _wire_under(q, sh.page, False)) is not None}) == 1: on = low       # it stands on one line and another passes beside it
         if len(on) == 1: out[on.pop()].append(s)
         elif re.match(r"^\d+ wires\b", s) or any(x.rstrip(",") in d.ex.labels for x in s.split("(")[0].split()): d.add("label", f"label text '{s}' is not on one wire", sh.n)
     return out

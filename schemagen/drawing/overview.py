@@ -12,6 +12,7 @@ routing   orthogonal on a 5 mm grid, wire by wire (short ones first), A* with a 
 The sheet is as big as the content needs. Deterministic: sorted everywhere, no randomness."""
 from __future__ import annotations
 
+import re
 import heapq
 import math
 from array import array
@@ -925,6 +926,7 @@ def _labels(syms: list[Any], wires: list[Any], texts: list[Any], bounds: tuple[f
     for k, w in enumerate(wires):
         lab = R.label_text(w)
         words = lab.split(" ", 1)
+        if (m := re.match(r"(\d+ wires) (.+)", lab)): words = [m.group(1), m.group(2)]        # a number alone says nothing
         two = [words[0], words[1]] if len(words) == 2 else [lab]
         three = [words[0], *words[1].rsplit(" ", 1)] if len(words) == 2 and " " in words[1] else two
         pts = w["points"]

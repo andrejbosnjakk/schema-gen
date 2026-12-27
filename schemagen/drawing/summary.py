@@ -184,7 +184,7 @@ def place(pg: list[Elem], ident: dict[str, str], kind: dict[str, str]) -> Any:
                 for p in ps: y[p] -= t / 2
             for _ in range(12):                 # every part to the height of those it is wired to, in turn, the order in a column following
                 for ps in cols:
-                    want = {p: sum(y[q] for q in near[p]) / len(near[p]) if near[p] else y[p] for p in ps}
+                    want = {p: sum(y[q] for q in sorted(near[p])) / len(near[p]) if near[p] else y[p] for p in ps}
                     ps.sort(key=lambda p: (want[p], y[p], _natural(p)))
                     top, ys = -1e9, []
                     for p in ps: top = max(want[p], top + node[p].h / 2); ys.append(top); top += node[p].h / 2 + 2 * PAD_
