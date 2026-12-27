@@ -93,6 +93,100 @@ def r_readable_cell(ctx: Ctx) -> Iterator[tuple[str, list[str], str]]:
                    [f"conductor:{c.id}"], "write it as in docs/readable.md, e.g. 'pin 3', 'X1.A', 'J2, pin 5', 'line side'")
 
 
+def _imported(ctx: Ctx, rid: str) -> Iterator[tuple[str, list[str], str, str]]:
+    for f in ctx.m._import:
+        if f["rule"] == rid: yield f["message"], [], f["fix"], f["title"]
+
+
+@rule("row-incomplete", "error", "A row of the sheet has no second end")
+def r_row_incomplete(ctx: Ctx) -> Iterator[tuple[str, list[str], str, str]]:
+    yield from _imported(ctx, "row-incomplete")
+
+
+@rule("column-missing", "error", "A column of the sheet is missing")
+def r_column_missing(ctx: Ctx) -> Iterator[tuple[str, list[str], str, str]]:
+    yield from _imported(ctx, "column-missing")
+
+
+NOTES = (("look like one device", "Two names look like one device", "write the name the same way everywhere"),
+         ("is not a number", "A number in the sheet could not be read", "write the number alone, or leave the cell empty"),
+         ("no component list", "The sheet has no Components tab", "add the tab to group parts by system and sub-system (docs/subsystems.md)"))
+
+
+_TBD = re.compile(r"row (\d+), column '[^']*': '(?:TBD|TBC|TBA|\?+|n/?a|-|—)' is not a number", re.I)
+
+
+@rule("import-note", "warning", "Something in the sheet needs a look")
+def r_import_note(ctx: Ctx) -> Iterator[tuple[str, list[str], str, str, str]]:
+    """What reading the sheet warned about."""
+    tbd: list[str] = []
+    for f in ctx.m._import:
+        if f["rule"] != "import-note": continue
+        if m := _TBD.search(f["message"]): tbd.append(m[1]); continue
+        _, title, fix = next((n for n in NOTES if n[0] in f["message"]), ("", "Something in the sheet needs a look", "check this place in the sheet"))
+        yield f["message"], [], fix, title, "info" if "no component list" in f["message"] else "warning"
+    if tbd:     # one finding for all of them: they are known to be open
+        rows = list(dict.fromkeys(tbd))
+        yield (f"{len(tbd)} current or length cells still say TBD: rows {', '.join(rows[:12])}" + (f" and {len(rows) - 12} more" if len(rows) > 12 else "") + ".", [],  # noqa: E501
+               "fill them in when they are known", f"{len(tbd)} numbers are still to be decided", "info")
+
+
+@rule("pin-missing", "warning", "Wire end without a pin")
+def r_pin_missing(ctx: Ctx) -> Iterator[tuple[str, list[str], str, str]]:
+    """An empty connector / pin cell, per part. Splices, buses and grounds have none to give."""
+    by: dict[str, list[int]] = defaultdict(list)
+    for i, c in enumerate(ctx.m.conductors):
+        for t in (c.from_, c.to):
+            if not t.connector and not t.pin and ctx.net.role(t.device) not in ("splice", "bus"): by[t.device].append(i)
+    for dev, idx in by.items():
+        comp = ctx.comp.get(dev)
+        name = (comp.name or comp.id) if comp else dev
+        labs = list(dict.fromkeys(ctx.m.conductors[i].label or ctx.m.conductors[i].id for i in idx))
+        yield (f"{name}: the sheet gives no connector or pin for {', '.join(labs[:8])}" + (f" and {len(labs) - 8} more" if len(labs) > 8 else "") + ".",
+               [*([f"component:{comp.id}"] if comp else []), *(cref(ctx, i) for i in dict.fromkeys(idx))], "fill in the connector / pin cell, or write TBD",
+               f"{name}: {len(labs)} {'wire has' if len(labs) == 1 else 'wires have'} no pin")
+
+
+_VOLTS = re.compile(r"^\s*(\d+(?:[.,]\d+)?)\s*V(?:\s*DC)?\b", re.I)
+APART = 1.3      # 12 to 14.4 V or 24 to 28 V is one system written two ways; more than this apart is two
+
+
+@rule("voltage-clash", "error", "Wires joined together have different voltages")
+def r_voltage_clash(ctx: Ctx) -> Iterator[tuple[str, list[str], str, str]]:
+    """Two voltages on one net, followed through fuses and breakers, or on the two terminals of one battery. Ground nets are left out: returns of several voltages meet there."""  # noqa: E501
+    conds, net = ctx.m.conductors, ctx.net
+    volt = {i: float(m[1].replace(",", ".")) for i, c in enumerate(conds) if (m := _VOLTS.match(c.bus or ""))}
+    ground = {b.raw for b in ctx.m.buses if b.function_class == "GND"}
+    root = {n.id: n.id for n in net.nets()}
+
+    def find(x: str) -> str:
+        while root[x] != x: x = root[x]
+        return x
+    for c in ctx.m.components:
+        if net.role(c.raw) != "breaker": continue
+        sides = [net.net_of(i).id for i, _ in net.by_dev.get(c.raw, [])]
+        for x in sides[1:]: root[find(x)] = find(sides[0])
+    groups: dict[str, list[int]] = defaultdict(list)
+    for n in net.nets():
+        if n.kind != "GND" and not any(len(k) == 1 and k[0] in ground for k in n.nodes): groups[find(n.id)] += n.conductors
+    said: set[int] = set()
+
+    def clash(idx: list[int], where: str) -> Iterator[tuple[str, list[str], str, str]]:
+        vs = [(volt[i], i) for i in dict.fromkeys(idx) if i in volt and volt[i] > 0]
+        if not vs or max(vs)[0] <= min(vs)[0] * APART: return
+        count: dict[float, list[int]] = defaultdict(list)
+        for v, i in vs: count[v].append(i)
+        parts = sorted(count.items(), key=lambda x: (len(x[1]), -x[0]))       # the odd one out first
+        if said.issuperset(i for _, i in vs): return
+        said.update(i for _, i in vs)
+        yield ("; ".join(f"{v:g} V: {', '.join(conds[i].label for i in ix[:6])}" + (f" and {len(ix) - 6} more" if len(ix) > 6 else "") for v, ix in parts) + f". {where}",  # noqa: E501
+               [cref(ctx, i) for _, ix in parts for i in ix], "correct the voltage in the sheet, or the wire that joins them", f"{conds[parts[0][1][0]].label} joins {parts[0][0]:g} V and {parts[-1][0]:g} V")  # noqa: E501
+    for idx in groups.values(): yield from clash(idx, "These wires are joined (directly, at a splice or bus, or through a fuse or breaker).")
+    for c in ctx.m.components:
+        if c.kind == "battery" or re.search(r"\bbattery\b", c.name or "", re.I) and len({(conds[i].end(e).connector, conds[i].end(e).pin) for i, e in net.by_dev.get(c.raw, [])}) == 2:  # noqa: E501
+            yield from clash([i for i, _ in net.by_dev.get(c.raw, [])], f"They are on the two terminals of {c.name or c.id}.")
+
+
 # ---------------------------------------------------------------- direction
 @rule("direction", "warning", "Conductor runs against the direction convention")
 def r_direction(ctx: Ctx) -> Iterator[tuple[str, list[str], str]]:

@@ -42,8 +42,9 @@ test("import a CSV through the file chooser; import problems go to Issues", asyn
 test("import of 500 wires: diagram and issues within 3 s", async ({ page }) => {
   await page.goto("/?mock=1&open=1");
   await expect(page.locator(".node-card").first()).toBeVisible();
-  const t0 = Date.now();
   await page.locator("input[type=file]").setInputFiles(sheet(500));
+  await page.getByRole("button", { name: "Open as a new project" }).click();   // a project is open: the app asks
+  const t0 = Date.now();
   await expect(page.locator(".issue", { hasText: "pin cell could not be read" })).toBeVisible({ timeout: 3000 });
   await expect(page.locator(".node-card").first()).toBeVisible();
   expect(Date.now() - t0).toBeLessThan(3000);

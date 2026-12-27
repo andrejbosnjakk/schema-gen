@@ -75,9 +75,11 @@ def draw_review(config, output=None):
     from ..app.server import State
     st = State(config)
     t = time.perf_counter()
-    p, pages = export_review(st, Path(output) if output else st.cfg.out, lambda n, N, cur: print(f'{n}/{N} {cur}', file=sys.stderr) if not n % 10 else None)
+    failed: list[str] = []
+    p, pages = export_review(st, Path(output) if output else st.cfg.out, lambda n, N, cur: print(f'{n}/{N} {cur}', file=sys.stderr) if not n % 10 else None, failed)
     print(f"wiring manual, review edition: {pages} pages, {time.perf_counter() - t:.0f} s -> {p}")
-    return _faults(st)
+    for f in failed: print("could not be drawn:", f, file=sys.stderr)
+    return 1 if failed or _faults(st) else 0
 
 
 def _faults(st):

@@ -9,6 +9,40 @@ from . import symbols as S
 from .style import SIZE, areas
 
 MERGE = 8.0       # mm: lines of disconnects closer than this are drawn once
+CLEAR = 1.0       # mm: a line stops this far from a part, a flag or a text and goes on behind it
+SHORT = 4.0       # mm: a piece of line shorter than this between two of them is left out
+
+Box = tuple[float, float, float, float]
+
+
+def _boxes(sh: dict[str, Any]) -> list[Box]:
+    """(x0, y0, x1, y1) of everything on the sheet that a zone line or code may not touch: parts, flags and texts."""
+    return [(b["x"], b["y"], b["x"] + b["w"], b["y"] + b["h"]) for k in ("symbols", "flags", "texts") for b in sh.get(k, [])]
+
+
+def _pieces(x: float, y1: float, y2: float, boxes: list[Box]) -> list[tuple[float, float]]:
+    """The stretches of the vertical line at x from y1 to y2 that touch none of the boxes."""
+    out, y = [], y1
+    for a, b in sorted((t - CLEAR, d + CLEAR) for l, t, r, d in boxes if l - CLEAR < x < r + CLEAR):
+        if a > y: out.append((y, min(a, y2)))
+        y = max(y, b)
+        if y >= y2: break
+    if y < y2: out.append((y, y2))
+    return [p for p in out if p[1] - p[0] >= SHORT]
+
+
+def _codes(sh: dict[str, Any], x: float, zl: str, zr: str, y0: float, y1: float, boxes: list[Box]) -> list[Any]:
+    """The two zone codes beside the line at x, at the first height from the top where neither touches a part, a flag, a text or a wire."""
+    segs = [(min(p[0], q[0]), min(p[1], q[1]), max(p[0], q[0]), max(p[1], q[1])) for w in sh.get("wires", []) for p, q in zip(w["points"], w["points"][1:])]
+    near = [*boxes, *segs]
+    hit = lambda t: any(t["x"] < b[2] + 0.5 and b[0] - 0.5 < t["x"] + t["w"] and t["y"] < b[3] + 0.5 and b[1] - 0.5 < t["y"] + t["h"] for b in near)  # noqa: E731
+    at = lambda y: [S.text(zl, x - 2.0, y, "right", "caption", SIZE), S.text(zr, x + 2.0, y, "left", "caption", SIZE)]  # noqa: E731
+    y = y0
+    while y < y1:
+        ts = at(y)
+        if not any(map(hit, ts)): return ts
+        y += 2.5
+    return at(y0)
 
 
 def boundaries(st: Any, sh: dict[str, Any]) -> list[tuple[float, str, str, tuple[float, float]]]:
@@ -39,11 +73,10 @@ def overlay(st: Any, sh: dict[str, Any], size: str) -> str:
         lines.append(b)
     zone = {c.id: c.zone for c in st.m.components}
     wrong: list[str] = []
-    for x, zl, zr, (top, bot) in lines:
-        for y1, y2 in ((ay, top), (bot, bottom)):
-            if y2 - y1 > 1: sh["rules"].append(dict(kind="line", stroke="thin", dash=True, x1=x, y1=y1, x2=x, y2=y2))
-        sh["texts"].append(S.text(zl, x - 2.0, ay + 2.5, "right", "caption", SIZE))
-        sh["texts"].append(S.text(zr, x + 2.0, ay + 2.5, "left", "caption", SIZE))
+    for x, zl, zr, _ in lines:
+        codes = _codes(sh, x, zl, zr, ay + 2.5, bottom, _boxes(sh))
+        sh["texts"] += codes
+        sh["rules"] += [dict(kind="line", stroke="thin", dash=True, x1=x, y1=a, x2=x, y2=b) for a, b in _pieces(x, ay, bottom, _boxes(sh))]
         for s in sh["symbols"]:
             z = zone.get(s["model"].partition(":")[2], "") if s["model"].startswith("component:") else ""
             if (z == zl and s["x"] + s["w"] > x) or (z == zr and s["x"] < x): wrong.append(s["model"].partition(":")[2])  # across the line or beyond

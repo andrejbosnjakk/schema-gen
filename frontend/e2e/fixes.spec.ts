@@ -282,6 +282,7 @@ test("H: the logo goes back to the start screen; Recent shows name and date; a r
 test("H: a file with no wires shows the server's message", async ({ page }) => {
   await open(page);
   await page.locator("input[type=file]").setInputFiles({ name: "empty.csv", mimeType: "text/csv", buffer: Buffer.from("label,name,from,to\n") });
+  await page.getByRole("button", { name: "Open as a new project" }).click();   // a project is open: the app asks
   await expect(page.locator(".toast.err")).toContainText("no wires");
 });
 

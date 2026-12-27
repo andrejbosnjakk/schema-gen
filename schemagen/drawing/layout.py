@@ -29,6 +29,7 @@ from .style import GRID, SIZE, areas, ceil_to, text_w
 
 BARS = ("splice", "bus", "ground")
 GAP = 5.0
+SHARED = 6         # more wires than this going on elsewhere from one terminal are one summary flag
 SECOND = {"LOAD", "OUT", "B", "NO", "NC", "87", "87A", "2", "+", "OUT+"}   # terminal names of the second end of an in-line part
 Elem = dict[str, Any]
 
@@ -238,7 +239,11 @@ def place(page: Elem, size: str = "A3", fside: dict[str, str] | None = None, spr
         if multi and rowwise:   # one row per wire at a shared pin
             n.item2 = dict(it, blocks=[dict(b, pins=[q for p in b["pins"] for q in ([dict(p, anchor=k) for k in multi[p["anchor"]]] if p["anchor"] in multi else [p])])  # noqa: E501
                                        for b in it["blocks"]])
-        elif multi: n.fan = multi
+        elif multi:
+            if S.fan_clear(S.build(it, 0, 0, sd)[0]["anchors"], multi): n.fan = multi  # type: ignore[arg-type]
+            else:   # no room below the pin: a box with a row per wire
+                n.item2 = S.boxed(it, multi)
+                sd = {k: s_ for k, s_, _, _ in n.ends}
         if it["symbol"] == "harness" and len(it["blocks"]) == 2:
             for i, b in enumerate(it["blocks"]):
                 for p in b["pins"]:
@@ -422,7 +427,7 @@ def place(page: Elem, size: str = "A3", fside: dict[str, str] | None = None, spr
                               points=p, a=key_at(owner[el["a"]], el["a"], el["id"]), b=key_at(owner[el["b"]], el["b"], el["id"]), pair=el["pair"],
                               shield=el["shield"], fault=el["fault"], **({"through": el["through"]} if el.get("through") else {})))
     sh: dict[str, Any] = dict(symbols=syms, wires=wires, texts=texts, flags=flags)
-    sh["texts"] = texts + R.labels(sh)
+    sh["texts"] = texts if page.get("draft") else texts + R.labels(sh)      # a draft is measured, not shown
     for w in wires: w.pop("silent", None)
     return dict(sh, w=nat_w, h=nat_h, bad=nbad)
 
@@ -456,6 +461,19 @@ def _flag(sc: Elem, e: Elem, at: str, other: str, sheet: int | None, text: str |
     return dict(id=f"cont:{_cid(e)}", model=e["model"], kind="continuation", at=at, target=other, target_item="", text="→ " + far, drawing=_own(sc), label=e["label"],  # noqa: E501
                 gauge=e["gauge"], colour=e["colour"], hex=e["hex"], cls=e["cls"], weight=e["weight"], sheet=sheet,
                 **{k: e[k] for k in ("wire_id", "through") if e.get(k)})
+
+
+def _more(sc: Elem, it: Elem, lst: list[tuple[str, Elem, str]], mk: list[Elem], pin: str | None = None, shown: list[int] | None = None) -> Elem:
+    """One summary flag for the flags `mk` of the conductors `lst` (anchor, element, other end) that go on elsewhere from the part `it`. pin: they share this
+    terminal, which the sheets `shown` of this drawing have too."""
+    cov = [dict(id=_cid(e), at=a, target=o, label=e["label"], gauge=e["gauge"], colour=e["colour"], text=(e.get("text") or _words(sc, o)).removeprefix("→ "))
+           for a, e, o in lst if "covers" not in e]
+    cov += [c for _, e, _ in lst for c in e.get("covers", [])]
+    there = next((m.group(0) for _, e, _ in lst if e.get("covers") and (m := re.search(r"\s*\(drawing [^)]*\)$", e["text"]))), "")
+    sub = sc["scope"]["kind"] == "subsystem"
+    sh = [] if sub and pin is None else sorted(shown or []) if pin is not None else sorted({int(m["sheet"]) for m in mk if m.get("sheet")})     # in the manual: the bus's own chapter, or no place when it has none  # noqa: E501
+    return dict(mk[0], id=f"cont:+{_cid(mk[0])}", text=f"+ {len(cov)} more wires on {it['code']}{pin or ''}" + (I.suffix(sc["scope"]["ids"][0] if sub else _own(sc), sh) if sh else there),  # noqa: E501
+                kind="off_sheet" if sub else "continuation", sheet=sh[0] if sh else None, covers=cov, at=cov[0]["at"], target=cov[0]["target"])
 
 
 def _page(sc: Elem, elems: list[tuple[str, Elem]], nums: dict[str, list[int]] | None = None, me: int = 0) -> Elem:
@@ -501,15 +519,15 @@ def _page(sc: Elem, elems: list[tuple[str, Elem]], nums: dict[str, list[int]] | 
         sheet = lambda e: min((n for n in nums.get(_cid(e), []) if n != me), default=None)  # noqa: E731
         mk = [dict(e, id=f"cont:+{_cid(e)}") if e.get("covers") else     # a summary flag stays one: it speaks for the bus, not for its first wire
               _flag(sc, e, a, o, sheet(e), e["text"].removeprefix("→ ") if "a" not in e else None) for a, e, o in lst]
-        if it["symbol"] in ("bus", "ground") and it["role"] != "in_scope" and len(mk) >= 4:
-            cov = [dict(id=_cid(e), at=a, target=o, label=e["label"], gauge=e["gauge"], colour=e["colour"], text=(e.get("text") or _words(sc, o)).removeprefix("→ "))
-                   for a, e, o in lst if "covers" not in e]
-            cov += [c for _, e, _ in lst for c in e.get("covers", [])]
-            there = next((m.group(0) for _, e, _ in lst if e.get("covers") and (m := re.search(r"\s*\(drawing [^)]*\)$", e["text"]))), "")
-            sub = sc["scope"]["kind"] == "subsystem"
-            sh = [] if sub else sorted({int(m["sheet"]) for m in mk if m.get("sheet")})     # in the manual: the bus's own chapter, or no place when it has none
-            mk = [dict(mk[0], id=f"cont:+{_cid(mk[0])}", text=f"+ {len(cov)} more wires on {it['code']}" + (I.suffix(_own(sc), sh) if sh else there),
-                       kind="off_sheet" if sub else "continuation", sheet=sh[0] if sh else None, covers=cov, at=cov[0]["at"], target=cov[0]["target"])]
+        if it["symbol"] in ("bus", "ground") and it["role"] != "in_scope" and len(mk) >= 4: mk = [_more(sc, it, lst, mk)]
+        elif it["symbol"] not in ("block", "harness", "dcdc"):      # a terminal many wires share: a flag each on every sheet would leave no room for the sheet's own wires (D134)  # noqa: E501
+            at = Counter(a for a, _, _ in lst)
+            for a in [a for a in dict.fromkeys(a for a, _, _ in lst) if at[a] > SHARED]:
+                here = [i for i, t in enumerate(lst) if t[0] == a]
+                pin = next((p["n"] for b in it["blocks"] for p in b["pins"] if p["anchor"] == a), "")
+                one = _more(sc, it, [lst[i] for i in here], [mk[i] for i in here], f" pin {pin}" if pin and it["symbol"] not in BARS else "", [n for n in nums.get("@" + a, []) if n != me])  # noqa: E501
+                keep = [i for i in range(len(lst)) if i not in here]
+                lst, mk = [lst[i] for i in keep] + [(a, one, one["target"])], [mk[i] for i in keep] + [one]
         cont += mk
     return dict(scope=sc["scope"], title=sc["title"], project=sc["project"], items=items, wires=wires, flags=sorted(flags + cont, key=lambda f: _nat(f["id"])))
 
@@ -524,10 +542,10 @@ def one_page(sc: Elem, size: str = "A3") -> list[Elem] | None:
     return None
 
 
-def paginate(sc: Elem, size: str = "A3") -> list[Elem]:
+def paginate(sc: Elem, size: str = "A3", plan: dict[str, Any] | None = None) -> list[Elem]:
     """One page when the scene fits the sheet. Too wide: cut between two columns (the cut conductors end in a continuation flag on both sheets,
     naming the other sheet and what they go to); too tall: halve the wires, top to bottom in the unpaginated layout, at the boundary between
-    connectors of the scope's components nearest the middle. Repeat until every page fits."""
+    connectors of the scope's components nearest the middle. Repeat until every page fits. plan: remembers the cut between the two passes of an export (kept)."""
     _, _, aw, ah = areas(size)["area"]
     elems: list[tuple[str, Elem]] = [("w", w) for w in sc["wires"]] + [("f", f) for f in sc["flags"]]
     group: dict[str, str] = {}
@@ -544,7 +562,7 @@ def paginate(sc: Elem, size: str = "A3") -> list[Elem]:
     def fit(es: list[tuple[str, Elem]]) -> Elem:
         """The natural layout of a page of elements (kept: a page is measured several times)."""
         key = tuple((k, e["id"], e.get("own", "")) for k, e in es)
-        if key not in memo: memo[key] = place(_page(sc, es, elsewhere, 0), size)      # with the flags to the other sheets, which take room too
+        if key not in memo: memo[key] = place(dict(_page(sc, es, elsewhere, 0), draft=True), size)      # with the flags to the other sheets, which take room too
         return memo[key]
 
     def across(es: list[tuple[str, Elem]]) -> list[list[tuple[str, Elem]]] | None:
@@ -621,21 +639,42 @@ def paginate(sc: Elem, size: str = "A3") -> list[Elem]:
             at.append(k if abs(k - t) <= n / (2 * P) and k > (at[-1] if at else 0) else max(t, (at[-1] if at else 0) + 1))
         at = [k for k in at if 0 < k < n]
         return [q for a, b in zip([0, *at], [*at, n]) for q in split(es[a:b])]
-    parts = split(elems)
+    parts = kept(plan, elems, lambda: split(elems))
     if len(parts) == 1: return [dict(_page(sc, elems), n=1)]
     nums: dict[str, list[int]] = defaultdict(list)
     own: dict[str, int] = {}
     for i, es in enumerate(parts, 1):
         for _, e in es:
             nums[_cid(e)].append(i)
+            for a in (e["a"], e["b"]) if "a" in e else (e["at"],): nums["@" + a].append(i)      # the sheets that show a terminal
             if "own" in e: own[e["own"]] = i
     out = []
     for i, es in enumerate(parts, 1):
         es = [(k, dict(e, sheet=own[e["peer"]]) if "peer" in e else e) for k, e in es]
         pg = dict(_page(sc, es, nums, i), n=i)
-        r = place(pg, size)
+        r = place(dict(pg, draft=True), size)
         out.append(pg if r["w"] <= aw and r["h"] <= ah else dict(pg, narrow=True))
+    if stale(plan, [bool(p.get("narrow")) for p in out]): return paginate(sc, size, plan)
     return out
+
+
+def kept(plan: dict[str, Any] | None, elems: list[tuple[str, Elem]], cut: Any) -> Any:
+    """The parts `cut()` makes of the elements. With a `plan` they are remembered by the ids of the elements: the second pass of an export draws the same elements
+    with sheet numbers in the flags, which are laid out as if they were known in the first (symbols._flag_lines), so the cut is the same and most of the work."""
+    if plan is None: return cut()
+    now = {(k, e["id"]): (k, e) for k, e in elems}
+    ids = sorted((k, i) for k, i in now)
+    if plan.get("of") == ids: return [[now.get(q, (q[0], e)) for q, e in p] for p in plan["parts"]]
+    parts = cut()
+    plan.clear(); plan.update(of=ids, parts=[[((k, e["id"]), e) for k, e in p] for p in parts])
+    return parts
+
+
+def stale(plan: dict[str, Any] | None, narrow: list[bool]) -> bool:
+    """The remembered cut does not hold: a page that fitted when it was made no longer does. It is forgotten."""
+    if plan is None or plan.setdefault("narrow", narrow) == narrow: return False
+    plan.clear()
+    return True
 
 
 def notes(pg: Elem, sh: Elem, table: str = "") -> list[str]:

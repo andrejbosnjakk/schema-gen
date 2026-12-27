@@ -58,6 +58,8 @@ _FORMS: list[tuple[re.Pattern[str], Any]] = [
 # a cell without a pin number is a named terminal ("line stud", "fuse output", "TNC", "tip + ring", "loop in"), unless
 # it is a placeholder or a question: those stay unparsed
 _NAMED = re.compile(r"^(?!(?:pin|terminal)\b)[A-Za-z0-9][\w .,+/&-]*(?:\([^()?]*\)[\w .,+/&-]*)*$", re.I)
+# words that describe a place instead of naming a terminal ("the red one near the left"): such a cell is kept as written and reported
+_VAGUE = re.compile(r"\b(the|this|that|one|some|any|near|next to|somewhere|maybe|probably|perhaps|whichever|same|other|not sure)\b", re.I)
 _PLACEHOLDER = re.compile(r"^(tbd|tbc|tba|n/?a|none|unknown|spare|see\b.*|check\b.*|ask\b.*)$", re.I)
 
 
@@ -67,6 +69,7 @@ def parse_cp(cell: Any) -> tuple[str, str] | None:
     s = re.sub(r"\s+", " ", "" if cell is None else str(cell)).strip().replace("\u2212", "-").replace("\u2013", "-")  # − and – as -
     m = _NOTE.match(s)
     if m: s = m[1]
+    if _VAGUE.search(s) and not re.search(r"\bpin\s+[\w+-]+$", s, re.I): return None
     for pat, out in _FORMS:
         x = pat.match(s)
         if x: return out(x)
@@ -149,6 +152,17 @@ def detect(path: Path) -> bool:
     finally: wb.close()
 
 
+def _no_header(sheet: str, rows: list[list[Any]]) -> str:
+    """Why no header row was found: the row that comes nearest and the columns it should have had."""
+    want = [h.lower() for h in HEAD[:4]]
+    n, r = max(enumerate(rows[:20], 1), key=lambda x: sum(_cell(v).lower() in want for v in x[1]), default=(0, []))
+    have = [_cell(v).lower() for v in r]
+    miss = [h for h in HEAD[:4] if h.lower() not in have]
+    if len(miss) < 3: return f"{sheet}: row {n} looks like the header row, but the column{'s' if len(miss) > 1 else ''} " + " and ".join(f"'{h}'" for h in miss) + " is missing or has another name." \
+        if miss else f"{sheet}: the header row must start with {', '.join(HEAD[:4])}, in this order."  # noqa: E501
+    return f"{sheet}: no header row found. It must start with {', '.join(HEAD[:4])}."
+
+
 def read(cfg: Any, src: dict[str, Any]) -> Tables:
     """Wire records, display names and component overrides from a readable workbook; registers the generated codes'
     kinds in cfg (prefixes, harness connectors, sides) so the model builder classifies them."""
@@ -178,12 +192,19 @@ def read(cfg: Any, src: dict[str, Any]) -> Tables:
     if mine is not None and not mine.exists(): t_warn = [f"components.mine: {mine} not found"]
     else: t_warn = []
     hr = next((i for i, r in enumerate(rows) if [_cell(v).lower() for v in r[:4]] == [h.lower() for h in HEAD[:4]]), None)
-    if hr is None: raise SystemExit(f"{sheet}: no header row {HEAD[:4]}")
+    if hr is None: raise SystemExit(_no_header(sheet, rows))
+    names = [_cell(h).lower() for h in rows[hr]]
+    for h in HEAD[4:6]:      # without these no wire has a second end: refuse, do not guess
+        if h.lower() not in names: raise SystemExit(f"{sheet}: the column '{h}' is missing in row {hr + 1}. It may have been renamed.")
     col = {_cell(h).lower(): j for j, h in enumerate(rows[hr])}
     idx = [col.get(h.lower()) for h in HEAD]
     opt = {f: j for j, h in enumerate(rows[hr]) if (f := OPT_COLS.get(_head(h))) and j not in idx}
     t = Tables()
     t.warnings += t_warn
+    for h in HEAD[6:9]:
+        if h.lower() not in names:
+            t.findings.append(dict(rule="column-missing", message=f"{sheet}: there is no column '{h}' in row {hr + 1}, so it is empty for every wire and nothing that needs it is checked.",  # noqa: E501
+                                   fix=f"add the column, or give it back its name '{h}'", title=f"The sheet has no '{h}' column"))
     if not systems:
         t.warnings.append(f"{path.name}: no component list, '{tab}' tab or components file with System / Sub-system: sub-systems come "
                           "from the section title rows (docs/subsystems.md)")
@@ -220,6 +241,12 @@ def read(cfg: Any, src: dict[str, Any]) -> Tables:
         if not any(cells) and not more: continue
         if cells[0] and not any(cells[1:]) and not more: section, header = cells[0], ""; continue
         if cells[1] and not cells[0] and not any(cells[2:]) and not more: header = cells[1]; continue
+        gone = [HEAD[c] for c in (2, 4) if not cells[c]]
+        if gone:        # a wire needs two ends: the row is left out and reported, the rest of the sheet is read
+            what = cells[0] or cells[1] or f"row {n}"
+            t.findings.append(dict(rule="row-incomplete", message=f"{sheet}, row {n}: {what} has no '{gone[0]}'" + (f" and no '{gone[1]}'" if gone[1:] else "") + ", so it is in no drawing and no check.",  # noqa: E501
+                                   fix=f"fill in '{gone[0]}' in row {n}", title=f"{what} is not finished: no '{gone[0]}'"))
+            continue
         # a section title is a wire's sub-system only without a Components tab (fallback); the Subsystem column always wins
         d: dict[str, Any] = {"id": cells[0] or f"R{n}", "label": cells[0], "name": cells[1], "subsystem": more.get("subsystem", "" if systems else section)}
         if more.get("bundle"): d["bundle"] = more["bundle"]

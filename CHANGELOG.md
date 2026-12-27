@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.5.0 (not released yet): drawings you can rely on, in half a minute
+
+Exports in half a minute:
+
+- Every export of a 500-wire sheet, its check included, takes less than 30 s on two cores (D138). The manual took about four and a half minutes, the overview's check one more.
+- Fixed the overview of a big sheet: wires were drawn on top of each other, and the check did not look for that there. It has none now, and the check looks.
+- Every wire of a big overview has its label.
+- A click on a group of simulation problems always zooms to it; about one time in ten it did not. The same for "Fit to screen".
+- Power sheets: wires of a battery or contactor no longer run back through the part or cross the row they leave from.
+
+Drawings you can rely on (branch dev/1.4, never released on its own):
+
+- Fixed a wrong picture: a switch, relay or battery terminal with several wires was drawn over the terminal below it, as if the two were joined (D134).
+- Fixed a crash that lost the whole manual ("a wire has no route"). A page or chapter that cannot be drawn now says so in the book, and the rest is written.
+- Sheets no longer run off the paper when one terminal feeds many wires: the ones that go on elsewhere are one flag, `+ 12 more wires on SW1 pin 3`.
+- The overview's pages no longer show the names of connectors that have no wire on them.
+- Zone lines no longer run through names, parts and flags.
+- Every export of drawings is checked: the app reads the PDFs back, compares them with the sheet and says the result; `drawing-check.txt` goes with the files (D135).
+- Refresh: read the sheet again, or update the open project with a newer copy, and see which wires, parts and issues changed. Settings, map and sources stay (D136).
+- The sheet's mistakes are findings instead of silence: unfinished rows, missing columns, empty or unclear pin cells, wires joined at different voltages, numbers that
+  do not read, names that look like one device (D137).
+- Without a Components tab the manual's flags lead to the sub-system chapters.
+- `check-drawings` gives fewer false alarms (D135).
+
 ## 1.3.0: the wiring manual, checked
 
 Everything in 1.3.0-rc1 below, and:

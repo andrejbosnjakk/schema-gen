@@ -199,6 +199,7 @@ export function install(q: URLSearchParams) {
   const views = new Map<string, Workspace["view"]>();   // per project, as the server keeps them in the user's settings
   const example = () => { const w = q.has("wires") ? build(big, "Kestrel E2") : structuredClone(aircraft) as Workspace; w.view = views.get(w.project.name) ?? { ...w.view, hint: !q.has("first") }; return w; };
   let ws: Workspace | null = q.has("open") ? example() : null;
+  let refreshed = false;
   let failOpen = q.get("fail") === "open";
   let overlay: Overlay | null = null, parts = true;   // parts: the project has part data (the example); an imported sheet has none
   const first = q.has("first");   // ?first=1: a first open (the first-open line, the shift-click tip); otherwise both were seen
@@ -227,6 +228,14 @@ export function install(q: URLSearchParams) {
         title: "Row 14: the pin cell could not be read", message: "“pin 3/4?” is not a pin; the wire is kept without a pin.", fix: "", objects: [] }]);
       ws.view.hint = !first;
       return ok(ws, 200 + rows * 0.5);
+    }
+    if (path === "/api/sheet") return ok({ name: "wires.xlsx", changed: q.has("changed") && !refreshed, missing: false, read: "2026-11-06T09:12:00" }, 10);
+    if ((path === "/api/refresh" || path === "/api/update") && ws) {   // ?changed=1: the sheet on disk is newer (one wire changed, one added, one removed)
+      if (path === "/api/refresh" && (!q.has("changed") || refreshed)) return ok({ workspace: ws, changes: null }, 100);
+      refreshed = true;
+      const [a, b, c] = ws.conductors, line = (w: Wire) => ({ id: w.id, label: w.label, name: w.name, from: w.from, to: w.to });
+      return ok({ workspace: ws, changes: { added: [line(b)], removed: [line(c)], changed: [{ ...line(a), fields: [{ field: "Gauge", old: a.gauge, new: "18" }] }], parts: { added: [], removed: [] },
+        issues: { new: ws.issues.length ? [0] : [], fixed: 1 } } }, 200);
     }
     if (path === "/api/workspace") return ws ? ok(ws) : err(409, "no-project", "No project is open.");
     if (path === "/api/view") { if (!ws) return err(409, "no-project", "No project is open."); ws.view = { ...ws.view, ...(body as object) }; views.set(ws.project.name, ws.view); return ok(ws.view, 20); }
@@ -293,7 +302,7 @@ export function install(q: URLSearchParams) {
       ws.sources = ws.sources.filter((x) => x.id !== id); ws.components = ws.components.filter((x) => x.id !== id); ws.edges = ws.edges.filter((x) => x.a !== id);
       return ok(structuredClone(ws), 150);
     }
-    if (path === "/api/export") return ok({ job: "mock", state: "done", n: 1, N: 1, current: "", failed: [], folder: `${ws?.project.root}\\out`, files: { manual: ["wiring-manual.pdf"], review: ["wiring-manual-review.pdf"], diagram: ["drawings/component-X-WING.pdf"], drawings: ["wiring-diagrams.pdf", "drawings/component-X-WING.pdf", "drawings/component-X-TAIL.pdf"] }[(body as { kind: string }).kind] ?? ["checklist.html", "checklist.xlsx"] }, 400);
+    if (path === "/api/export") return ok({ job: "mock", state: "done", n: 1, N: 1, current: "", failed: [], check: ["manual", "review", "diagram", "drawings", "overview"].includes((body as { kind: string }).kind) ? { ok: true, text: "Checked: the drawings match your sheet.", problems: [], hard_to_read: 0 } : null, folder: `${ws?.project.root}\\out`, files: { manual: ["wiring-manual.pdf"], review: ["wiring-manual-review.pdf"], diagram: ["drawings/component-X-WING.pdf"], drawings: ["wiring-diagrams.pdf", "drawings/component-X-WING.pdf", "drawings/component-X-TAIL.pdf"] }[(body as { kind: string }).kind] ?? ["checklist.html", "checklist.xlsx"] }, 400);
     if (path === "/api/reveal") return ok({ ok: true });
     return err(404, "not-found", `Nothing at ${method} ${path}.`);
   }, q.has("slow") ? 500 : 40);

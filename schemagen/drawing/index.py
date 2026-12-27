@@ -37,12 +37,14 @@ def index_of(geometry: Any) -> dict[tuple[str, str, str], list[int]]:
     d = geometry["drawing"]["scope"].partition(":")[2]
     out: dict[tuple[str, str, str], list[int]] = {}
     for sh in geometry["sheets"]:
+        summ = {f["id"] for f in sh["flags"] if f.get("covers")}
         model = {a["id"]: a["model"] for s in sh["symbols"] for a in s["anchors"]}
         for w in sh["wires"]:
             cid = w["model"].removeprefix("conductor:")
             for ref in (model[x] for x in (w["a"], w["b"]) if x in model):       # the terminal itself (conductor ""): the sheets that show it at all
                 n = out.setdefault((d, "", ref), [])
                 if sh["n"] not in n: n.append(sh["n"])
+            if w["a"] in summ or w["b"] in summ: continue        # the line of a summary flag stands for many wires, it does not draw the first of them
             for ref in ("", *(model[x] for x in (w["a"], w["b"]) if x in model)):
                 n = out.setdefault((d, cid, ref), [])
                 if sh["n"] not in n: n.append(sh["n"])

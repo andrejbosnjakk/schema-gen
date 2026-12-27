@@ -71,7 +71,8 @@ The rest must be one of:
 
 P, T and N are letters, digits, `+` and `-`. A named terminal is letters, digits, spaces and `.,+/&-`; placeholders
 (`TBD`, `TBC`, `n/a`, `spare`, `see ...`, `check ...`), questions (`?`) and `pin` / `terminal` without a single pin are
-not names. A cell that matches none of these is kept as written (as the connector name) and reported by the `readable-cell` rule with its sheet, row and column.
+not names. A cell that matches none of these is kept as written (as the connector name) and reported by the `readable-cell` rule with its sheet, row and column. So is a cell that describes a place instead of naming a terminal ("the red one near left").
+An empty cell is reported per part by `pin-missing`; a row without From or To is left out and reported by `row-incomplete` (D137).
 
 ## Round trip and edits
 

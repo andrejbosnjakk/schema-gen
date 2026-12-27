@@ -36,6 +36,7 @@ class Tables:
     labels: list[Record] = field(default_factory=list)
     display: dict[str, str] = field(default_factory=dict)
     warnings: list[str] = field(default_factory=list)  # table entries that could not be read (file, table, index)
+    findings: list[dict[str, str]] = field(default_factory=list)  # what the importer left out or missed, for the rules engine: rule, message, fix, title
     protection_raw: list[Any] | None = None             # row modules: P entries as written (tuples stay tuples), for display.py
 
 

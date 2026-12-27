@@ -357,6 +357,7 @@ class Model(Base):
     open_items: list[OpenItem] = Field(default_factory=list)
     ledger: LabelLedger = Field(default_factory=LabelLedger)
     _by_raw: dict[str, Component] = PrivateAttr(default_factory=dict)
+    _import: list[dict[str, str]] = PrivateAttr(default_factory=list)      # what reading the sheet found (rule, message, fix, title): not data, never exported
 
     def component(self, raw: str) -> Component | None:
         """Component for a device string (cached index; compare models with model_dump(), not ==)."""

@@ -43,6 +43,23 @@ Any non-2xx answer has this body, and the server never crashes or returns a bare
   (`import-failed`, `retry: false`): "<file> has no wires schemagen can read. A wire sheet needs at least the columns Label, From and To."
   In that case the folder it made is removed and nothing is added to `recent`.
 
+## Refresh (D136)
+
+| method | path | body | returns |
+|---|---|---|---|
+| GET | `/api/sheet` | | `{name, changed, missing, read}`: the project's sheet, whether it (or its component files, or schemagen.yml) was saved since it was read |
+| POST | `/api/refresh` | | `{workspace: Workspace, changes: Changes \| null}`: reads the sheet again; `changes: null` when nothing on disk is newer |
+| POST | `/api/update` | multipart, field `file` | the same: the file takes the place of the project's sheet (same type), the old one is kept in `<project>/previous/`; `null` when it is the same file |
+
+```ts
+interface Changes { added: Line[]; removed: Line[]; changed: (Line & {fields: {field: string; old: string; new: string}[]})[];
+  parts: {added: string[]; removed: string[]};       // display names
+  issues: {new: number[]; fixed: number} }            // new: places in Workspace.issues
+interface Line { id: string; label: string; name: string; from: string; to: string }
+```
+
+A sheet that cannot be read is an error, and the project stays open as it was (after `/api/update` the old file is back in its place).
+
 ## Workspace (everything the main screen needs, in one call)
 
 ```ts
@@ -195,7 +212,8 @@ the project folder and survives reloads) and used by `/api/simulate`. It appears
 | POST | `/api/reveal` | `{path}` | `{ok}`: opens the folder in the file manager |
 
 
-`ExportStatus = {job, state: "running"|"done"|"failed"|"cancelled", n, N, current, failed: string[]}`: the export runs in the background, `n` of `N`
+`ExportStatus = {job, state: "running"|"done"|"failed"|"cancelled", n, N, current, failed: string[]}`: the export runs in the background, `check` (exports of drawings, when done; else null) is `{ok: true \| false \| null, text, problems: {at, msg}[], hard_to_read}`: what reading the PDFs back said (D135; null: not
+checked), with `drawing-check.txt` among the files. `n` of `N`
 drawings are done and `current` is the component being drawn; `done` adds `folder` and `files`, `failed` adds `error`. `failed` lists the components
 that could not be drawn (`drawings`); `pinout` writes `checklist.html` and `checklist.xlsx`: the wiring checklist.
 `diagram` writes the one drawing as `drawings/<scope>.pdf` (`component-ECU.pdf`, `connection-A_B.pdf`, `selection-A+B.pdf`). `drawings` draws every

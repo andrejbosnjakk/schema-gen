@@ -3,6 +3,7 @@ filled outlines (symbols, flags), and plain line segments. Millimetres, y down. 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from functools import cached_property
 from pathlib import Path
 from typing import Any
 
@@ -39,6 +40,45 @@ class Outline:
     x0: float; y0: float; x1: float; y1: float
 
 
+class Index:
+    """Items by where they are: `near` gives those whose box touches a box, in the order of the list, so a search over them finds what a search over all would."""
+
+    CELL, WIDE = 12.0, 300
+
+    def __init__(self, items: Any, box: Any) -> None:
+        self.items = list(items)
+        self.cells: dict[tuple[int, int], list[int]] = {}
+        self.wide: list[int] = []                # in so many cells that they are always looked at
+        c = self.CELL
+        for k, it in enumerate(self.items):
+            x0, y0, x1, y1 = box(it)
+            i0, i1, j0, j1 = int(x0 // c), int(x1 // c), int(y0 // c), int(y1 // c)
+            if (i1 - i0 + 1) * (j1 - j0 + 1) > self.WIDE: self.wide.append(k); continue
+            for i in range(i0, i1 + 1):
+                for j in range(j0, j1 + 1): self.cells.setdefault((i, j), []).append(k)
+
+    def near(self, x0: float, y0: float, x1: float, y1: float, m: float = 0.5) -> list[Any]:
+        c, get = self.CELL, self.cells.get
+        at = set(self.wide)
+        for i in range(int((x0 - m) // c), int((x1 + m) // c) + 1):
+            for j in range(int((y0 - m) // c), int((y1 + m) // c) + 1):
+                if ks := get((i, j)): at.update(ks)
+        return [self.items[k] for k in sorted(at)]
+
+    def by(self, points: Any, m: float) -> list[Any]:
+        """The items near any of the points."""
+        c, get = self.CELL, self.cells.get
+        at = set(self.wide)
+        for x, y in points:
+            for i in range(int((x - m) // c), int((x + m) // c) + 1):
+                for j in range(int((y - m) // c), int((y + m) // c) + 1):
+                    if ks := get((i, j)): at.update(ks)
+        return [self.items[k] for k in sorted(at)]
+
+
+def _span(a: Pt, b: Pt) -> tuple[float, float, float, float]: return min(a[0], b[0]), min(a[1], b[1]), max(a[0], b[0]), max(a[1], b[1])
+
+
 @dataclass
 class Sheet:
     n: int
@@ -50,6 +90,19 @@ class Sheet:
     dots: list[Pt] = field(default_factory=list)                     # centres of small filled black circles
     outlines: list[Outline] = field(default_factory=list)            # closed paths filled white (symbols, flags)
     boxes: list[Outline] = field(default_factory=list)               # closed paths without fill (frame, title block, table boxes)
+
+    @cached_property
+    def seg_at(self) -> Index: return Index(enumerate(self.segs), lambda k: _span(k[1][0], k[1][1]))                 # (place in segs, segment)
+    @cached_property
+    def wire_at(self) -> Index: return Index([(j, a, b) for j, w in enumerate(self.wires) for a, b in zip(w.pts, w.pts[1:])], lambda k: _span(k[1], k[2]))      # (wire, a, b)
+    @cached_property
+    def end_at(self) -> Index: return Index([(j, e, w.pts[-e]) for j, w in enumerate(self.wires) for e in (0, 1)], lambda k: _span(k[2], k[2]))      # (wire, end, point)
+    @cached_property
+    def dot_at(self) -> Index: return Index(self.dots, lambda d: _span(d, d))
+    @cached_property
+    def outline_at(self) -> Index: return Index(self.outlines, lambda o: (o.x0, o.y0, o.x1, o.y1))
+    @cached_property
+    def slanted(self) -> list[tuple[Pt, Pt]]: return [(a, b) for a, b, w, _ in self.segs if w <= 0.25 and abs(a[0] - b[0]) > 0.25 and abs(a[1] - b[1]) > 0.25]
 
 
 def _mm(v: float) -> float: return round(v / MM, 3)
@@ -87,8 +140,51 @@ def _runs(chars: list[dict[str, Any]]) -> list[Run]:
 
 
 
+def _joined(pieces: list[Any]) -> list[Run]:
+    """_runs for texts read string by string (fastread.py): (text, widths, x, top, bottom, size, font name)."""
+    out: list[Run] = []
+    cur: list[Any] = []
+    end = 0.0
+
+    def flush() -> None:
+        whole = "".join(c[0] for c in cur)
+        s = whole.strip()
+        if s:
+            lead = len(whole) - len(whole.lstrip())
+            for text, ws, x, top, bot, size, name in cur:
+                if lead < len(text): break
+                lead -= len(text)
+            low = name.lower()
+            out.append(Run(s, _mm(x + sum(ws[:lead]) * size), _mm(end), _mm(top), _mm(bot), _mm(size), "bold" in low))
+        cur.clear()
+    for c in pieces:
+        if cur:
+            p = cur[-1]
+            if c[6] != p[6] or abs(c[5] - p[5]) > .05 or abs(c[3] - p[3]) > .8 or not -1.0 < c[2] - end < 1.0: flush()
+        cur.append(c)
+        end = c[2] + sum(c[1]) * c[5]
+    flush()
+    return out
+
+
 def read(path: str | Path) -> list[Sheet]:
     """Every page of a PDF as a Sheet."""
+    from . import fastread
+    out: list[Sheet] = []
+    try:
+        for n, (w, h, texts, paths) in enumerate(fastread.pages(str(path)), 1):
+            sh = Sheet(n, _mm(w), _mm(h))
+            sh.runs = _joined(texts)
+            for q in paths: q["pts"] = [(_mm(x), _mm(y)) for x, y in q["pts"]]; q["w"] = _mm(q["w"])
+            _classify(sh, paths)
+            out.append(sh)
+        return out
+    except Exception:  # noqa: BLE001  (whatever this reader cannot do, or a broken file: the general one decides)
+        return read_slow(path)
+
+
+def read_slow(path: str | Path) -> list[Sheet]:
+    """Every page of a PDF as a Sheet, read with pdfplumber: any PDF, slowly."""
     import pdfplumber
     out: list[Sheet] = []
     opener = pdfplumber.open   # a PDF is read as bytes

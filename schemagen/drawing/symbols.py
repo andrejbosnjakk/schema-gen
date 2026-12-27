@@ -494,6 +494,20 @@ def build(item: Item, x: float = 0.0, y: float = 0.0, sides: dict[str, str] | No
     return Symbol(id=item["id"], kind=item["symbol"], model=item["model"], x=x, y=y, w=_r(w), h=_r(h), anchors=B.anchors, prims=B.prims), B.texts
 
 
+def fan_clear(anchors: list[Any], fan: dict[str, list[str]]) -> bool:
+    """Whether the wires sharing a pin can be fanned out below it, a grid step each, without a fan reaching another terminal of the part: a bar drawn over
+    the next terminal would show the two joined (D134)."""
+    at = {a["id"]: a for a in anchors}
+    return not any(b["id"] != ref and b["x"] == at[ref]["x"] and at[ref]["y"] < b["y"] <= at[ref]["y"] + 5.0 * (len(ks) - 1) + 0.1
+                   for ref, ks in fan.items() if ref in at for b in anchors)
+
+
+def boxed(item: Any, multi: dict[str, list[str]]) -> Any:
+    """The item as a plain box with a row for each wire of a shared pin (`multi`: pin ref -> keys of its wires)."""
+    rows = lambda p: [dict(p, anchor=k) for k in multi[p["anchor"]]] if p["anchor"] in multi else [p]  # noqa: E731
+    return dict(item, symbol="block", blocks=[dict(b, pins=[q for p in b["pins"] for q in rows(p)]) for b in item["blocks"]])
+
+
 def size(item: Item, sides: dict[str, str] | None = None) -> tuple[float, float]:
     """(w, h) of the symbol build() draws."""
     s, _ = build(item, 0.0, 0.0, sides)

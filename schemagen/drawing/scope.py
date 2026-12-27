@@ -192,6 +192,12 @@ def scene(st: Any, scope: str | Scope) -> Scene:
             on = net.at[net.node(j, 3 - e)]
             f["drawing"] = (key.get(f["drawing"], "") or next((conds[k].owner for k, _ in on if k != j and conds[k].owner not in ("", power)), "")
                             or (UNASSIGNED if any(not conds[k].owner for k, _ in on) else ""))     # a wire of no sub-system is drawn with the unassigned
+    elif sc["kind"] == "subsystem":     # the same without a component list: the drawing of the sub-system most wires of the far end belong to
+        bw = by_wires(st)
+        key = {c.id: bw.get(c.raw, "") if c.kind not in ("splice", "harness") else "" for c in st.m.components}
+        for (j, e), f in zip(flags.items(), fl0):
+            on = [(k, i) for k, i in net.at[net.node(j, 3 - e)] if k != j]     # a splice or a harness pin: where its other wires go
+            f["drawing"] = key.get(f["drawing"], "") or next((d for k, i in on if (d := bw.get(conds[k].end(3 - i).device, "")) and d != power), "")
     fl = _collapse(st, flags, fl0, {j: net.node(j, e) for j, e in flags.items()}, in_scope)
     if sc["kind"] == "subsystem" and any(c.key for c in st.m.components):
         wid = {c.id: c.wire_id for c in conds}
@@ -200,6 +206,9 @@ def scene(st: Any, scope: str | Scope) -> Scene:
             if w: x["wire_id"] = w  # type: ignore[typeddict-unknown-key,misc]  # the printed Wire ID, for the manual's tables
         for f in fl:
             if f.get("covers"): f["drawing"] = key.get(f["drawing"], f["drawing"] if f["drawing"] in {k for c in st.m.components for k in (c.key, *c.power)} else "")
+    elif sc["kind"] == "subsystem":
+        for f in fl:
+            if f.get("covers"): f["drawing"] = key.get(f["drawing"], "")
     return Scene(version=VERSION, scope=sc, title=_title(st, sc, S, to), project=st.cfg.root.name,
                  items=sorted(items, key=lambda x: (x["column"], _natural(x["code"]))),
                  wires=sorted(wires, key=lambda w: _natural(w["id"])), flags=sorted(fl, key=lambda f: _natural(f["id"])))
