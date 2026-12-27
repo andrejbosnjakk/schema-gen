@@ -5,6 +5,7 @@
 - Every export of a 500-wire sheet, its check included, takes less than 30 s on two cores (D138). The manual took about four and a half minutes, the overview's check one more.
 - Fixed the overview of a big sheet: wires were drawn on top of each other, and the check did not look for that there. It has none now, and the check looks.
 - Every wire of a big overview has its label.
+- A click on a group of simulation problems always zooms to it; about one time in ten it did not. The same for "Fit to screen".
 - Power sheets: wires of a battery or contactor no longer run back through the part or cross the row they leave from.
 
 ## Unreleased (branch dev/1.4): drawings you can rely on

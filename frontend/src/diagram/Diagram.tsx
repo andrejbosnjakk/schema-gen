@@ -1,7 +1,7 @@
 // The block diagram: every component a card, wires bundled per component pair, zones as soft regions.
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { EdgeLabelRenderer, Handle, Position, ReactFlow, ReactFlowProvider, useNodesState, useReactFlow, useStore,
-  type EdgeProps, type Node as RFNode, type Edge as RFEdge, type NodeProps, type NodeChange } from "@xyflow/react";
+  type EdgeProps, type Node as RFNode, type Edge as RFEdge, type NodeProps, type NodeChange, getViewportForBounds } from "@xyflow/react";
 import "@xyflow/react/dist/base.css";
 import { KindIcon } from "../theme/icons";
 import { act, post } from "../api";
@@ -68,6 +68,11 @@ interface Props { colourBy: ColourBy; mark: string[] | null; ws: Workspace; focu
 function Flow({ colourBy, mark, ws, focus, selWire, picked, onPick, onCard, onWire, onLink, onClear, overlay, picking }: Props) {
   const rf = useReactFlow();
   const host = useRef<HTMLDivElement>(null);
+  // not rf.fitView: it waits for the next change of the cards, and the zoom was lost about one time in ten
+  const zoomTo = (ids: string[], padding: typeof FIT | number, maxZoom: number) => {
+    const el = host.current;
+    if (el) rf.setViewport(getViewportForBounds(rf.getNodesBounds(ids), el.clientWidth, el.clientHeight, 0.05, maxZoom, padding), { duration: 450 });
+  };
   const theme = useTheme();
   const comp = useMemo(() => new Map(ws.components.map((n) => [n.id, n])), [ws]);
   const view = useRef({ w: Math.max(480, innerWidth - 300), h: Math.max(240, innerHeight - 48 - Math.min(0.26 * innerHeight, 200)) });  // the canvas as first shown: steers the packing
@@ -163,7 +168,7 @@ function Flow({ colourBy, mark, ws, focus, selWire, picked, onPick, onCard, onWi
     if (!focus) return;
     const ids = focus.ids.filter((id) => comp.has(id));
     if (!ids.length) return;
-    rf.fitView({ nodes: ids.map((id) => ({ id })), duration: 450, padding: 0.5, maxZoom: 1.1 });
+    zoomTo(ids, 0.5, 1.1);
     setPulse(new Set(ids));
     const t = setTimeout(() => setPulse(new Set()), 1700);
     return () => clearTimeout(t);
@@ -220,7 +225,7 @@ function Flow({ colourBy, mark, ws, focus, selWire, picked, onPick, onCard, onWi
       <div className="zoom-controls" role="group" aria-label="Zoom">
         <button className="btn btn-ghost btn-icon" onClick={() => rf.zoomIn({ duration: 200 })} aria-label="Zoom in" title="Zoom in"><Glyph name="plus" /></button>
         <button className="btn btn-ghost btn-icon" onClick={() => rf.zoomOut({ duration: 200 })} aria-label="Zoom out" title="Zoom out"><Glyph name="minus" /></button>
-        <button className="btn btn-ghost btn-icon" data-tour="fit" onClick={() => { rf.fitView({ duration: 450, padding: FIT }); act("zoom"); }} aria-label="Fit to screen" title="Fit to screen"><Glyph name="fit" /></button>
+        <button className="btn btn-ghost btn-icon" data-tour="fit" onClick={() => { zoomTo(rf.getNodes().map((n) => n.id), FIT, 2); act("zoom"); }} aria-label="Fit to screen" title="Fit to screen"><Glyph name="fit" /></button>
       </div>
     </div>);
 }
