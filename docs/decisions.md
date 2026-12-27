@@ -1066,7 +1066,7 @@ may show again next launch. Replay from the help menu works at any time and reco
 - Target: at most 30 s at the 95th percentile for each export of a 500-wire sheet, checked, on two cores. `benchmarks/exports.py` measures it on fictional sheets, with and
   without a component list. It was up to four and a half minutes, and another minute for the overview's check.
 - The overview's search is C (`drawing/_route.c`, `setup.py`), with the same search in Python beside it (`SCHEMAGEN_PURE=1`): both find the same path, a test compares
-  them. Without a C compiler the install goes on, slowly; the installer refuses to be built without it. The wheel is per platform for this reason.
+  them. Without a C compiler the install goes on, slowly; the installer refuses to be built without it. The wheel is per platform for this reason (one for every Python from 3.10).
 - A page of more than 150 wires starts with more room between its parts. Before, the router gave up on finding a free way for some wires and drew them on top of others.
 - A chapter is cut into sheets once: the second pass, which only fills in sheet numbers, keeps the cut (and cuts again if a sheet no longer fits). How much fits on a power
   sheet is searched for, not counted down one wire at a time, and a trial sheet is measured without its labels.
