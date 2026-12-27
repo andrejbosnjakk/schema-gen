@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased (branch dev/1.5-speed): exports in half a minute
+## 1.5.0 (not released yet): drawings you can rely on, in half a minute
+
+Exports in half a minute:
 
 - Every export of a 500-wire sheet, its check included, takes less than 30 s on two cores (D138). The manual took about four and a half minutes, the overview's check one more.
 - Fixed the overview of a big sheet: wires were drawn on top of each other, and the check did not look for that there. It has none now, and the check looks.
@@ -8,7 +10,7 @@
 - A click on a group of simulation problems always zooms to it; about one time in ten it did not. The same for "Fit to screen".
 - Power sheets: wires of a battery or contactor no longer run back through the part or cross the row they leave from.
 
-## Unreleased (branch dev/1.4): drawings you can rely on
+Drawings you can rely on (branch dev/1.4, never released on its own):
 
 - Fixed a wrong picture: a switch, relay or battery terminal with several wires was drawn over the terminal below it, as if the two were joined (D134).
 - Fixed a crash that lost the whole manual ("a wire has no route"). A page or chapter that cannot be drawn now says so in the book, and the rest is written.

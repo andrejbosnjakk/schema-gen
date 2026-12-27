@@ -3,13 +3,11 @@
 What is open. Released work is in `CHANGELOG.md`, reasons are in `docs/decisions.md`, the plans up to 1.1 are in
 `docs/history/roadmap-to-1.1.md`.
 
-## Now: 1.4.0
+## Now: 1.5.0
 
-Drawings you can rely on (D134 to D137), on branch `dev/1.4`. Open before the release: use on a real project by the owner, the Windows build with the PDF reader.
+Drawings you can rely on (D134 to D137) and exports in half a minute (D138), on `main`. Open before the release: use on a real project by the owner.
 
-## Next: 1.5, speed
-
-Exports in half a minute (D138), on branch `dev/1.5-speed`. Open before the release: the Windows installer with the compiled search and the second process.
+## Next
 
 - Draw again only what a refresh changed
 
