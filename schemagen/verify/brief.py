@@ -77,7 +77,7 @@ def _texts(d: Brief, sh: Any) -> dict[int, list[str]]:
         chain = [r]
         while not TEXT.match(s := " ".join(q.s for q in chain)) or _goes_on(s):
             nxt = next((q for q in free if id(q) not in used and q not in chain and 0 <= q.top - chain[-1].bot < 1.6 and (abs(q.x0 - r.x0) < 0.3 or abs(q.x1 - r.x1) < 0.3)), None)
-            if nxt is None: break
+            if nxt is None or TEXT.match(s) and not s.endswith((",", " via", "+")) and not nxt.s.startswith(("(", "via ", "+", "wires")): break      # the words of another line
             chain.append(nxt)
         whole.append((chain, s)); used |= {id(q) for q in chain}
     from .parse import _leader, _wire_led, _wire_under
@@ -139,7 +139,7 @@ def _lines(d: Brief, groups: Groups, must: set[int], own: set[str]) -> None:
             elif b == "-": of = [(on, at) for on, at in groups if set(at) == {a}]
             else: of = [(on, at) for on, at in groups if a in at and b in at]
             if not of: d.add("ends", f"the line '{what}' joins {a} and {b}, which no wire does", sh.n); continue
-            only = [(on, at) for on, at in of if len(at) == 2 or b in ("ground", "CAN", "-")]     # wired to each other and to nothing else: the line has all of these
+            only = [(on, at) for on, at in of if on & must and (len(at) == 2 or b in ("ground", "CAN", "-"))]     # wired to each other and to nothing else: the line has all of these
             sides = ([side(at, a) for _, at in of], [side(at, b) for _, at in of])
             full = [set().union(*s) for s in sides if any(s)]
             least = [set().union(*(side(at, p) for _, at in only)) if only else set() for p in (a, b)][:len(full)]
@@ -163,7 +163,7 @@ def _lines(d: Brief, groups: Groups, must: set[int], own: set[str]) -> None:
                 d.add("label", f"the line between {a} and {b} says {m['cls']}, the wires are {', '.join(sorted({cls(i) for i in wires}))}", sh.n)
             through = {t[0] for on, _ in of for i in on for t in (ex.conds[i].a, ex.conds[i].b) if ex.kind.get(t[0]) == "harness"}
             if wrong := set((m["via"] or "").split(", ")) - {""} - through: d.add("label", f"the line between {a} and {b} goes through {', '.join(sorted(wrong))}, its wires do not", sh.n)
-            if b not in ("ground", "CAN", "-") and only and len(of) == len(only) and not m["via"] and through: d.add("label", f"the line between {a} and {b} does not say that it goes through {', '.join(sorted(through))}", sh.n)
+            if b not in ("ground", "CAN", "-") and only and len([1 for _, at in of if len(at) == 2]) == len(of) and not m["via"] and through: d.add("label", f"the line between {a} and {b} does not say that it goes through {', '.join(sorted(through))}", sh.n)
         inked.lines(d, sh)
         for f in legible.findings(sh): d.add(f.pop("kind"), f.pop("msg"), sh.n)
     for on, at in groups:              # is every connection there?

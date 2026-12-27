@@ -102,3 +102,18 @@ def test_what_is_made_wrong_is_found(world, tmp_path, what):
     seed(g)
     got, fs = kinds(world, g, tmp_path)
     assert kind in got, (got, fs[:3])
+
+
+def test_a_jumper_and_two_long_buses(tmp_path):
+    """What the first real sheet had and the examples do not: a jumper between two pins of a part, a ground wire beside it, a part on two CAN buses, many parts on one bus."""  # noqa: E501
+    from test_shared_terminals import project
+
+    from schemagen.app import checked
+    from schemagen.app import diagrams as D
+    ecu = [("Fuel", "Fuel computer", "J1 / 8", "Ground bus", "Stud"), ("Fuel", "Fuel computer", "J1 / 1", "Fuel computer", "J1 / 17")]
+    bus = [("Data", f"Remote sensor unit number {i} with a long name", f"J1 / {p}", f"CAN{b} {s} splice", "") for b in (1, 2) for i in range(1, 12) for p, s in ((2 * b, "H"), (2 * b + 1, "L"))]  # noqa: E501
+    st = project(tmp_path / "p", ecu + bus)
+    _, failed, v = checked.run(st, tmp_path / "out", lambda to: D.export_manual(st, to))
+    assert not failed and v["ok"] is True, v["problems"][:4]
+    _, cons, _ = summary.connections(st, "Fuel")
+    assert len(cons) == 2 and "open:another pin of the same part" in {x["b"] for x in cons}

@@ -82,7 +82,7 @@ def connections(st: Any, key: str) -> tuple[dict[str, Any], list[Elem], dict[str
         bars = [p for p in parts if ctx.comp.get(p) and ctx.comp[p].kind == "bus"]
         here = {p: js for p, js in parts.items() if p in shown and p not in bars}
         far = lambda j, e: {net.hcode[conds[k].end(3 - f).device] for r in net.runs(j, e) for k, f in r if net.role(conds[k].end(3 - f).device) == "harness"}  # noqa: E731
-        if any(symbol(st, ctx.comp[b]) == "ground" for b in bars) or not bars and all(conds[j].kind == "GND" for j in on) and len(parts) < 2:
+        if any(symbol(st, ctx.comp[b]) == "ground" for b in bars):
             for p, js in here.items():
                 if p in mine or any(conds[j].id in ids for j, _ in js): add(p, "ground", js, {v for j, e in js for v in far(j, e)})
         elif bars:
@@ -260,7 +260,9 @@ class Chapter:
             for e in "ab":
                 p = x[e]
                 at = sorted((c for c in x["at"].get(p, ()) if c), key=_natural) if p in self.parts else []
-                while len(at) > 1 and len(", ".join(at)) > 34: at = [*at[:-2], "..."] if at[-1] == "..." else [*at[:-1], "..."]
+                full = len(at)
+                while len(at) > 1 and len(", ".join(at)) > 34: at.pop()
+                if len(at) < full: at[-1] += f" and {full - len(at)} more"
                 pins[p].append(dict(n="", name=", ".join(at), type="", anchor=f"pin:{p}/{k}", spare=False))
             can, power = x["cls"] == {"CAN"}, not x["cls"] & {"CAN", "signal"}
             wires.append(dict(id=f"c{k}", model="", label=words(x), gauge="", colour="", hex="#0060c0" if can else "#c00000" if power else "#000000", cls="CAN" if can else "power",  # noqa: E501
@@ -328,7 +330,9 @@ class Chapter:
             hub = next(iter(sorted((p for p in all_ if all(p in c for c in cons)), key=lambda p: (p == "ground", p not in self.parts or self.parts[p].id not in self.mine, _natural(p)))), "")  # noqa: E501
             rest = [self.name(p) for p in sorted(all_ - {hub}, key=_natural)]
             text = f"Sheet {min(on[c] for c in cons)[0]}: {self.name(hub) if hub else ''} - "
-            while rest and text_w(text + ", ".join(rest)) > areas("A3")["area"][2] - 30: rest = [*rest[:-2], "..."] if rest[-1] == "..." else [*rest[:-1], "..."]
+            full = len(rest)
+            while rest and text_w(text + ", ".join(rest) + f" and {full - len(rest)} more") > areas("A3")["area"][2] - 30: rest.pop()
+            if len(rest) < full: rest[-1] += f" and {full - len(rest)} more"
             out.append((text + ", ".join(rest), by[cons]))
         return out
 
