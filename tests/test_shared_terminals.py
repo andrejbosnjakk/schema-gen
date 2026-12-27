@@ -85,3 +85,13 @@ def test_a_page_has_no_part_without_a_wire_and_reads_splices_with_named_pins(tmp
     assert all(s["anchors"] for sh in g["sheets"] for s in sh["symbols"]) and not any(s["kind"] == "harness" for s in can["symbols"])
     _, _, v = checked.run(st, tmp_path / "out", lambda to: D.export_overview(st, to))
     assert v["ok"] is True, v
+
+
+def test_two_wires_on_a_contact_of_a_part_with_a_coil_are_read_as_that_part(tmp_path):
+    """The contactor's name stands under its coil, far from the terminal the wires share: the check took the terminal for a node of nothing (D139)."""
+    k = "Main battery contactor"
+    st = project(tmp_path / "p", [("Power", "Battery breaker", "load stud", k, "LINE"), ("Power", k, "LINE", "Inline fuse 5 A (contactor coil feed)", "LINE"),
+                                  ("Power", "Inline fuse 5 A (contactor coil feed)", "LOAD", "Master switch", "pin 2"), ("Power", k, "LOAD", "Main bus bar", "Stud"),
+                                  ("Power", "Master switch", "pin 1", k, "coil +"), ("Power", k, "coil -", "Ground bus", "Stud")])
+    _, failed, v = checked.run(st, tmp_path / "out", lambda to: D.export_all(st, to))
+    assert not failed and v["ok"] is True, v["problems"][:4]

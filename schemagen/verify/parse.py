@@ -429,7 +429,7 @@ def _ends(page: Sheet, free: list[Run], flags: list[FlagObs], uf: _UF, wend: dic
             if nid not in net_dots and _ground_mark(page, p):     # the only wire on a ground: no dot, the mark hangs from its end
                 net_dots[nid] = [p]
             if nid in net_dots:
-                ends.append(_node(p, nid, net_dots[nid], cand_at, called, free_at, [pt for ln in of_net.get(nid, ()) for pt in ln], out_at))
+                ends.append(_node(p, nid, net_dots[nid], cand_at, called, free_at, [pt for ln in of_net.get(nid, ()) for pt in ln], out_at, tip_at, page))
             else:
                 ends.append(_pin(p, q, nid, of_net.get(nid, []), free_at, out_at, cand_at, conns, tip_at, page) if touch(p) else End("pin", p, "?", net=nid))   # an end on nothing is a pin of nothing
         obs[j].ends = sorted(obs[j].ends + ends, key=lambda x: (x.p[0], x.p[1]))
@@ -444,7 +444,7 @@ def _ground_mark(page: Sheet, p: Pt) -> bool:
 def _which(w: Any, p: Pt) -> int: return 0 if _eq(w.pts[0], p) else 1
 
 
-def _node(p: Pt, nid: Any, dots: list[Pt], cand: Index, called: set[str], free: Index, tips: list[Pt], outs: Index) -> End:
+def _node(p: Pt, nid: Any, dots: list[Pt], cand: Index, called: set[str], free: Index, tips: list[Pt], outs: Index, circles: Index, page: Sheet) -> End:
     """A splice, bus or ground, or a pin that several wires share (they meet at dots): the component whose name stands nearest the net's dots, and what is
     printed right beside a dot (a pin name)."""
     best, bd = None, 1e9
@@ -457,8 +457,8 @@ def _node(p: Pt, nid: Any, dots: list[Pt], cand: Index, called: set[str], free: 
     if best is None or bd > 14:      # a pin of a large box: the lines of the net end on its edge, its name stands under it
         box = next((o for o in outs.by(tips, 0.5) if any(_dist_edge(t, o.pts) <= 0.35 for t in tips)), None)
         under = [(r.top, c) for r, c in cand.near(box.x0 - 6, box.y1, box.x1 + 6, box.y1 + 12) if abs(r.cx - (box.x0 + box.x1) / 2) < 6 and 0 <= r.top - box.y1 < 12] if box else []
-        if not under: return End("node", p, "?", net=nid, toks=toks)
-        best = min(under)[1]
+        best = min(under)[1] if under else next((c for t in tips if any(_eq(q, t) for q in circles.near(*t, *t)) and (c := _by_contact(t, page, cand))), "")
+        if not best: return End("node", p, "?", net=nid, toks=toks)
     return End("node", p, best, net=nid, toks=toks)
 
 
@@ -470,6 +470,12 @@ def _by_coil(tip: Pt, page: Sheet, cand: Index) -> str:
         under = [(r.top - bot, c) for r, c in cand.near(x - 25, bot, x + 25, bot + 14) if r.x0 - 25 <= x <= r.x1 + 25 and 0 <= r.top - bot <= 14]
         if under: return min(under)[1]
     return ""
+
+
+def _by_contact(tip: Pt, page: Sheet, cand: Index) -> str:
+    """The part a contact with several wires on its terminal belongs to, as `_pin` finds it for one wire: by its coil, else the nearest name under it."""
+    near = [(math.hypot(max(r.x0 - tip[0], 0, tip[0] - r.x1), max(r.top - tip[1], 0, tip[1] - r.bot)), c) for r, c in cand.near(*tip, *tip, 45)]
+    return _by_coil(tip, page, cand) or min([x for x in near if x[0] <= 45], default=(0, ""))[1]
 
 
 def _pin(p: Pt, q: Pt, nid: Any, lines: list[tuple[Pt, Pt]], free: Index, outs: Index, cand: Index, conns: dict[str, set[str]], tips: Index, page: Sheet) -> End:

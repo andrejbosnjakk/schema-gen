@@ -1085,3 +1085,4 @@ may show again next launch. Replay from the help menu works at any time and reco
 - Such a page, and no other, draws its flags in up to four lines at 20 mm, or six at 30 mm. The names stay whole; the drawing may need one sheet more.
 - The verifier read the second line of a stacked label in mm² (`Q78` over `25 mm² BK`) as a label of its own (since D138). A line is a whole label only when it starts with a label
   of the wire list.
+- Two wires on a contact of a part with a coil are read as that part, by the rule used for one wire: its name stands under the coil, too far away for the rule for nodes.
