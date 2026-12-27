@@ -12,10 +12,10 @@ were written, so an early one may have been changed by a later one. Find the sub
 | Readable sheet, component list | D36 D123 D124 D131 D136 D137 |
 | Rules and checks | D9 D11 D12 D13 D32 D33 D35 D40 D97 D98 D99 |
 | Sub-systems, owners, zones, Wire IDs | D120 D121 D122 D125 D126 D128 D129 D130 |
-| Drawing engine | D106 D108 D109 D110 D111 D112 D114 D115 D116 D119 D132 D134 D138 |
+| Drawing engine | D106 D108 D109 D110 D111 D112 D114 D115 D116 D119 D132 D134 D138 D139 |
 | What a drawing or manual shows | D113 D117 D120 D125 D126 D127 D130 |
 | Contacts of switches and relays | D132 |
-| The verifier (`check-drawings`) | D110 D133 D135 D138 |
+| The verifier (`check-drawings`) | D110 D133 D135 D138 D139 |
 | Simulation | D14 D15 D16 D18 D19 D29 D44 D45 D48 D75 D84 D86 D96 |
 | App: screens and behaviour | D42 D49 D50 D51 D53 D55 to D58 D76 to D80 D82 D87 D88 D95 D105 D131 |
 | App: server, errors, session | D22 D24 D46 D47 D100 D104 |
@@ -1079,3 +1079,10 @@ may show again next launch. Replay from the help menu works at any time and reco
   all still caught.
 - On a power sheet the highest terminal of a part goes on along its row, so the others turn down without crossing it, and a wire that leaves by the terminal facing the bus does not
   run back through the part.
+
+## D139. A strip's flags get more lines when two long names do not fit the sheet
+- Found on the first real sheet of 500 wires: on a strip (a bus, a splice) two flags of 105 mm or more facing each other ran up to 15 mm off the paper. It was so in 1.3.0 too.
+- Such a page, and no other, draws its flags in up to four lines at 20 mm, or six at 30 mm. The names stay whole; the drawing may need one sheet more.
+- The verifier read the second line of a stacked label in mm² (`Q78` over `25 mm² BK`) as a label of its own (since D138). A line is a whole label only when it starts with a label
+  of the wire list.
+- Two wires on a contact of a part with a coil are read as that part, by the rule used for one wire: its name stands under the coil, too far away for the rule for nodes.

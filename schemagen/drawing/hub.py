@@ -20,6 +20,9 @@ Elem = dict[str, Any]
 BARS = ("splice", "bus", "ground")
 HUB_MIN = 12        # legs at a bar in scope from which it is drawn as a strip however small the drawing
 FLAT = 5.0          # height of a flat flag: one line
+HIGH = (FLAT, S.FLAG_H, 2 * S.FLAG_H, 3 * S.FLAG_H)      # the flags of a page have one line, two, or up to four or six when fewer do not fit the width (`tall`: 0 to 3)  # noqa: E501
+GAP = (GRID, GRID, 3 * GRID, 5 * GRID)     # between two units: flags of four lines reach past them
+LEAD = (0.0, 0.0, GRID, 2 * GRID)          # and above the first
 ZONE = 3.0          # room beside a symbol for the wire text, besides the text's own width
 LAST = 4            # a last page holds at least this many wires (when the drawing has them)
 
@@ -86,13 +89,13 @@ def _bar(sc: Elem, key: str, u: Elem) -> Elem:
     return dict(it, id=f"node:{key}", model=u["rows"][0]["e"]["model"], symbol="splice", kind="splice", code=head, name="", attrs={})
 
 
-def _taps(key: str, it: Elem, rows: list[Elem], tall: bool) -> list[dict[str, Any]]:
+def _taps(key: str, it: Elem, rows: list[Elem], tall: int) -> list[dict[str, Any]]:
     """The taps of one chunk of a bar, alternately left and right, in the order of the rows (10 mm apart when the flags have two lines); a bus names the stud a wire is on."""  # noqa: E501
-    return [dict(id=f"{r['at']}#{r['cid']}", model=r["at"], side="LR"[i % 2], pitch=S.FLAG_H if tall else FLAT,
+    return [dict(id=f"{r['at']}#{r['cid']}", model=r["at"], side="LR"[i % 2], pitch=HIGH[tall],
                  text=next((p["n"] for b in it["blocks"] for p in b["pins"] if p["anchor"] == r["at"]), "") if key == it["id"] and it["symbol"] == "bus" else "") for i, r in enumerate(rows)]  # noqa: E501
 
 
-def _block(it: Elem, rows: list[Elem], tall: bool) -> tuple[Elem, dict[str, str], dict[tuple[str, str], str]]:
+def _block(it: Elem, rows: list[Elem], tall: int) -> tuple[Elem, dict[str, str], dict[tuple[str, str], str]]:
     """The part with the pins these rows use (and the spare ones between them), a row per conductor where a pin carries several: the item to draw, the sides to
     draw the anchors on (tall: alternately left and right, so two-line flags do not meet) and the anchor id of every (pin ref, conductor)."""
     used = Counter(r["at"] for r in rows)
@@ -108,10 +111,11 @@ def _block(it: Elem, rows: list[Elem], tall: bool) -> tuple[Elem, dict[str, str]
         if pins: blocks.append(dict(b, pins=pins))
     item = dict(it, blocks=blocks, role="in_scope", symbol="block" if it["symbol"] in ("breaker", "fuse", "switch", "relay", "terminator", "battery", "dcdc") else it["symbol"],  # noqa: E501
                 partial=it["partial"] or sum(len(b["pins"]) for b in blocks) < sum(len(b["pins"]) for b in it["blocks"]))     # a part with terminals on two sides is drawn as a box, its terminals in a column  # noqa: E501
+    if tall > 1: item["rows"] = tall          # its terminals 10 or 15 mm apart, those of a side 20 or 30
     return item, ({t: "LR"[i % 2] for i, t in enumerate(tid[(r["at"], r["cid"])] for r in rows)} if tall and it["symbol"] != "harness" else {}), tid
 
 
-def _chunk(sc: Elem, key: str, u: Elem, rows: list[Elem], tall: bool, x: float, y: float) -> tuple[Any, list[Any], dict[int, Any]]:
+def _chunk(sc: Elem, key: str, u: Elem, rows: list[Elem], tall: int, x: float, y: float) -> tuple[Any, list[Any], dict[int, Any]]:
     """The symbol of a unit holding these rows at (x, y), its texts, and for every row (by position) the anchor its stub starts at."""
     if u["kind"] == "bar":
         taps = _taps(key, u["item"], rows, tall)
@@ -136,19 +140,35 @@ def _text(sc: Elem, r: Elem, where: I.Where, own_id: str, sheet: int) -> str:
     return "→ " + words(sc, r["other"]) + I.suffix(it["code"], where(it["code"], r["cid"], r["other"]))
 
 
-def _layout(sc: Elem, units: dict[str, Elem], cur: list[tuple[str, Elem]], flatw: dict[tuple[str, str, str], float], zone: float, aw: float) -> tuple[bool, float]:
-    """(tall, height of the strip) of a page holding these rows: flat one-line flags when they fit the width of the sheet, else two-line flags at a 10 mm pitch."""
+def _zone(rows: list[Elem]) -> float: return ceil_to(max([text_w(label_text(r["e"]), SIZE) for r in rows] + [0.0]) + ZONE)
+
+
+def _narrow(tall: int) -> int: return 2 * tall if tall > 1 else 0        # the most lines a flag may have
+
+
+def _side(a: Any) -> str: return a["side"] if a["side"] in "LR" else "R"
+
+
+def _layout(sc: Elem, units: dict[str, Elem], cur: list[tuple[str, Elem]], flatw: dict[Any, float], zone: float, aw: float) -> tuple[int, float]:
+    """(tall, height of the strip) of a page holding these rows: flat one-line flags when they fit the width of the sheet, else two-line flags at a 10 mm pitch, else
+    flags of up to four lines at 20 mm, or six at 30. flatw: the width of a row's flag in one line, and under (..., tall) in more."""
     ch: dict[str, list[Elem]] = defaultdict(list)
     for k, r in cur: ch[k].append(r)
-    for tall in (False, True):
-        sy = [_chunk(sc, k, units[k], rs, tall, 0.0, 0.0)[0] for k, rs in ch.items()]
+    for tall in range(4):
+        made = [(k, rs, *_chunk(sc, k, units[k], rs, tall, 0.0, 0.0)) for k, rs in ch.items()]
+        sy = [m[2] for m in made]
+        if tall:
+            side = {s: max([flatw[(k, r["cid"], r["at"], tall)] for k, rs, _, _, anc in made for i, r in enumerate(rs) if _side(anc[i]) == s] + [0.0]) for s in "LR"}
+            z = _zone([r for _, r in cur])
+            if tall == 3 or (z + side["L"] if side["L"] else 0.0) + max(y["w"] for y in sy) + z + side["R"] <= aw: break
+            continue
         right = max(flatw[(k, r["cid"], r["at"])] for k, r in cur)
         both = any(units[k]["kind"] == "bar" or units[k]["item"]["symbol"] == "harness" for k in ch)     # a bar or a harness connector has stubs on both sides, a box only on its right  # noqa: E501
-        if tall or (2 if both else 1) * (zone + right) + max(y["w"] for y in sy) <= aw: break
-    return tall, sum(y["h"] + GRID for y in sy)
+        if (2 if both else 1) * (zone + right) + max(y["w"] for y in sy) <= aw: break
+    return tall, sum(y["h"] + GAP[tall] for y in sy) + LEAD[tall]
 
 
-def _plan(sc: Elem, units: dict[str, Elem], size: str, flatw: dict[tuple[str, str, str], float], zone: float) -> list[tuple[list[tuple[str, Elem]], bool]]:
+def _plan(sc: Elem, units: dict[str, Elem], size: str, flatw: dict[Any, float], zone: float) -> list[tuple[list[tuple[str, Elem]], int]]:
     """The rows in order cut into pages (rows, tall): each page is filled to the foot of the area (the wire table follows the strips, so no room is kept for it);
     a last page left with only a few rows takes some from the one before, so that no sheet carries a lone wire. The rows of one harness pin (both halves) stay
     on one page: a half drawn without its wire would be a terminal that leads nowhere."""
@@ -171,13 +191,14 @@ def pages(sc: Elem, size: str, where: I.Where) -> list[Elem]:
     own_id = sc["scope"]["text"].partition(":")[2]
     units = _split(sc, False)
     rows = [r for u in units.values() for r in u["rows"]]
-    zone = ceil_to(max([text_w(label_text(r["e"]), SIZE) for r in rows] + [0.0]) + ZONE)
+    zone = _zone(rows)
     if any(u["item"]["symbol"] == "harness" and u["kind"] == "block" for u in units.values()):        # a harness box needs one-line flags everywhere
         top = max(S.flag("", "", "off_sheet", _text(sc, r, where, own_id, 44), "", None, h=FLAT)["w"] for r in rows)
         if 2 * (zone + top) + max(_chunk(sc, k, u, u["rows"], False, 0.0, 0.0)[0]["w"] for k, u in units.items()) > aw:
             units = _split(sc, True)                   # they do not fit both sides: a bar per pin instead
             rows = [r for u in units.values() for r in u["rows"]]
     flatw = {(k, r["cid"], r["at"]): S.flag("", "", "off_sheet", _text(sc, r, where, own_id, 44), "", None, h=FLAT)["w"] for k, u in units.items() for r in u["rows"]}  # noqa: E501
+    flatw |= {(k, r["cid"], r["at"], t): S.flag("", "", "off_sheet", _text(sc, r, where, own_id, 44), "", None, h=HIGH[t], narrow=_narrow(t))["w"] for t in (1, 2, 3) for k, u in units.items() for r in u["rows"]}  # type: ignore[misc]  # noqa: E501
     pgs = _plan(sc, units, size, flatw, zone)
     where_row = {(k, r["cid"], r["at"]): n for n, (pg, _) in enumerate(pgs, 1) for k, r in pg}
     out = []
@@ -202,20 +223,20 @@ def pages(sc: Elem, size: str, where: I.Where) -> list[Elem]:
 def place(page: Elem, size: str, reserve: float = 0.0) -> Elem:
     """Draws a strip page: the units stacked at the top of the area, a stub and a flat flag (two lines when `tall`) per row; flags stand in a column on each side."""
     ax, ay, aw, ah = areas(size)["area"]
-    tall, h = page["tall"], (S.FLAG_H if page["tall"] else FLAT)
+    tall, h, narrow = page["tall"], HIGH[page["tall"]], _narrow(page["tall"])
     flags_by = {f["tap"]: f for f in page["flags"]}
-    fl = {t: S.flag("", f["model"], "off_sheet", f["text"], f["target"], None, h=h) for t, f in flags_by.items()}
-    zone = ceil_to(max([text_w(label_text(r["e"]), SIZE) for _, _, rs in page["chunks"] for r in rs] + [0.0]) + ZONE)
+    fl = {t: S.flag("", f["model"], "off_sheet", f["text"], f["target"], None, h=h, narrow=narrow) for t, f in flags_by.items()}
+    zone = _zone([r for _, _, rs in page["chunks"] for r in rs])
     built = []
     for key, u, rs in page["chunks"]:
         sy, _, anc = _chunk(page, key, u, rs, tall, 0.0, 0.0)
-        built.append((key, u, rs, sy["w"], [anc[i]["side"] if anc[i]["side"] in "LR" else "R" for i in range(len(rs))]))
+        built.append((key, u, rs, sy["w"], [_side(anc[i]) for i in range(len(rs))]))
     wide = max([b[3] for b in built] + [0.0])
     side_w = {s: max([fl[(k, r["cid"], r["at"])]["w"] for k, _, rs, _, sd in built for r, q in zip(rs, sd) if q == s] + [0.0]) for s in "LR"}
     left = (zone + side_w["L"]) if side_w["L"] else 0.0
     x0 = ax + left + max(0.0, (aw - left - wide - zone - side_w["R"]) // 2 // GRID * GRID)
     syms: list[Any] = []; texts: list[Any] = []; flags: list[Any] = []; wires: list[Any] = []
-    y = ay
+    y = ay + LEAD[tall]
     for key, u, rs, w0, sd in built:
         sy, tx, anc = _chunk(page, key, u, rs, tall, x0, y)
         syms.append(sy); texts += tx
@@ -223,12 +244,12 @@ def place(page: Elem, size: str, reserve: float = 0.0) -> Elem:
             a = anc[i]
             f0, w = flags_by[(key, r["cid"], r["at"])], fl[(key, r["cid"], r["at"])]["w"]
             fx = (x0 - zone - w) if s == "L" else x0 + wide + zone
-            flags.append(S.flag(f0["id"], f0["model"], "off_sheet", f0["text"], f0["target"], None, fx, a["y"] - h / 2, "R" if s == "L" else "L", h=h))
+            flags.append(S.flag(f0["id"], f0["model"], "off_sheet", f0["text"], f0["target"], None, fx, a["y"] - h / 2, "R" if s == "L" else "L", h=h, narrow=narrow))  # noqa: E501
             if f0.get("covers"): flags[-1]["covers"] = f0["covers"]
             ex = fx + w if s == "L" else fx
             wid = r["cid"] + ("~" if any(q["model"] == r["e"]["model"] for q in wires) else "")
             wires.append(dict(id=wid, model=r["e"]["model"], label=r["e"]["label"], gauge=r["e"]["gauge"], colour=r["e"]["colour"], hex=r["e"]["hex"], weight=r["e"]["weight"],  # noqa: E501
                               points=[[a["x"], a["y"]], [ex, a["y"]]], a=a["id"], b=f0["id"], pair=r["e"].get("pair", ""), shield=r["e"].get("shield", ""), fault=r["e"].get("fault")))  # noqa: E501
             if not f0.get("covers"): texts.append(S.text(label_text(r["e"]), (ex + 2.5) if s == "L" else (a["x"] + 2.5), a["y"] - 2.5, "left", "wire", model=r["e"]["model"]))   # a summary flag's stub is silent  # noqa: E501
-        y += sy["h"] + GRID
-    return dict(symbols=syms, wires=wires, texts=texts, flags=flags, w=aw, h=y - GRID - ay, bad=0)
+        y += sy["h"] + GAP[tall]
+    return dict(symbols=syms, wires=wires, texts=texts, flags=flags, w=aw, h=y - GAP[tall] - ay, bad=0)

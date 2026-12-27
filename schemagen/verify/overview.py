@@ -16,7 +16,13 @@ from .pdfread import Run, Sheet, read
 NEAR = 2.0     # mm: a label this close to a wire that is not its own reads as belonging to that one too
 
 
-def _stack(runs: list[Run], links: set[str]) -> list[Run]:
+def _whole(s: str, labels: set[str]) -> bool:
+    """A wire's label complete on one line (`L05 22 AWG RD`), not the second line of one (`22 AWG RD`, `25 mm² BK`): it starts with a label of the wire list."""
+    w = split_label(s)
+    return bool(w and w[0] in labels and w[1] and not w[1].startswith("mm²") and COLOUR.match(w[2] or "-"))
+
+
+def _stack(runs: list[Run], links: set[str], labels: set[str]) -> list[Run]:
     """A label that is stacked on two or three lines (`L05` / `22 AWG RD`) is one text: the lines that share an edge, one under the other, join when together they read
     as a label with a gauge and a colour, or as one of `links` (a bus strip has a label and a gauge text, no colour)."""
     out: list[Run] = []
@@ -29,7 +35,7 @@ def _stack(runs: list[Run], links: set[str]) -> list[Run]:
             while len(chain) < 3:
                 nxt = next((b for b in rest if id(b) not in used and b is not last and 0 <= b.top - last.bot < 1.6 and abs(b.em - last.em) < 0.05
                             and (abs(b.x0 - last.x0) < 0.3 or abs(b.x1 - last.x1) < 0.3)), None)
-                if nxt is None or (whole := split_label(nxt.s)) and whole[1] and whole[2] and COLOUR.match(whole[2]): break      # a label on its own, under the name of a part
+                if nxt is None or _whole(nxt.s, labels): break      # a label on its own, under the name of a part
                 chain.append(nxt); last = nxt
                 sl = split_label(" ".join(r.s for r in chain))
                 if sl and sl[2] and COLOUR.match(sl[2]) or " ".join(r.s for r in chain) in links:
@@ -45,7 +51,7 @@ def pages_of(path: Path, ex: X.Expected) -> list[Drawing]:
     """One pseudo drawing per page of the overview PDF, so the per-drawing checks run on each page with that page's selection as its scope."""
     out: list[Drawing] = []
     for k, pg in enumerate(read(path), 1):
-        pg.runs = _stack(pg.runs, {f"{c.label} {c.gauge}" for c in ex.conds if not c.colour})
+        pg.runs = _stack(pg.runs, {f"{c.label} {c.gauge}" for c in ex.conds if not c.colour}, {c.label for c in ex.conds})
         d = Drawing.__new__(Drawing)
         d.path, d.ex, d.name, d.pages = path, ex, f"overview-{k}", [pg]
         ob: SheetObs = parse_sheet(pg, ex.lead, ex.conns)

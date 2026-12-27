@@ -142,7 +142,8 @@ def _block(it: Item, B: _B, sides: dict[str, str]) -> tuple[float, float]:
         for p in b["pins"]:
             nm = p["name"]
             lab = f"{nm} (spare)" if p["spare"] and nm else "spare" if p["spare"] else nm
-            pins.append((p, wrap_all(lab, MAXW - 20, SIZE) or [""]))         # a pin name too long for the box goes on to further rows
+            ls = wrap_all(lab, MAXW - 20, SIZE) or [""]
+            pins.append((p, ls + [""] * (int(it.get("rows", 1)) - len(ls))))         # a pin name too long for the box goes on to further rows
         nw = max((_tw(p["n"]) for p, _ in pins), default=0.0)
         need = max(need, 8 + _tw(b["id"], "name") + (3 + _tw(b["part"]) if b["part"] else 0), 8 + _tw("mates " + b["mate"]) if b["mate"] else 0,
                    *(8 + nw + (2 + _tw(t) if t else 0) for _, lab in pins for t in lab))
@@ -532,16 +533,20 @@ def _plain(text: str) -> str:
 
 
 @lru_cache(maxsize=1 << 14)
-def _cut(meas: str, narrow: bool = False) -> tuple[int, ...]:
-    """How many words go on each line of a flag: the narrowest of TIERS that needs the fewest lines (two, then more); narrow: always the narrowest."""
+def _cut(meas: str, narrow: int = False) -> tuple[int, ...]:
+    """How many words go on each line of a flag: the narrowest of TIERS that needs the fewest lines (two, then more); narrow: always the narrowest;
+    narrow = 4 or 6: the narrowest that needs no more than so many lines (a strip whose flags do not fit the sheet in two)."""
     words = meas.split()
+    if narrow > 1:
+        for w in TIERS:
+            if len(c := wrap_words(words, w)) <= narrow: return tuple(c)
     for k in range(2, len(words) + 1):
         for w in TIERS[:1] if narrow else TIERS:
             if len(c := wrap_words(words, w)) <= k: return tuple(c)
     return (1,) * len(words)
 
 
-def _flag_lines(kind: str, text: str, sheet: int | None = None, drawing: str = "", flat: bool = False, real: bool = True, narrow: bool = False) -> list[str]:
+def _flag_lines(kind: str, text: str, sheet: int | None = None, drawing: str = "", flat: bool = False, real: bool = True, narrow: int = False) -> list[str]:
     """The flag's text in lines: where it leads (`to Battery 14 V, + terminal`, `continues on sheet 2: ...`; a summary flag `+ 8 more wires on X`) and the drawing
     and sheet it can be found on (`(drawing VCU, sheet 3)`; a continuation takes the drawing from `drawing`). A flat flag is one line. Otherwise the lines are
     as narrow as two lines allow (more only when the text needs them: nothing is ever cut off). The breaks are made as if the sheet were `sheet 44`, so the
@@ -563,12 +568,12 @@ def _flag_lines(kind: str, text: str, sheet: int | None = None, drawing: str = "
     return out
 
 
-def flag_h(kind: str, text: str, sheet: int | None = None, drawing: str = "", narrow: bool = False) -> float:
+def flag_h(kind: str, text: str, sheet: int | None = None, drawing: str = "", narrow: int = False) -> float:
     """The height a flag needs: 10 mm for two lines, 20 for three or four, and so on (the wire attaches in the middle, on the grid)."""
     return 10.0 * math.ceil(max(2, len(_flag_lines(kind, text, sheet, drawing, False, False, narrow))) / 2)
 
 
-def flag(id: str, model: str, kind: str, text: str, target: str, sheet: int | None = None, x: float = 0.0, y: float = 0.0, side: str = "L", drawing: str = "", h: float = 0.0, narrow: bool = False) -> Flag:  # noqa: E501
+def flag(id: str, model: str, kind: str, text: str, target: str, sheet: int | None = None, x: float = 0.0, y: float = 0.0, side: str = "L", drawing: str = "", h: float = 0.0, narrow: int = False) -> Flag:  # noqa: E501
     """A flag at (x, y) on the grid, sized to its text. The wire attaches at the middle of its left or right edge (a grid point,
     (x, y + h/2) or (x + w, y + h/2)). off_sheet: a pennant with pointed ends (text = where it leads); continuation: a box with a cell
     for the sheet number (text = the pin it continues to). `sheet` is the continuation's sheet number. `side` is the edge the wire enters.
@@ -581,7 +586,7 @@ def flag(id: str, model: str, kind: str, text: str, target: str, sheet: int | No
     w = ceil_to(max([_tw(t) for t in lines] or [0.0]) + pad)
     f = Flag(id=id, model=model, x=x, y=y, w=max(w, 15.0), h=h, text=text, target=target, sheet=sheet, kind=kind, side=side)  # type: ignore[typeddict-item]
     if drawing: f["drawing"] = drawing
-    if narrow: f["narrow"] = True
+    if narrow: f["narrow"] = narrow
     return f
 
 

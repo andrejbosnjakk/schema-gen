@@ -8,6 +8,7 @@ Exports in half a minute:
 - Fixed the overview of a big sheet: wires were drawn on top of each other, and the check did not look for that there. It has none now, and the check looks.
 - Every wire of a big overview has its label.
 - A click on a group of simulation problems always zooms to it; about one time in ten it did not. The same for "Fit to screen".
+- Drawings of buses and splices with very long names on both sides no longer run off the paper; the flags get more lines (D139).
 - Power sheets: wires of a battery or contactor no longer run back through the part or cross the row they leave from.
 
 Drawings you can rely on (branch dev/1.4, never released on its own):
