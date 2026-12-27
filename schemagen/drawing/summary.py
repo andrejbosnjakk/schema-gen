@@ -2,7 +2,7 @@
 
 boxes     every part of the sub-system, and the parts of others it is wired to with a broken edge and the name of their sub-system. Splices and connectors have no box:
           a line runs from part to part and says which connector it goes through.
-lines     `14 V: L05`, `signal: 6 wires via HPW`: the wires counted where they leave the part. A net of more than two parts is a star around what feeds it; a CAN bus is
+lines     `L05 (14 V)`, `6 wires (signal) via HPW`: the wires counted where they leave the part. Where a splice joins more than two parts the lines are a star around what feeds them; a CAN bus is
           a bar all its parts are on. Ground is a mark at the part with the number of its ground wires.
 sheets    at most FULL boxes; a part wired to very many others (a controller) is on each sheet that needs it."""  # noqa: E501
 from __future__ import annotations
@@ -14,7 +14,7 @@ from typing import Any
 from ..app.workspace import _natural
 from . import overview as O
 from . import symbols as S
-from .scope import scene, symbol
+from .scope import adopted, scene, symbol
 from .style import SIZE, text_w
 
 Elem = dict[str, Any]
@@ -25,7 +25,18 @@ HUB = 7           # a part wired to more others than this is repeated on the she
 FEEDS = {"battery": 0, "dcdc": 1, "breaker": 2, "fuse": 2, "relay": 3, "switch": 4, "controller": 5}
 
 
-def connections(st: Any, key: str) -> tuple[dict[str, Elem], list[Elem], set[str]]:
+def joined(net: Any, i: int) -> set[int]:
+    """The wires that splices and connectors make one with wire i. It stops at every part, so a chain from part to part stays the chain that is wired."""
+    on, todo = {i}, [i]
+    for j in todo:
+        for e in (1, 2):
+            if net.role(net.c[j].end(e).device) in ("splice", "harness"):
+                for k, _ in net.at[net.node(j, e)]:
+                    if k not in on: on.add(k); todo.append(k)
+    return on
+
+
+def connections(st: Any, key: str) -> tuple[dict[str, Any], list[Elem], set[str]]:
     """The parts of the drawing of sub-system `key` ({raw name: component}), its connections [{a, b, wires, cls, via}] (b: a raw name, `can:<bus>` or `ground`)
     and the wires they stand for."""
     ctx, net, conds = st.ctx, st.ctx.net, st.m.conductors
@@ -49,10 +60,11 @@ def connections(st: Any, key: str) -> tuple[dict[str, Elem], list[Elem], set[str
             x["at"][t.device].add(t.connector or (f"pin {t.pin}" if t.pin else ""))
         x["via"] |= via
     for i, cd in enumerate(conds):
-        if cd.id not in ids or net.root(i) in seen: continue
-        seen.add(net.root(i))
-        ends = net.net_ends(i)
-        on = {j for j, _ in ends}
+        if cd.id not in ids or i in seen: continue
+        on = joined(net, i)
+        if any(conds[j].can for j in on): on = {j for j, _ in net.net_ends(i)}       # a CAN bus is one bar, also where it goes on from a part's own pins
+        seen |= on
+        ends = [(j, e) for j in sorted(on) for e in (1, 2)]
         parts: dict[str, list[tuple[int, int]]] = defaultdict(list)
         for j, e in ends:
             t = conds[j].end(e)
@@ -81,7 +93,7 @@ def connections(st: Any, key: str) -> tuple[dict[str, Elem], list[Elem], set[str
     return {p: ctx.comp[p] for p in shown}, list(con.values()), said
 
 
-def sheets(parts: dict[str, Elem], cons: list[Elem]) -> list[list[Elem]]:
+def sheets(cons: list[Elem]) -> list[list[Elem]]:
     """The connections of every sheet: parts wired together stay together, but not through a HUB."""
     near: dict[str, set[str]] = defaultdict(set)
     for x in cons:
@@ -193,7 +205,7 @@ def words(x: Elem) -> str:
     cls = sorted(x["cls"] - {"signal"}, key=_natural) + (["signal"] if "signal" in x["cls"] else [])
     n = ", ".join(x["wires"][w].label for w in ws) if len(ws) < 3 else f"{len(ws)} wires"
     if x["b"] == "ground": return n
-    return f"{' + '.join(cls)}: {n}" + (f" via {', '.join(sorted(x['via'], key=_natural))}" if x["via"] else "")
+    return f"{n} ({' + '.join(cls)})" + (f" via {', '.join(sorted(x['via'], key=_natural))}" if x["via"] else "")
 
 
 def details(st: Any, key: str) -> dict[str, str]:
@@ -215,9 +227,11 @@ def details(st: Any, key: str) -> dict[str, str]:
 def draw(st: Any, key: str, meta: dict[str, str] | None = None, where: dict[str, str] | None = None) -> tuple[Any, set[str]]:
     """The summary sheets of sub-system `key` as a geometry, and the wires they stand for. where: {component id: the sheets of its details}."""
     parts, cons, said = connections(st, key)
+    ad = adopted(st)
     where = details(st, key) if where is None else where
-    pages = sheets(parts, cons)
-    out, info = [], {}
+    pages = sheets(cons)
+    out: list[Any] = []
+    info: dict[str, str] = {}
     whole = scene(st, f"subsystem:{key}")
     mine = {i["id"].partition(":")[2] for i in whole["items"] if i["role"] == "in_scope"}
     for n, pg in enumerate(pages, 1):
@@ -232,13 +246,13 @@ def draw(st: Any, key: str, meta: dict[str, str] | None = None, where: dict[str,
             power = not x["cls"] & {"CAN", "signal"}
             wires.append(dict(id=f"c{k}", model="", label=words(x), gauge="", colour="", hex="#0060c0" if can else "#c00000" if power else "#000000", cls="CAN" if can else "power",  # noqa: E501
                               weight="medium" if len(x["wires"]) > 2 else "light", a=ref["a"], b=ref["b"], pair="", shield="", fault=None))
-        items = []
+        items: list[Elem] = []
         for p, ps in pins.items():
             c = parts.get(p)
             sym = "ground" if p == "ground" else "bus" if p.startswith("can:") or c and c.kind == "bus" else "block"
-            own = bool(c) and c.id in mine
+            own = c is not None and c.id in mine
             if sym == "bus": ps = [dict(q, name="") for q in ps]
-            see = "" if not c else where[c.id] if own and c.id in where else "" if own else f"see {c.key}" if c.key else "other sub-system"
+            see = "" if not c else where[c.id] if c is not None and own and c.id in where else "" if own else f"see {home}" if (home := c.key or ad.get(c.raw) or next(iter(c.power), "")) else "other sub-system"  # noqa: E501
             items.append(dict(id=f"component:{c.id if c else p}", model=f"component:{c.id if c else p}", role="in_scope", symbol=sym, kind=c.kind if c else "bus", code=see,  # noqa: E501
                               name=(c.name or c.id) if c else p.partition(":")[2] or p, part="", location="", partial=not own and sym == "block", column=0,
                               blocks=[dict(id="", part="", mate="", side="", pins=ps)], attrs={}))
@@ -255,7 +269,7 @@ def draw(st: Any, key: str, meta: dict[str, str] | None = None, where: dict[str,
         if best is None: raise ValueError(f"the summary of {key} could not be drawn")
         size = best["size"]
         best.update(S.furniture(info, size, n, len(pages), [], [
-            "One line is one connection of one or more wires, named or counted; black: signals, red: power, blue: CAN. Splices are left out.",
+            "One line is one connection of one or more wires, named or counted; black: signals, red: power, blue: CAN. Splices are left out: where one joins several parts, the lines start at the part that feeds them.",  # noqa: E501
             "A box with a broken edge belongs to another sub-system. A ground mark carries the part's ground wires."]))
         out.append(best)
     return dict(version=1, drawing=dict(info, title=whole["title"] + " - summary"), sheets=out), said
