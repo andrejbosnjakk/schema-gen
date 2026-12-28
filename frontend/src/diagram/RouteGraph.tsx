@@ -39,6 +39,7 @@ export function layoutRoutes(routes: string[][]) {
   const flat = (t: { from: string; to: string; l: number }) => lane.get(t.from) === t.l && lane.get(t.to) === t.l && col.get(t.to)! > col.get(t.from)!;
   const turn = (g: number, key: string) => { if (!gaps[g].includes(key)) gaps[g].push(key); };
   for (const t of drawn.values()) if (!flat(t)) { turn(col.get(t.from)! + 1, "out " + t.from); turn(col.get(t.to)!, "in " + t.to); }
+  gaps.forEach((g) => g.sort((x, y) => +x.startsWith("in ") - +y.startsWith("in ")));   // out before in, or a line would overshoot and turn back
   const turnX = (g: number, key: string) => g * COL + (COL - NODE) * ((gaps[g].indexOf(key) + 1) / (gaps[g].length + 1) - 0.5);
   let backs = 0;
   const tracks: Track[] = [...drawn.values()].map((t) => {
