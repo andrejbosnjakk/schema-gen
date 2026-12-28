@@ -15,19 +15,19 @@ const fit = () => document.querySelector<HTMLElement>("[data-tour=fit]")?.click(
 // Five steps, the same five as the first-open line (1.3e): colour, a card, shift-click, Simulate, Export.
 const STEPS: Step[] = [
   { id: "colour", title: "Colour by sub-system or zone", phases: [{ targets: ["[data-tour=colour-by]"], on: ["colour-zone", "colour-subsystem"],
-    text: "This is the Kestrel E2's wiring, coloured by sub-system; Key, beside it, names the colours. Click Zone to see where each part sits in the aircraft." }] },
+    text: "Search From and To to trace wiring. Click Zone to group parts by location, or Sub-system for the functional view. Key names the colours." }] },
   { id: "node", reveal: true, title: "Click a part for its details", phases: [
-    { targets: ['[data-tour-node="CB-XPDR"]', "[data-tour=node]"], on: ["card-open"], text: "Click the XPDR breaker." },
+    { targets: ['[data-tour-node="CB-XPDR"]', "[data-tour=node]"], on: ["card-open"], enter: () => tourDo("parts"), text: "Click the XPDR breaker." },
     { targets: ["[data-tour=card]"], on: ["card-close"], title: "Everything about one part",
       text: "Its card shows what is wrong with it and how it is wired. The footer names the rows to change in your wire sheet. Close it when you are done." }] },
-  { id: "shift", reveal: true, title: "Shift-click to follow a circuit", phases: [{ targets: ['[data-tour-node="MAIN-BATTERY"]', "[data-tour=node]"], on: ["shift-pick"],
-    text: "Hold Shift and click the main battery. The parts wired to it light up; Shift-click one to follow the circuit, then open its wiring diagram from the bar below." }] },
+  { id: "shift", reveal: true, title: "Shift-click to follow a circuit", phases: [{ targets: ['[data-tour-node="MAIN-BATTERY"]', "[data-tour=node]"], on: ["shift-pick"], enter: () => tourDo("parts"),
+    text: "Hold Shift and click the main battery. The parts wired to it light up; Shift-click one to follow the circuit, then open its wiring diagram from the bar above." }] },
   { id: "simulate", title: "Simulate to check power", phases: [
-    { targets: ["[data-tour=simulate]"], on: ["simulate-done"], delay: 350, text: "Press Simulate to switch the power on.", enter: () => { tourDo("clear"); fit(); } },
+    { targets: ["[data-tour=simulate]"], on: ["simulate-done"], delay: 350, text: "Press Simulate to switch the power on.", enter: () => { tourDo("overview"); fit(); } },
     { targets: ["[data-tour=sim-summary]"], on: [], read: true, enter: () => tourDo("sim-collapse"), title: "What the simulation shows",
       text: "Red marks a real fault: here a wire too thin and a breaker too big. Grey parts have no power: nothing feeds the cabin bus, so its loads stay off. Press Next." }] },
   { id: "export", title: "Export the wiring manual", phases: [{ targets: ["[data-tour=export]"], on: [], read: true,
-    text: "Export, then Wiring manual, writes the drawings as one PDF by sub-system. Import your own wire sheet to do the same with your wiring. Replay this tour from the Help menu." }] },
+    text: "All wiring diagrams saves one PDF by sub-system. Export offers the manual and other formats. Import your own wire sheet to do the same with your wiring. Replay this tour from the Help menu." }] },
 ];
 
 interface Run { d: Driver; steps: Step[]; i: number; p: number; timer: number; gen: number }
