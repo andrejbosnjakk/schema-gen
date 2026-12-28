@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 // The block diagram: every component a card, wires bundled per component pair, zones as soft regions.
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { EdgeLabelRenderer, Handle, Position, ReactFlow, ReactFlowProvider, useNodesState, useReactFlow, useStore,
@@ -13,10 +14,11 @@ import { categories, stripe, type Cat, type ColourBy } from "./category";
 import { Glyph } from "../ui";
 
 type CardData = { n: Node; hl?: boolean; pulse?: boolean; sel?: boolean; hint?: boolean; dim?: boolean; first?: boolean; sim?: CardSim; cat?: string | null };   // cat: stripe colour, null: no category
-const FIT = { top: "28px", left: "12px", bottom: "4px", right: "64px" } as const;  // room for + Source (top right) and the zoom buttons (right)
+const FIT = { top: "12px", left: "12px", bottom: "16px", right: "12px" } as const;
+const motion = (ms: number) => matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : ms;
 const NEAR = 0.9;  // below this zoom bundle labels are hidden (they would be unreadable)
 type ZoneData = { name: string; w: number; h: number };
-type EdgeData = { label: string; n: number; colour: string; ground: boolean; t: number | null; hl?: boolean; sel?: boolean; dim?: boolean; sim?: "warn" | "error"; pick?: (id: string, x: number, y: number) => void };
+type EdgeData = { label: string; n: number; colour: string; ground: boolean; off: boolean; t: number | null; hl?: boolean; sel?: boolean; dim?: boolean; sim?: "warn" | "error"; pick?: (id: string, x: number, y: number) => void };
 
 const Card = memo(({ data }: NodeProps<RFNode<CardData>>) => {
   const { n, sim, cat } = data;
@@ -42,7 +44,7 @@ const Bundle = memo(({ id, sourceX, sourceY, targetX, targetY, data }: EdgeProps
   const w = 1.25 + Math.min(3, Math.log2(Math.max(1, d.n))) * 0.7;
   return <>
     <g className="bundle-g" style={{ "--c": d.colour, "--w": w } as React.CSSProperties}>
-      <path d={path} className={`bundle${d.ground ? " ground" : ""}${d.hl || d.sel ? " hl" : ""}${d.dim ? " dim" : ""}${d.sim ? ` sim-${d.sim}` : ""}`} />
+      <path d={path} className={`bundle${d.ground ? " ground" : ""}${d.off ? " off" : ""}${d.hl || d.sel ? " hl" : ""}${d.dim ? " dim" : ""}${d.sim ? ` sim-${d.sim}` : ""}`} />
       <path d={path} className="bundle-hit" onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)} onClick={(e) => d.pick?.(id, e.clientX, e.clientY)} />
     </g>
     {show && <EdgeLabelRenderer>
@@ -63,17 +65,16 @@ function ZoomFlag({ host }: { host: React.RefObject<HTMLDivElement> }) {
 }
 
 export interface Focus { ids: string[]; wire?: string; nonce: number }
-interface Props { colourBy: ColourBy; mark: string[] | null; ws: Workspace; focus: Focus | null; selWire: string | null; picked: string[]; onPick: (n: Node) => void; onCard: (n: Node) => void; onWire: (id: string) => void; onLink: (a: string, b: string) => void; onClear: () => void; overlay: { o: Overlay; stale: boolean } | null; picking: boolean }
+interface Props { paint: boolean; colourBy: ColourBy; mark: string[] | null; ws: Workspace; focus: Focus | null; selWire: string | null; picked: string[]; onPick: (n: Node) => void; onCard: (n: Node) => void; onWire: (id: string) => void; onLink: (a: string, b: string) => void; onClear: () => void; overlay: { o: Overlay; stale: boolean } | null; picking: boolean }
 
-function Flow({ colourBy, mark, ws, focus, selWire, picked, onPick, onCard, onWire, onLink, onClear, overlay, picking }: Props) {
+function Flow({ paint, colourBy, mark, ws, focus, selWire, picked, onPick, onCard, onWire, onLink, onClear, overlay, picking }: Props) {
   const rf = useReactFlow();
   const host = useRef<HTMLDivElement>(null);
   // not rf.fitView: it waits for the next change of the cards, and the zoom was lost about one time in ten
   const zoomTo = (ids: string[], padding: typeof FIT | number, maxZoom: number) => {
     const el = host.current;
-    if (el) rf.setViewport(getViewportForBounds(rf.getNodesBounds(ids), el.clientWidth, el.clientHeight, 0.05, maxZoom, padding), { duration: 450 });
+    if (el) rf.setViewport(getViewportForBounds(rf.getNodesBounds(ids), el.clientWidth, el.clientHeight, 0.05, maxZoom, padding), { duration: motion(450) });
   };
-  const theme = useTheme();
   const comp = useMemo(() => new Map(ws.components.map((n) => [n.id, n])), [ws]);
   const view = useRef({ w: Math.max(480, innerWidth - 300), h: Math.max(240, innerHeight - 48 - Math.min(0.26 * innerHeight, 200)) });  // the canvas as first shown: steers the packing
   const auto = useMemo(() => layout(ws.components, ws.edges, ws.zones, view.current), []);  // eslint-disable-line react-hooks/exhaustive-deps
@@ -118,7 +119,7 @@ function Flow({ colourBy, mark, ws, focus, selWire, picked, onPick, onCard, onWi
     const v = rf.getViewport(), x = p.x * v.zoom + v.x, y = p.y * v.zoom + v.y;
     if (x < 0 || y < 0 || x + CW * v.zoom > el.clientWidth - 64 || y + CH * v.zoom > el.clientHeight) {
       const e = ws.edges.find((e) => e.a === added[0].id || e.b === added[0].id);
-      rf.fitView({ nodes: [{ id: added[0].id }, ...(e ? [{ id: e.a === added[0].id ? e.b : e.a }] : [])], duration: 450, padding: 0.4, maxZoom: v.zoom });
+      rf.fitView({ nodes: [{ id: added[0].id }, ...(e ? [{ id: e.a === added[0].id ? e.b : e.a }] : [])], duration: motion(450), padding: 0.4, maxZoom: v.zoom });
     }
   }, [ids]);  // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -168,10 +169,11 @@ function Flow({ colourBy, mark, ws, focus, selWire, picked, onPick, onCard, onWi
     if (!focus) return;
     const ids = focus.ids.filter((id) => comp.has(id));
     if (!ids.length) return;
-    zoomTo(ids, 0.5, 1.1);
+    // Wait until the first fit has registered the cards when opening from a block.
+    let frame = requestAnimationFrame(() => { frame = requestAnimationFrame(() => zoomTo(ids, 0.35, 1.1)); });
     setPulse(new Set(ids));
     const t = setTimeout(() => setPulse(new Set()), 1700);
-    return () => clearTimeout(t);
+    return () => { cancelAnimationFrame(frame); clearTimeout(t); };
   }, [focus]);  // eslint-disable-line react-hooks/exhaustive-deps
 
   const cats = useMemo(() => categories(ws.categories, colourBy), [ws.categories, colourBy]);
@@ -181,7 +183,7 @@ function Flow({ colourBy, mark, ws, focus, selWire, picked, onPick, onCard, onWi
     const zs: RFNode[] = zones.map((z) => ({ id: `zone:${z.id}`, type: "zone", position: { x: z.x, y: z.y }, data: { name: z.name, w: z.w, h: z.h },
       width: z.w, height: z.h, draggable: false, selectable: false, focusable: false, zIndex: -1, className: "zone-node" }));
     const peers = new Set(ws.components.filter((x) => picked.includes(x.id)).flatMap((x) => x.peers ?? []));  // what shift-click may add: wired to any pick (D127)
-    const cs = cards.map((c) => { const sm = sim.cards.get(c.id), ct = cats.of(c.data.n), cat = ct ? stripe(ct) : null;
+    const cs = cards.map((c) => { const sm = sim.cards.get(c.id), ct = cats.of(c.data.n), cat = !paint ? undefined : ct ? stripe(ct) : null;
       const sel = picked.includes(c.id), hint = !sel && peers.has(c.id), mk = !!marked?.has(c.id);
       const dim = (picked.length > 0 && !sel && !hint) || (!!marked && !mk);
       const d = { hl: hlNodes.has(c.id) || mk, pulse: pulse.has(c.id), sel, hint, dim, sim: sm, cat };
@@ -190,7 +192,7 @@ function Flow({ colourBy, mark, ws, focus, selWire, picked, onPick, onCard, onWi
       return { ...c, data: { ...c.data, ...d } }; });
     last.current = new Map(cs.map((c) => [c.id, c]));
     return [...zs, ...cs] as RFNode[];
-  }, [zones, cards, hlNodes, pulse, picked, sim, ws.components, cats, marked]);
+  }, [zones, cards, hlNodes, pulse, picked, sim, ws.components, cats, marked, paint]);
 
   // clicking a line opens the card of that connection (a single wire: the wire's card)
   const edgeOf = useRef(new Map<string, { a: string; b: string; wires: string[] }>());
@@ -207,8 +209,8 @@ function Flow({ colourBy, mark, ws, focus, selWire, picked, onPick, onCard, onWi
     const on = e.id === hlEdge || near.has(e.id), any = !!hlEdge || near.size > 0 || !!first;
     const st = e.wires.map((w) => sim.wires.get(w)), bad = st.includes("error") ? "error" : st.includes("warn") ? "warn" : undefined;
     return { id: e.id, source: e.a, target: e.b, type: "bundle", focusable: false, selectable: false,
-      data: { label: e.label, n: e.wires.length, colour: drawn(ws.palette[main] ?? "", "--canvas", theme), ground: main === "GND", t: labels.get(e.id) ?? null, hl: on, sel: mine && !on, dim: any && !on && !mine && !touch, sim: bad, pick: pickEdge } };
-  }), [ws, comp, labels, hlEdge, near, theme, sim, pickEdge, picked]);
+      data: { label: e.label, n: e.wires.length, colour: e.cls.includes("HV") ? "var(--cat-5)" : "var(--text-2)", ground: main === "GND", off: e.wires.some(id => overlay?.o.items["conductor:" + id]?.status === "off"), t: labels.get(e.id) ?? null, hl: on, sel: mine && !on, dim: any && !on && !mine && !touch, sim: bad, pick: pickEdge } };
+  }), [ws, comp, labels, hlEdge, near, overlay, sim, pickEdge, picked]);
 
   const onChange = useCallback((ch: NodeChange<RFNode<CardData>>[]) => onCardsChange(ch.filter((c) => !("id" in c) || !String(c.id).startsWith("zone:"))), [onCardsChange]);
   const moved = useRef(0);
@@ -223,8 +225,8 @@ function Flow({ colourBy, mark, ws, focus, selWire, picked, onPick, onCard, onWi
         <ZoomFlag host={host} />
       </ReactFlow>
       <div className="zoom-controls" role="group" aria-label="Zoom">
-        <button className="btn btn-ghost btn-icon" onClick={() => rf.zoomIn({ duration: 200 })} aria-label="Zoom in" title="Zoom in"><Glyph name="plus" /></button>
-        <button className="btn btn-ghost btn-icon" onClick={() => rf.zoomOut({ duration: 200 })} aria-label="Zoom out" title="Zoom out"><Glyph name="minus" /></button>
+        <button className="btn btn-ghost btn-icon" onClick={() => rf.zoomIn({ duration: motion(200) })} aria-label="Zoom in" title="Zoom in"><Glyph name="plus" /></button>
+        <button className="btn btn-ghost btn-icon" onClick={() => rf.zoomOut({ duration: motion(200) })} aria-label="Zoom out" title="Zoom out"><Glyph name="minus" /></button>
         <button className="btn btn-ghost btn-icon" data-tour="fit" onClick={() => { zoomTo(rf.getNodes().map((n) => n.id), FIT, 2); act("zoom"); }} aria-label="Fit to screen" title="Fit to screen"><Glyph name="fit" /></button>
       </div>
     </div>);
@@ -232,9 +234,9 @@ function Flow({ colourBy, mark, ws, focus, selWire, picked, onPick, onCard, onWi
 
 /** The map's colour key in the canvas corner: a row per system (its sub-systems open under it) or zone, with its count; a click
  *  highlights that row's components, a second click clears. Parts with no category are the last row (grey, dashed). */
-export function CatLegend({ ws, by, mark, onMark }: { ws: Workspace; by: ColourBy; mark: string | null; onMark: (key: string | null, ids: string[]) => void }) {
+export function CatLegend({ ws, by, mark, onMark, open, toggle, dock }: { open: boolean; toggle: () => void; dock: HTMLElement | null; ws: Workspace; by: ColourBy; mark: string | null; onMark: (key: string | null, ids: string[]) => void }) {
   const { rows, of } = useMemo(() => categories(ws.categories, by), [ws.categories, by]);
-  const [open, setOpen] = useState(false), [shown, setShown] = useState<string | null>(null);   // closed: a chip that covers no card; shown: the system whose sub-systems are listed
+  const [shown, setShown] = useState<string | null>(null);   // closed: a chip that covers no card; shown: the system whose sub-systems are listed
   const ids = useMemo(() => {
     const m = new Map<string, string[]>(), add = (k: string, id: string) => { const l = m.get(k); if (l) l.push(id); else m.set(k, [id]); };
     for (const n of ws.components) { const c = of(n); if (!c) { add("", n.id); continue; } add(c.key, n.id); if (c.system) add(c.system, n.id); }
@@ -253,10 +255,10 @@ export function CatLegend({ ws, by, mark, onMark }: { ws: Workspace; by: ColourB
   };
   const title = by === "zone" ? "Zones" : "Sub-systems";
   return <div className="cat-key">
-    <button className="btn seg-key" aria-expanded={open} onClick={() => setOpen(!open)} title={open ? "Hide the colour key" : `Show the colour key: which ${title.toLowerCase()} the colours stand for, with counts`}>
+    <button className="btn seg-key" aria-expanded={open} onClick={toggle} title={open ? "Hide the colour key" : `Show the colour key: which ${title.toLowerCase()} the colours stand for, with counts`}>
       Key<Glyph name={open ? "up" : "down"} size={14} /></button>
-    {open && <section className="cat-legend anim-pop" aria-label={title} data-tour="cat-legend"><p className="cat-head"><strong>{title}</strong></p>
-      <ul>{rows.filter((c) => !c.system || c.system === shown).map((c) => row(c, c.key, c.name, !!c.system))}{row(null, "", by === "zone" ? "No zone" : "No sub-system", false)}</ul></section>}
+    {open && dock && createPortal(<section className="cat-legend anim-pop" aria-label={title} data-tour="cat-legend"><p className="cat-head"><strong>{title}</strong></p>
+      <ul>{rows.filter((c) => !c.system || c.system === shown).map((c) => row(c, c.key, c.name, !!c.system))}{row(null, "", by === "zone" ? "No zone" : "No sub-system", false)}</ul></section>, dock)}
   </div>;
 }
 
