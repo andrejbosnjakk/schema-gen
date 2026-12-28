@@ -20,11 +20,15 @@ sends nothing anywhere, and bundles its assets.
 - **Import** a wire list: drop an `.xlsx` or `.csv` on the window. A readable sheet (display names, connector and pin in
   one cell, see [docs/readable.md](docs/readable.md)) and the neutral table format both work. Cells it cannot read become
   findings, not exceptions. Without part data the sheet is simulated as "everything switched on" (D96).
-- **The map**: one diagram of the whole system, components in power-flow order, grouped by zone, one line per pair of
-  components. Zoom and pan; positions are remembered once you move a card.
+- **Find wiring**: type the names or IDs of two parts (From, To). You see every wire and part between them with the pins at
+  both ends, and the problems on them; `Wiring diagram` draws exactly that. A shared ground, or a relay's coil and its
+  contacts, is never shown as a route. See D142.
+- **The map**: a block per sub-system with the number of wires between them; click one for its parts. `Parts` shows every
+  part, in power-flow order, grouped by zone. Zoom and pan; positions are remembered once you move a card.
 - **Cards**: click a component to open its card: the issues on it first, then its pins and the wire on each. An Edit
   button reveals the fields; edits are saved as change sets (below). Wires have cards too.
-- **Issues**: the rules (below) as sentences, grouped by cause. Click one to find it on the map.
+- **Issues**: the rules (below) as sentences, grouped by cause; the number of errors is always in the top bar. Click one to
+  find it on the map.
 - **Simulate**: one button runs the DC simulation and draws the result on the cards: bus voltages, how loaded each
   breaker and wire is, loads that stay dark and why. A wire thinner than its breaker allows, a breaker too big for its
   wire, and a bus with loads but no source are called out.
@@ -32,6 +36,7 @@ sends nothing anywhere, and bundles its assets.
 - **Wires**: a drawer with every row of the sheet; click a row to see the wire on the map.
 - **Wiring diagrams**: "Wiring diagram" on a component or connection card, or shift-click a selection on the map, opens
   a viewer (zoom, pan, sheets) with "Save as PDF". See "The drawings" below.
+- **All wiring diagrams · PDF**: the wiring manual of the whole project, one click from the first screen.
 - **Export**: the project as a workbook or JSON, a printable wiring checklist (one table per component with tick
   boxes), and the wiring diagrams: one PDF per component and one book. Exports run as a background job with progress
   and Cancel. The optional WireViz harness drawings are still there if the extra is installed.

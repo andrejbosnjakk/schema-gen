@@ -1,107 +1,138 @@
 """The wiring routes between two parts (docs/api.md, Routes; D142): the chains of parts that join them, followed terminal by terminal.
 
 A route goes on through a part only where the part joins the two terminals: a breaker or fuse from one side to the other, a switch or relay
-through a contact (core/contacts.py), never from a coil to a contact. Ground is no route: it joins everything. What the search leaves
-out is said in the answer: more routes than it lists, routes through other equipment, a shared ground, a relay's coil in the way."""
+through a contact (core/contacts.py), never from a coil to a contact or from NO to NC. No route uses a terminal, splice or connector pin twice.
+Ground is no route: it joins everything. What the search leaves out is said in the answer: more routes than it lists, routes through other
+equipment, a shared ground, a relay's coil in the way."""
 from __future__ import annotations
 
 from collections import defaultdict, deque
 from typing import Any, NamedTuple
 
 from ..core.model import Terminal
+from ..core.net import NodeKey
+from .workspace import kind_of
 
 MOST = 8          # routes listed, shortest first
 STEPS = 20_000    # chains looked at before the search gives up (and says there may be more)
 PASS = {"breaker", "fuse", "switch", "relay", "bus", "battery", "dcdc"}   # a route runs through these; through other equipment only when it must
+POLES = {"breaker", "switch", "relay"}   # a route may come back to these, by another pole
 
 
-class Run(NamedTuple):
-    """The wires from a terminal of one part to a terminal of the next, through splices and connector pins."""
+class Leg(NamedTuple):
+    """The wires from one terminal of a part to one terminal of the next, through splices and connector pins; wires side by side are one leg."""
     out: Terminal
     into: Terminal
-    segs: tuple[tuple[int, int], ...]
+    runs: tuple[tuple[tuple[int, int], ...], ...]
+    nodes: frozenset[NodeKey]      # what they pass on the way, both ends left out
+
+
+class Way(NamedTuple):
+    """One way along a chain of parts: its legs, the nodes it has used, and the parts it crosses on terminals the sheet does not explain."""
+    legs: tuple[Leg, ...]
+    used: frozenset[NodeKey]
+    unsure: frozenset[str]
+
+
+Found = tuple[tuple[str, ...], list[Way]]
 
 
 class Search:
-    """The runs between the parts of a project, and what joins the terminals of each part."""
+    """The legs between the parts of a project, and what joins the terminals of each part."""
 
     def __init__(self, st: Any, a: str, b: str):
         self.ctx, self.net, self.c = st.ctx, st.ctx.net, st.m.conductors
         self.a, self.b = a, b                                          # raw names
-        self.kind = {c.raw: st.ctx.net.kind.get(c.raw, "device") for c in st.m.components}
-        self._runs: dict[str, dict[str, list[Run]]] = {}
+        self.kind = {c.raw: kind_of(st, c) for c in st.m.components}  # as the screen shows it: also batteries known by name
+        self._legs: dict[str, dict[str, list[Leg]]] = {}
 
-    def runs(self, raw: str) -> dict[str, list[Run]]:
-        """Part -> the runs to it from `raw`. A connector is passed pin by pin, unless it is one of the two parts asked for."""
-        if raw not in self._runs:
-            out: dict[str, list[Run]] = defaultdict(list)
+    def legs(self, raw: str) -> dict[str, list[Leg]]:
+        """Part -> the legs to it from `raw`. A connector is passed pin by pin, unless it is one of the two parts asked for."""
+        if raw not in self._legs:
+            ends = (self.a, self.b)
+            by: dict[str, dict[tuple[NodeKey, NodeKey], tuple[Terminal, Terminal, list[Any], set[NodeKey]]]] = defaultdict(dict)
             for i, e in self.net.by_dev.get(raw, []):
                 for r in self.net.runs(i, e):
-                    n = next((k for k, (j, f) in enumerate(r) if self.c[j].end(3 - f).device in (self.a, self.b)), len(r) - 1)
-                    j, f = r[n]
-                    into, run = self.c[j].end(3 - f), Run(self.c[i].end(e), self.c[j].end(3 - f), tuple(r[:n + 1]))
-                    if into.device != raw and self.kind.get(into.device) not in ("splice", "harness" if into.device not in (self.a, self.b) else "") \
-                            and run not in out[into.device]: out[into.device].append(run)
-            self._runs[raw] = dict(out)
-        return self._runs[raw]
+                    n = next((k for k, (j, f) in enumerate(r) if self.c[j].end(3 - f).device in ends), len(r) - 1)
+                    run, out, into = tuple(r[:n + 1]), self.c[i].end(e), self.c[r[n][0]].end(3 - r[n][1])
+                    if into.device == raw or (self.kind.get(into.device) in ("splice", "harness") and into.device not in ends): continue
+                    _, _, runs, nodes = by[into.device].setdefault((self.net.node_of(out), self.net.node_of(into)), (out, into, [], set()))
+                    if run not in runs: runs.append(run)
+                    nodes.update(self.net.node(j, 3 - f) for j, f in run[:-1])
+            self._legs[raw] = {far: [Leg(o, t, tuple(rs), frozenset(ns)) for o, t, rs, ns in d.values()] for far, d in by.items()}
+        return self._legs[raw]
 
-    def is_ground(self, r: Run) -> bool: return all(self.c[i].kind == "GND" for i, _ in r.segs)
+    def is_ground(self, leg: Leg) -> bool: return all(self.c[i].kind == "GND" for r in leg.runs for i, _ in r)
 
-    def joined(self, t: Terminal, u: Terminal, coils: bool = False) -> bool | None:
-        """Whether part `t.device` joins its terminals t and u; None: the sheet does not say. `coils`: as if a coil were joined to its contacts."""
+    def joined(self, t: Terminal, u: Terminal) -> bool | None:
+        """Whether part `t.device` joins its terminals t and u; None: the sheet does not say."""
         if self.net.node_of(t) == self.net.node_of(u): return True
         k = self.kind.get(t.device, "device")
-        if k in ("breaker", "fuse"): return t.connector != u.connector or t.pin != u.pin
         if k == "battery": return False                                # + and - are not one line
-        if k not in ("switch", "relay"): return True
-        if self.ctx.is_coil(t) or self.ctx.is_coil(u): return coils
-        if any(self.net.node_of(p) == self.net.node_of(u) for p in self.ctx.contact_peers(t)): return True
-        unknown = self.ctx.contacts(self.ctx.comp[t.device]).unknown
-        return None if any((f"{x.connector}.{x.pin}" if x.pin else x.connector) in unknown for x in (t, u)) else False
+        if k in ("breaker", "fuse", "dcdc"):
+            types = {self.ctx.pin_type(t), self.ctx.pin_type(u)}
+            if types == {"power_in", "power_out"}: return True
+            if k != "dcdc" and len({self.net.node(i, e) for i, e in self.net.by_dev[t.device]}) == 2: return True
+            return None if None in types else False
+        if k not in ("switch", "relay"): return True                   # a bus; other equipment, which the answer names as such
+        if self.ctx.is_coil(t) or self.ctx.is_coil(u): return False
+        me = {_key(t), _key(u)}
+        cs = self.ctx.contacts(self.ctx.comp[t.device])
+        if any(me in ({c.a, c.b}, {c.com, c.no}, {c.com, c.nc}) for c in cs.contacts): return True   # NO and NC are never joined
+        return None if me & set(cs.unknown) else False
 
-    def hops(self, raw: str, into: list[Terminal] | None, equipment: bool, coils: bool, ground: bool) -> dict[str, list[Run]]:
-        """The runs that go on from `raw` when a route arrives at its terminals `into` (None: the route starts here)."""
-        if into is not None and raw != self.a:
-            if self.kind.get(raw) not in PASS and not equipment and not (ground and self.kind.get(raw) == "ground"): return {}
-            if self.kind.get(raw) == "ground" and not ground: return {}
-        out: dict[str, list[Run]] = {}
-        for far, rs in self.runs(raw).items():
+    def over_coil(self, t: Terminal, u: Terminal) -> bool:
+        return self.kind.get(t.device) == "relay" and self.joined(t, u) is False and self.ctx.is_coil(t) != self.ctx.is_coil(u)
+
+    def onward(self, raw: str, way: Way | None, equipment: bool, coils: bool, ground: bool) -> dict[str, list[Way]]:
+        """Part -> the ways that go on to it from `raw` (`way` None: the route starts here). No way uses a node twice."""
+        k = self.kind.get(raw)
+        if way and (k == "ground" and not ground or k != "ground" and k not in PASS and not equipment): return {}
+        out: dict[str, list[Way]] = {}
+        for far, legs in self.legs(raw).items():
             direct = {raw, far} == {self.a, self.b}                    # one wire between the two is an answer, also a ground wire
-            ok = [r for r in rs if (ground or direct or not self.is_ground(r)) and (into is None or any(self.joined(t, r.out, coils) is not False for t in into))]
-            if ok: out[far] = ok
+            for leg in legs:
+                if not (ground or direct) and self.is_ground(leg): continue
+                start, end = self.net.node_of(leg.out), self.net.node_of(leg.into)
+                used, unsure = way.used if way else frozenset(), way.unsure if way else frozenset()
+                if way:
+                    at = way.legs[-1].into
+                    ok = self.joined(at, leg.out) if not (coils and self.over_coil(at, leg.out)) else True
+                    if ok is False or (start in used and start != self.net.node_of(at)): continue
+                    if ok is None: unsure |= {raw}
+                if end in used or leg.nodes & used: continue
+                out.setdefault(far, []).append(Way((*(way.legs if way else ()), leg), used | leg.nodes | {start, end}, unsure))
         return out
 
-    def find(self, equipment: bool, coils: bool = False, ground: bool = False, most: int = MOST) -> tuple[list[list[list[Run]]], bool]:
-        """Routes from a to b, shortest first, as the runs of each hop; and whether there may be more."""
-        near, todo = {self.b: 0}, deque([self.b])                      # steps to b, terminals aside: what cannot reach b is not tried
+    def find(self, equipment: bool, coils: bool = False, ground: bool = False, most: int = MOST, through: bool = False) -> tuple[list[Found], bool]:
+        """Routes from a to b, shortest first, and whether there may be more; `through`: only those that run through other equipment."""
+        near, todo = {self.b}, deque([self.b])                         # what cannot reach b, terminals aside, is not tried
         while todo:
-            x = todo.popleft()
-            for y in self.runs(x):
-                if y not in near: near[y] = near[x] + 1; todo.append(y)
+            for y in self.legs(todo.popleft()):
+                if y not in near: near.add(y); todo.append(y)
         if self.a not in near: return [], False
-        found: list[list[list[Run]]] = []
-        level: list[tuple[tuple[str, ...], list[list[Run]]]] = [((self.a,), [])]
+        found: list[Found] = []
+        level: list[tuple[tuple[str, ...], list[Way | None]]] = [((self.a,), [None])]
         steps = 0
         while level:
-            nxt = []
-            for path, hops in level:
-                into = [r.into for r in hops[-1]] if hops else None
-                for far, rs in sorted(self.hops(path[-1], into, equipment, coils, ground).items()):
-                    if far in path or far not in near: continue
-                    steps += 1
-                    if steps > STEPS: return found, True
-                    if far == self.b:
-                        if len(found) == most: return found, True
-                        found.append(self.pruned([*hops, rs], coils))
-                    else: nxt.append(((*path, far), [*hops, rs]))
+            nxt: list[tuple[tuple[str, ...], list[Way | None]]] = []
+            for path, ways in level:
+                on: dict[str, list[Way | None]] = defaultdict(list)
+                for w in ways:
+                    for far, more in self.onward(path[-1], w, equipment, coils, ground).items():
+                        if far not in near or (far in path and (far == self.a or self.kind.get(far) not in POLES)): continue
+                        on[far] += more
+                        steps += len(more)
+                        if steps > STEPS: return found, True
+                for far, ws in sorted(on.items()):
+                    if far != self.b: nxt.append(((*path, far), ws)); continue
+                    if through and all(self.kind.get(x) in PASS for x in path[1:]): continue
+                    if len(found) == most: return found, True
+                    done = [w for w in ws if w]
+                    sure = [w for w in done if not w.unsure]
+                    found.append(((*path, far), sure or done))
             level = nxt
         return found, False
-
-    def pruned(self, hops: list[list[Run]], coils: bool) -> list[list[Run]]:
-        """Only the runs that lead on to the end: the other pole of a switch on the way is not part of the route."""
-        out = [hops[-1]]
-        for rs in reversed(hops[:-1]): out.insert(0, [r for r in rs if any(self.joined(r.into, n.out, coils) is not False for n in out[0])])
-        return out
 
 
 def routes(st: Any, a: str, b: str) -> dict[str, Any] | None:
@@ -110,34 +141,39 @@ def routes(st: Any, a: str, b: str) -> dict[str, Any] | None:
     if ca is None or cb is None or a == b: return None
     s = Search(st, ca.raw, cb.raw)
     found, more = s.find(False)
-    other = bool(s.find(True, most=len(found) + 1)[0][len(found):]) if found else False
-    through = not found
-    if not found: found, more = s.find(True)
-    coils = [] if found else sorted({st.cid(r.into.device) for hops in s.find(True, coils=True, most=1)[0] for h, n in zip(hops, hops[1:])
-                                    for r in h if any(s.joined(r.into, x.out) is False for x in n)})
-    ground = not found and not coils and bool(s.find(True, ground=True, most=1)[0])
-    return dict(a=a, b=b, routes=[_route(st, s, h) for h in found], more=more, other=other, equipment=bool(found) and through, coils=coils, ground=ground)
+    other = bool(found) and any(s.find(True, most=1, through=True))    # one is there, or the search gave up before it could tell
+    equipment = False
+    if not found:
+        found, cut = s.find(True)
+        more, equipment = more or cut, bool(found)
+    coils: set[str] = set()
+    ground = False
+    if not found:
+        over, _ = s.find(True, coils=True, most=1)
+        coils = {st.cid(x.into.device) for _, ways in over for w in ways for x, y in zip(w.legs, w.legs[1:]) if s.over_coil(x.into, y.out)}
+        ground = not coils and bool(s.find(True, ground=True, most=1)[0])
+    return dict(a=a, b=b, routes=[_route(st, s, *f) for f in found], more=more, other=other, equipment=equipment, coils=sorted(coils), ground=ground)
+
+
+def _key(t: Terminal) -> str: return f"{t.connector}.{t.pin}" if t.pin else t.connector
+
+
+def _route(st: Any, s: Search, path: tuple[str, ...], ways: list[Way]) -> dict[str, Any]:
+    """One route: its parts, and per hop every wire with what stands at each of its ends, in the direction of the route."""
+    out = []
+    for k, (x, y) in enumerate(zip(path, path[1:])):
+        wires: dict[int, dict[str, str]] = {}
+        via: list[str] = []
+        for i, e in (seg for w in ways for r in w.legs[k].runs for seg in r):
+            t, u = s.c[i].end(e), s.c[i].end(3 - e)
+            wires.setdefault(i, {"id": s.c[i].id, "from": _at(st, t, x), "to": _at(st, u, y)})
+            for q in (t, u):
+                if q.device not in (x, y) and s.kind.get(q.device) == "harness" and st.cid(q.device) not in via: via.append(st.cid(q.device))
+        out.append(dict(a=st.cid(x), b=st.cid(y), wires=list(wires.values()), via=via))
+    return dict(parts=[st.cid(x) for x in path], hops=out, unsure=sorted({st.cid(x) for w in ways for x in w.unsure}))
 
 
 def _pin(t: Terminal) -> str: return " ".join(x for x in (t.connector, t.pin) if x)
-
-
-def _route(st: Any, s: Search, hops: list[list[Run]]) -> dict[str, Any]:
-    """One route: its parts, and per hop every wire with what stands at each of its ends, in the direction of the route."""
-    out, unsure = [], []
-    for k, rs in enumerate(hops):
-        x, y = rs[0].out.device, rs[0].into.device
-        wires: dict[int, dict[str, str]] = {}
-        via: list[str] = []
-        for r in rs:
-            for i, e in r.segs:
-                t, u = s.c[i].end(e), s.c[i].end(3 - e)
-                wires.setdefault(i, {"id": s.c[i].id, "from": _at(st, t, x), "to": _at(st, u, y)})
-                for q in (t, u):
-                    if q.device not in (x, y) and s.kind.get(q.device) == "harness" and st.cid(q.device) not in via: via.append(st.cid(q.device))
-        out.append(dict(a=st.cid(x), b=st.cid(y), wires=list(wires.values()), via=via))
-        if k + 1 < len(hops) and not any(s.joined(r.into, n.out) for r in rs for n in hops[k + 1]): unsure.append(st.cid(y))
-    return dict(parts=[out[0]["a"], *(h["b"] for h in out)], hops=out, unsure=unsure)
 
 
 def _at(st: Any, t: Terminal, end: str) -> str:

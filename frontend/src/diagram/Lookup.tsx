@@ -85,7 +85,7 @@ export function Lookup({ nodes, ends, change, diagram, enabled, manual }: Props)
       </div>}
     </div>;
   };
-  return <section className="lookup" aria-label="Find wiring">
+  return <section className="lookup" data-tour="lookup" aria-label="Find wiring">
     <h2>Find wiring</h2>{field("From", 0)}
     <svg width="20" height="16" viewBox="0 0 20 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M1 8h17m-6-6 6 6-6 6" /></svg>
     {field("To", 1)}

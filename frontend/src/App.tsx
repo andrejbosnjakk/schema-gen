@@ -285,10 +285,12 @@ export function App() {
   // the wiring between the two parts asked for; kept with what it answers, so an answer to an earlier question is never shown
   const [answered, setAnswered] = useState<{ ws: Workspace; ends: string[]; r: Routes | null } | null>(null);
   const wiring = ws?.conductors;
+  const asking = useRef(0);
   const ask = useCallback(() => {
+    const n = ++asking.current;     // a slow answer to an earlier question must not take the place of the newer one
     if (!ws || !ends[0] || !ends[1]) return;
-    get<Routes>(`/api/routes?a=${encodeURIComponent(ends[0])}&b=${encodeURIComponent(ends[1])}`).then((r) => setAnswered({ ws, ends, r }),
-      (e) => { setAnswered({ ws, ends, r: null }); fail(e, ask); });
+    get<Routes>(`/api/routes?a=${encodeURIComponent(ends[0])}&b=${encodeURIComponent(ends[1])}`).then((r) => { if (n !== asking.current) return; setAnswered({ ws, ends, r }); if (r.routes.length) act("route"); },
+      (e) => { if (n === asking.current) { setAnswered({ ws, ends, r: null }); fail(e, ask); } });
   }, [wiring, ends, fail]);  // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(ask, [ask]);
   const reply = answered?.ends === ends && answered.ws.conductors === wiring ? answered : undefined;
@@ -396,7 +398,7 @@ export function App() {
     </header>
     {ws && !busy && <Lookup nodes={ws.components.filter(n => !ws.sources.some(s => s.id === n.id))}
       ends={picked.length ? [picked[0], picked.length > 1 ? picked[picked.length - 1] : ""] : ends}
-      change={change} enabled={enabled} diagram={() => openDiagram(ids.length === 1 ? "component:" + ids[0] : "selection:" + ids.join(","))}
+      change={change} enabled={enabled} diagram={() => openDiagram(ids.length === 1 ? "component:" + ids[0] : "selection:" + [...new Set(ids)].join(","))}
       manual={() => exportAs("manual", "All wiring diagrams")} />}
     <div className="body">
       {issuesOpen && <Issues issues={ws?.issues ?? null} loading={busy} sel={selIssue} onPick={pickIssue} onClose={() => setPanel(null)} />}

@@ -12,10 +12,10 @@ interface Phase { targets: string[]; text: string; title?: string; on: string[];
 interface Step { id: string; title: string; phases: Phase[]; later?: boolean; reveal?: boolean }
 const fit = () => document.querySelector<HTMLElement>("[data-tour=fit]")?.click();
 
-// Five steps, the same five as the first-open line (1.3e): colour, a card, shift-click, Simulate, Export.
+// Five steps: the lookup, a card, shift-click, Simulate, Export.
 const STEPS: Step[] = [
-  { id: "colour", title: "Colour by sub-system or zone", phases: [{ targets: ["[data-tour=colour-by]"], on: ["colour-zone", "colour-subsystem"],
-    text: "Search From and To to trace wiring. Click Zone to group parts by location, or Sub-system for the functional view. Key names the colours." }] },
+  { id: "lookup", title: "Find the wiring between two parts", phases: [{ targets: ["[data-tour=lookup]"], on: ["route"], enter: () => tourDo("overview"),
+    text: "Type main battery in From, press Enter, then transponder in To. You see every wire and part between them, with the pins. Wiring diagram draws exactly that." }] },
   { id: "node", reveal: true, title: "Click a part for its details", phases: [
     { targets: ['[data-tour-node="CB-XPDR"]', "[data-tour=node]"], on: ["card-open"], enter: () => tourDo("parts"), text: "Click the XPDR breaker." },
     { targets: ["[data-tour=card]"], on: ["card-close"], title: "Everything about one part",

@@ -3,7 +3,8 @@
 import { get } from "../api";
 import type { Drawing, Wire, Workspace } from "../types";
 
-export type Hop = { a: string; b: string; wires: Wire[]; via: string[] };
+/** `back`: the wires the sheet writes against the direction from a to b; `pins`: the pins of each wire in that direction, when the server gave them. */
+export type Hop = { a: string; b: string; wires: Wire[]; via: string[]; back?: Set<string>; pins?: Map<string, string> };
 export const pair = (a: string, b: string) => JSON.stringify(a < b ? [a, b] : [b, a]);
 
 export function indexWiring(ws: Workspace) {
@@ -48,14 +49,17 @@ export async function resolveRuns(base: Wiring, cancelled: () => boolean) {
     if (![...ids].some(b => pending.has(pair(a, b)))) continue;
     const d = await get<Drawing>("/api/drawing/" + encodeURIComponent(a)).catch(() => null);
     if (!d || d.cut) continue;
-    const runs = new Map<string, Hop>();
+    const runs = new Map<string, Hop & { back: Set<string> }>();
     for (const g of d.groups) for (const row of g.rows) for (const run of [row.left, row.right]) {
       if (!run.length) continue;
       const b = run[run.length - 1].comp, k = pair(a, b);
       if (!ids.has(b) || !pending.has(k) || run.some(s => !wires.has(s.wire))) continue;
-      const h: Hop = runs.get(k) ?? { a, b, wires: [], via: [] };
+      const h = runs.get(k) ?? { a, b, wires: [], via: [], back: new Set<string>() };
+      let at = a;
       for (const s of run) {
         const w = wires.get(s.wire)!;
+        if (w.b === at && w.a !== at || w.a === s.comp && w.b !== s.comp) h.back.add(w.id);
+        at = s.comp;
         if (!h.wires.includes(w)) h.wires.push(w);
         if (s.comp && s.comp !== b && !h.via.includes(s.comp)) h.via.push(s.comp);
       }

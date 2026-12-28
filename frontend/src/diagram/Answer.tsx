@@ -1,10 +1,11 @@
+import { useMemo } from "react";
 import type { Issue, Node, Routes, Wire } from "../types";
 import { categories, stripe } from "./category";
 import { KindIcon } from "../theme";
 import { count, status } from "./blocks";
 import { pair, selection, type Hop, type Wiring } from "./connections";
 import { Flags, type MapActions } from "./Overview";
-import { RouteGraph } from "./RouteGraph";
+import { keyed, RouteGraph } from "./RouteGraph";
 
 export const partRef = (ref: string) => /^(component|pin|connector|protective):/.test(ref) ? ref.slice(ref.indexOf(":") + 1).split("/")[0] : "";
 
@@ -26,11 +27,12 @@ interface Props extends MapActions {
 export function Answer({ net, ids, found: answer, shown, choose, pending, incomplete, manual, notices, issue, ...p }: Props) {
   const { ws, groups, sim, pick, card, wire, expand, zoom } = p;
   const route = answer?.routes[shown];
+  const graph = useMemo(() => answer?.routes.map(r => keyed(r.parts)) ?? [], [answer]);
   const found = manual || ids.length === 1 || !!route;
-  const pins = new Map(route?.hops.flatMap(h => h.wires.map(w => [w.id, w.from + " → " + w.to])));
   const hops: Hop[] = !found ? [] : route ? route.hops.map(h => ({ a: h.a, b: h.b, via: h.via,
-    wires: h.wires.map(w => net.wires.get(w.id)).filter((w): w is Wire => !!w) })) : selection(net, ids);
-  const legs = new Map(hops.map(h => [pair(h.a, h.b), h]));
+    wires: h.wires.map(w => net.wires.get(w.id)).filter((w): w is Wire => !!w),
+    pins: new Map(h.wires.map(w => [w.id, w.from + " → " + w.to])) })) : selection(net, ids);
+  const legs = ids.slice(1).map((b, i) => route ? hops[i] : hops.find(h => pair(h.a, h.b) === pair(ids[i], b)));
   const wires = [...new Set(hops.flatMap(h => h.wires))];
   const parts = new Set([...ids, ...hops.flatMap(h => [h.a, h.b, ...h.via])]);
   const refs = new Set(wires.map(w => "conductor:" + w.id));
@@ -51,12 +53,12 @@ export function Answer({ net, ids, found: answer, shown, choose, pending, incomp
     </button> : <span>{id}</span>;
   };
   /** The pins of a wire: alone on the parts at the ends of its row, with the name on a splice or connector in between. */
-  const ends = (w: Wire, a: string, b: string) => {
+  const ends = (w: Wire, h: Hop, a: string, b: string) => {
     const at = (t: string) => { for (const id of [a, b]) for (const s of [`${name(id)} (${id}) `, name(id) + " ", id + " "]) if (t.startsWith(s)) return t.slice(s.length); return t; };
-    return w.b === a ? at(w.to) + " → " + at(w.from) : at(w.from) + " → " + at(w.to);
+    return (h.back?.has(w.id) ?? w.a !== h.a) === (h.a === a) ? at(w.to) + " → " + at(w.from) : at(w.from) + " → " + at(w.to);
   };
-  const entry = (w: Wire, a: string, b: string) => <button key={w.id} className={"wire-entry" + (sim?.items["conductor:" + w.id]?.status === "off" ? " is-off" : "")} onClick={() => wire(w.id)} title={w.from + " ↔ " + w.to}>
-    <strong>{w.label || w.id}</strong><span className="wire-name">{w.name || "—"}</span><span className="pins">{pins.get(w.id) ?? ends(w, a, b)}</span><small>{/^\d+$/.test(w.gauge) ? w.gauge + " AWG" : w.gauge || "—"}</small>
+  const entry = (w: Wire, h: Hop, a: string, b: string) => <button key={w.id} className={"wire-entry" + (sim?.items["conductor:" + w.id]?.status === "off" ? " is-off" : "")} onClick={() => wire(w.id)} title={w.from + " ↔ " + w.to}>
+    <strong>{w.label || w.id}</strong><span className="wire-name">{w.name || "—"}</span><span className="pins">{h.pins?.get(w.id) ?? ends(w, h, a, b)}</span><small>{/^\d+$/.test(w.gauge) ? w.gauge + " AWG" : w.gauge || "—"}</small>
     <small>{w.cls || w.voltage || "—"}</small><span className="wire-flags"><Flags state={status([], [w], sim)} /></span>
   </button>;
   const fan = ids.length === 1 && hops.length > 0;
@@ -78,19 +80,19 @@ export function Answer({ net, ids, found: answer, shown, choose, pending, incomp
         {pending && <p className="notice" role="status">{ids.length > 1 && !manual ? "Looking for the wiring…" : "Checking connector pins and splices…"}</p>}
         {incomplete && !route && ids.length !== 2 && <p className="notice">Some runs through connectors or splices could not be verified. Only confirmed connections are shown.</p>}
         {answer?.more && <p className="notice">Only the shortest routes are shown. There are more.</p>}
-        {answer?.equipment && <p className="notice">No route of breakers, switches and buses joins these parts. This one runs through other equipment.</p>}
+        {answer?.equipment && <p className="notice">No route of breakers, switches and buses joins these parts. {answer.routes.length > 1 ? "These run" : "This one runs"} through other equipment, and the sheet does not say how that joins its terminals.</p>}
         {route && route.unsure.length > 0 && <p className="notice">The sheet does not say which terminals are joined inside {route.unsure.map(name).join(", ")}. Check that before you rely on this route.</p>}
         {!found && !pending && <div className="no-path" role="status">
-          {!answer ? "The wiring could not be looked up" : answer.coils.length ? "Joined only by a relay coil" : answer.ground ? "Shared ground only" : "No wiring connection found"}
+          {!answer ? "The wiring could not be looked up" : answer.coils.length ? "Joined only by a relay coil" : answer.ground ? "Shared ground only" : answer.more ? "No route found, but the search was cut short" : "No wiring connection found"}
           <small>{name(ids[0])} ↔ {name(ids[1])}</small>
           {!!answer?.coils.length && <small>The wiring ends at the coil of {answer.coils.map(name).join(", ")}. A coil moves the contacts, but no current flows from one to the other.</small>}
           {answer?.ground && <small>Both are wired to ground. That is not a route between them.</small>}</div>}
         {found && <>
-          {!fan && (chain ? <RouteGraph routes={route ? answer!.routes.map(r => r.parts) : [ids]} shown={shown} choose={choose}
+          {!fan && (chain ? <RouteGraph routes={route ? graph : [ids]} shown={shown} choose={choose}
             part={(id, choose) => part(id, false, choose)}
-            tone={(a, b) => { const h = legs.get(pair(a, b)), st = h && status([], h.wires, sim); return (st?.hv ? "hv " : "") + (st?.off ? "off" : ""); }}
-            hop={(a, b) => { const h = legs.get(pair(a, b)); return h && h.wires.length > 1 && <button onClick={() => p.change([a, b])} title={h.wires.map(w => w.label || w.id).join(", ")}
-              aria-label={name(a) + " to " + name(b) + ", " + count(h.wires.length, "wire")}>{h.wires.length}</button>; }} /> :
+            tone={i => { const h = legs[i], st = h && status([], h.wires, sim); return (st?.hv ? "hv " : "") + (st?.off ? "off" : ""); }}
+            hop={i => { const h = legs[i]; return h && h.wires.length > 1 && <button onClick={() => p.change([h.a, h.b])} title={h.wires.map(w => w.label || w.id).join(", ")}
+              aria-label={name(h.a) + " to " + name(h.b) + ", " + count(h.wires.length, "wire")}>{h.wires.length}</button>; }} /> :
             <div className="chain" role="group" aria-label="Selected parts">{ids.map(id => <div key={id}>{part(id)}</div>)}</div>)}
           {notices && <div className="findings">
             {issues.map(i => <button className={"finding " + i.severity} key={i.k} onClick={() => issue(i)} title={i.message}>
@@ -101,19 +103,19 @@ export function Answer({ net, ids, found: answer, shown, choose, pending, incomp
           {hops.length > 0 && <div className={fan ? "fan" : ""}>
             {fan && <div className="origin">{part(ids[0])}</div>}
             <div className="runs">
-            {hops.map(h => {
-              const forward = ids.includes(h.a) && (!ids.includes(h.b) || ids.indexOf(h.a) < ids.indexOf(h.b));
+            {hops.map((h, n) => {
+              const forward = !!route || ids.includes(h.a) && (!ids.includes(h.b) || ids.indexOf(h.a) < ids.indexOf(h.b));
               const [a, b] = forward ? [h.a, h.b] : [h.b, h.a];
-              return <div className="run" key={pair(a, b)}>
+              return <div className="run" key={n}>
                 {!fan && part(a, true)}
                 <div>{h.via.length > 0 && <div className="via">Via {h.via.map(id => <span key={id}>{part(id, true)}</span>)}</div>}
-                  {(forward ? h.wires : [...h.wires].reverse()).map(w => entry(w, a, b))}</div>
+                  {(forward ? h.wires : [...h.wires].reverse()).map(w => entry(w, h, a, b))}</div>
                 {part(b, true)}
               </div>;
             })}
             </div>
           </div>}
-          {answer?.other && <p className="faint">There are other ways round through equipment such as displays and controllers. They are not shown.</p>}
+          {answer?.other && <p className="faint">Ways round through other equipment, such as displays and controllers, are not shown.</p>}
           {others.length > 0 && <div className="more-picks"><strong>Continue with</strong>{others.map((n: Node) =>
             <button key={n.id} className="btn btn-sm" onClick={() => pick(n)}>{n.name}</button>)}</div>}
         </>}

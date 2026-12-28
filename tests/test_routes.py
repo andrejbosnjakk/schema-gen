@@ -72,6 +72,56 @@ def test_two_poles_of_a_switch_are_two_lines(tmp_path):
     assert not found and not r["ground"]
 
 
+def test_no_and_nc_are_never_joined(tmp_path):
+    rows = [("Horn", "+", "Changeover relay", "terminal 87 (NO)"),
+            ("Changeover relay", "terminal 87a (NC)", "Lamp", "+"), (*BAT, "Changeover relay", "terminal 30 (COM)")]
+    r, found, _ = ask(tmp_path, rows, "Horn", "Lamp")
+    assert not found and not r["coils"]
+    assert ask(tmp_path, rows, "Main battery", "Lamp")[1] == [["Main battery", "Changeover relay", "Lamp"]]
+
+
+def test_a_branch_that_ends_is_no_second_route(tmp_path):
+    rows = [(*BAT, "Splice S1", ""), ("Splice S1", "", "Fuse 1", "in"), ("Splice S1", "", "Lamp", "+")]
+    assert ask(tmp_path, rows, "Main battery", "Lamp")[1] == [["Main battery", "Lamp"]]
+
+
+def test_a_route_may_come_back_through_another_pole(tmp_path):
+    rows = [(*BAT, "Dual switch", "terminal 1 (pole 1)"), ("Dual switch", "terminal 2 (pole 1)", "Fuse 1", "in"),
+            ("Fuse 1", "out", "Dual switch", "terminal 3 (pole 2)"), ("Dual switch", "terminal 4 (pole 2)", "Lamp", "+")]
+    assert ask(tmp_path, rows, "Main battery", "Lamp")[1] == [["Main battery", "Dual switch", "Fuse 1", "Dual switch", "Lamp"]]
+
+
+def test_an_enable_input_does_not_feed_a_fault_output(tmp_path):
+    rows = [("Control switch", "pin 1", "DC-DC converter", "EN"), ("DC-DC converter", "FAULT", "Lamp", "+"),
+            (*BAT, "DC-DC converter", "IN"), ("DC-DC converter", "OUT", "Horn", "+")]
+    r, found, name = ask(tmp_path, rows, "Control switch", "Lamp")
+    assert not found or [name[x] for x in r["routes"][0]["unsure"]] == ["DC-DC converter"]
+    assert ask(tmp_path, rows, "Main battery", "Horn")[1] == [["Main battery", "DC-DC converter", "Horn"]]
+
+
+def test_a_proven_way_leaves_out_the_wires_that_are_not_proven(tmp_path):
+    rows = [(*BAT, "Odd switch", "terminal A"), ("Odd switch", "terminal A", "Lamp", "pin 1"),
+            ("Odd switch", "terminal B", "Lamp", "pin 2"), ("Odd switch", "terminal C", "Horn", "+")]
+    r, _, _ = ask(tmp_path, rows, "Main battery", "Lamp")
+    assert not r["routes"][0]["unsure"] and len(r["routes"][0]["hops"][1]["wires"]) == 1
+
+
+def test_only_a_part_with_a_coil_is_named_for_its_coil(tmp_path):
+    rows = [("Pilot", "pin 1", "Dual switch", "terminal 1 (pole 1)"), ("Pilot", "pin 2", "Dual switch", "terminal 3 (pole 2)"),
+            ("Dual switch", "terminal 2 (pole 1)", "Relay", "terminal 86 (coil +)"),
+            ("Dual switch", "terminal 4 (pole 2)", "Relay", "terminal 86 (coil +)"), *RELAY[1:]]
+    r, found, name = ask(tmp_path, rows, "Pilot", "Pump")
+    assert not found and [name[x] for x in r["coils"]] == ["Relay"]
+
+
+def test_a_search_that_gives_up_says_so(tmp_path, monkeypatch):
+    rows = [(*BAT, "Lamp", "+"), (*BAT, "Display", "pin 1"), ("Display", "pin 2", "Heater", "pin 1"), ("Heater", "pin 2", "Lamp", "+")]
+    assert ask(tmp_path, rows, "Main battery", "Lamp")[0]["other"]
+    monkeypatch.setattr("schemagen.app.routes.STEPS", 1)
+    r, found, _ = ask(tmp_path, rows, "Main battery", "Lamp")
+    assert r["other"] or r["more"]
+
+
 def test_terminals_the_sheet_does_not_explain_are_said(tmp_path):
     rows = [(*BAT, "Odd switch", "terminal A"), ("Odd switch", "terminal B", "Lamp", "+"), ("Odd switch", "terminal C", "Horn", "+")]
     r, found, name = ask(tmp_path, rows, "Main battery", "Lamp")
@@ -83,7 +133,7 @@ def test_several_routes_shortest_first_and_no_more_than_it_says(tmp_path):
     r, found, _ = ask(tmp_path, feeds(2) + [(*BAT, "Lamp bus", "Stud")], "Main battery", "Lamp bus")
     assert found == [["Main battery", "Lamp bus"], ["Main battery", "Fuse 0", "Lamp bus"], ["Main battery", "Fuse 1", "Lamp bus"]] and not r["more"]
     r, found, _ = ask(tmp_path, feeds(MOST + 1), "Main battery", "Lamp bus")
-    assert len(found) == MOST and r["more"]
+    assert len(found) == MOST and r["more"] and not r["other"]      # the ninth is a fuse, not other equipment
 
 
 def test_parts_that_nothing_joins(tmp_path):
