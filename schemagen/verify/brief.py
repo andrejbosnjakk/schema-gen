@@ -69,7 +69,7 @@ def joined(ex: X.Expected) -> Groups:
 def _texts(d: Brief, sh: Any) -> dict[int, list[str]]:
     """The words on every line: a text at a line, with the lines of text above and below it that belong to it."""
     boxes = [o for o in sh.page.outlines if o.x1 - o.x0 >= 6 and o.y1 - o.y0 >= 6]
-    free = [r for r in sh.page.runs if r.top < sh.strip[1] - 0.2 and not any(o.x0 - 0.2 <= r.x0 and r.x1 <= o.x1 + 0.2 and o.y0 - 0.2 <= r.top and r.bot <= o.y1 + 0.2 for o in boxes)]
+    free = [r for r in sh.page.runs if r.top < (sh.table[1] if sh.table else sh.strip[1]) - 0.2 and not any(o.x0 - 0.2 <= r.x0 and r.x1 <= o.x1 + 0.2 and o.y0 - 0.2 <= r.top and r.bot <= o.y1 + 0.2 for o in boxes)]
     whole: list[tuple[list[Run], str]] = []
     used: set[int] = set()
     for r in sorted(free, key=lambda r: (r.top, r.x0)):
@@ -125,7 +125,7 @@ def _lines(d: Brief, groups: Groups, must: set[int], own: set[str]) -> None:
     ground = {c for c in ex.ground}
     side = lambda at, p: set().union(*(js for c, js in at.items() if c == p))  # noqa: E731
     for sh in d.sheets:
-        if not sh.wires or sh.rows: continue
+        if not sh.wires: continue
         said = _texts(d, sh)
         for j, w in enumerate(sh.wires):
             a, b = _end(d, sh, w, 0), _end(d, sh, w, 1)
@@ -197,7 +197,7 @@ def check_brief(d: Brief, source: dict[str, str] | None, groups: Groups) -> None
                 want = words(c.colour) if c.colour else ""
                 if want and not r.wire.removesuffix(", no wire").endswith(want): d.add("colour", f"table row {r.label}: '{r.wire}', the wire list says {want}", sh.n)
             _row_vs_model(d, r, c, sh.n)
-        for f in legible.findings(sh) if sh.rows else []: d.add(f.pop("kind"), f.pop("msg"), sh.n)
+        for f in legible.findings(sh) if not sh.wires else []: d.add(f.pop("kind"), f.pop("msg"), sh.n)
     for i in sorted(must):
         c = ex.conds[i]
         if same[c.label] == 1 and count[i] != 1 or c.label not in d.table_labels: d.add("missing" if not count[i] else "table", f"wire {c.label} is {'not' if not count[i] else f'{count[i]} times'} in the wire tables", conductor=c.id)

@@ -288,11 +288,12 @@ def _wire_beside(r: Run, page: Sheet) -> int | None:
 
 def _table(ob: SheetObs, runs: list[Run]) -> None:
     """The wire table, if the sheet has one: rows below the caption row LABEL / WIRE / FROM / TO / SEE. A row whose cells are too long goes on to further lines
-    (a line with no label belongs to the row above); a line `Sheet 3` says which sheet the rows after it speak of. The SEE cell is read as the end of the TO cell."""
+    (a line with no label belongs to the row above); a line `Sheet 3` says which sheet the rows after it speak of. The SEE cell is read as the end of the TO cell. The
+    list of a chapter has BETWEEN there, whose text runs over the rows of a connection."""
     heads = [r for r in runs if r.s == "LABEL"]
     for h in heads:
-        row = [r for r in runs if abs(r.cy - h.cy) < 0.6 and r.s in ("WIRE", "FROM", "TO", "SEE")]
-        if {r.s for r in row} != {"WIRE", "FROM", "TO", "SEE"}: continue
+        row = [r for r in runs if abs(r.cy - h.cy) < 0.6 and r.s in ("WIRE", "FROM", "TO", "SEE", "BETWEEN")]
+        if {r.s for r in row} not in ({"WIRE", "FROM", "TO", "SEE"}, {"WIRE", "FROM", "TO", "BETWEEN"}): continue
         xs = {"LABEL": h.x0, **{r.s: r.x0 for r in row}}
         body = sorted((r for r in runs if r.top > h.bot - 0.1), key=lambda r: (round(r.cy * 2), r.x0))
         lines: dict[int, list[Run]] = {}
@@ -302,11 +303,11 @@ def _table(ob: SheetObs, runs: list[Run]) -> None:
         acc: list[tuple[dict[str, str], int | None, float]] = []
         for k in sorted(lines):
             rs = lines[k]
-            cols = {"LABEL": "", "WIRE": "", "FROM": "", "TO": "", "SEE": ""}
+            cols = {"LABEL": "", "WIRE": "", "FROM": "", "TO": "", "SEE": "", "BETWEEN": ""}
             for r in sorted(rs, key=lambda r: r.x0):
                 c = max((n for n in xs if xs[n] <= r.x0 + 1.5), key=lambda n: xs[n], default="LABEL")
                 cols[c] = (cols[c] + " " + r.s).strip()
-            if cols["LABEL"] and not any(cols[c] for c in ("WIRE", "FROM", "TO", "SEE")) and (m := re.match(r"Sheet (\d+)", cols["LABEL"])):
+            if cols["LABEL"] and not any(cols[c] for c in ("WIRE", "FROM", "TO", "SEE", "BETWEEN")) and (m := re.match(r"Sheet (\d+)", cols["LABEL"])):
                 sheet, last = int(m.group(1)), max(r.bot for r in rs)
                 acc.append(({}, None, 0.0))                 # a heading ends the row above
                 continue
