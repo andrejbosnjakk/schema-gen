@@ -60,10 +60,11 @@ def say(g, old, new, table=False):
     """The text `old` (a pattern) becomes `new` on the sheets, or in the tables; at least once."""
     n = 0
     for sh in g["sheets"]:
-        if bool(sh["symbols"]) == table: continue
+        top = min((t["y"] for t in sh["texts"] if t["s"] == "LABEL"), default=1e9)          # the table under the drawing starts here
         for t in sh["texts"]:
+            if (t["y"] >= top) != table: continue
             if re.search(old, t["s"]): t["s"] = re.sub(old, new, t["s"]); n += 1
-        for w in sh["wires"]:
+        for w in sh["wires"] if not table else []:
             if re.search(old, w["label"]): w["label"] = re.sub(old, new, w["label"])
     assert n, old
 
@@ -93,6 +94,7 @@ SEEDS = {
     "the table has another colour": ("AVI-COM", lambda g: say(g, "^20 AWG red$", "20 AWG blue", True), "colour"),
     "the table has another pin": ("AVI-DSP", lambda g: say(g, "^Stall warning switch, pin 1", "Stall warning switch, pin 2", True), "table"),
     "a wire is not in the table": ("AVI-DSP", lambda g: say(g, r"^\S*W140\S*$", "", True), "missing"),
+    "the table says another sheet": ("EPS-DST", lambda g: say(g, "^Sheet 1", "Sheet 2", True), "table"),
 }
 
 
@@ -136,3 +138,21 @@ def test_the_same_list_gives_the_same_sheets():
     said = {subprocess.run([sys.executable, "-c", code, str(ROOT / "examples" / "aircraft")], env={**os.environ, "PYTHONHASHSEED": str(n), "PYTHONPATH": str(ROOT)},
                            capture_output=True, text=True, check=True).stdout for n in range(4)}
     assert len(said) == 1
+
+
+@pytest.mark.parametrize("name", ["aircraft", "demo"])
+def test_the_wires_stand_under_their_drawing(name):
+    """No list sheet while there is room under a drawing, and a drawing whose list goes on elsewhere says where (D141)."""
+    st = State(ROOT / "examples" / name)
+    for sc in manual_scopes(st):
+        ch = summary.Chapter(st, sc.partition(":")[2], {})
+        pages = ch.pages()
+        out = ch.book(pages)
+        on = {id(x): n for n, (pg, _) in enumerate(pages, 1) for x in pg}
+        assert len(on) == sum(len(pg) for pg, _ in pages)
+        for n, sh in enumerate(out, 1):
+            low, (_, y, _, h) = summary._bottom(dict(pages[n - 1][1])) if n <= len(pages) else 0.0, summary.areas(sh["size"])["area"]
+            heads = [t["s"] for t in sh["texts"] if re.match(r"Sheet \d+", t["s"])]
+            if n <= len(pages) and y + h - low > summary.LEAST + 10: assert heads and heads[0].startswith(f"Sheet {n}"), (sc, n, heads)
+            assert max(t["y"] + t["h"] for t in sh["texts"]) <= y + h + 0.5, (sc, n)
+            if any(re.match(rf"Sheet {n}\b", t["s"]) for m, o in enumerate(out, 1) if m != n for t in o["texts"]) and n <= len(pages): assert "listed on sheet" in sh["elsewhere"], (sc, n)  # noqa: E501

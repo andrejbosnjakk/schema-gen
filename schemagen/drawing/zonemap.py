@@ -217,3 +217,27 @@ def crossing_pages(st: Any, info: dict[str, str], size: str = "A3") -> list[Page
     return table(info, "Zone crossings to resolve", ["Wires between two zones with no disconnect or pass-through, and disconnect halves whose "
                                                      "wires lead into other zones than the one it faces."],
                  [("FINDING", 200.0), ("WHAT TO DO", aw - 200.0)], [list(r) for r in crossings(st)], size)
+
+
+def _down(e: Any, dy: float) -> Any:
+    """A text or a rule, dy lower."""
+    return {**e, **{k: e[k] + dy for k in ("y", "y1", "y2", "cy") if k in e}, **({"points": [[x, y + dy] for x, y in e["points"]]} if "points" in e else {})}
+
+
+def zone_pages(st: Any, info: dict[str, str], cross: bool = True) -> list[Page]:
+    """The zone map, the disconnects, the pass-throughs and (`cross`) the zone crossings to resolve, one under the other: a table that has room under what is before
+    it takes no page of its own."""
+    ax, ay, _, ah = areas("A3")["area"]
+    low = lambda ts, rs: max([ay, *(r[k] for r in rs for k in ("y1", "y2") if k in r), *(t["y"] + t["h"] for t in ts)])  # noqa: E731
+    out: list[tuple[list[str], str, list[Any], list[Any]]] = []            # (what is on the page, the note of the first, texts, rules)
+    for p in [*zone_map(st, info), *disconnect_pages(st, info), *(crossing_pages(st, info) if cross else [])]:
+        name, whole = p["title_block"]["title"], p["title_block"]["sheet"] == "1 of 1"
+        note = " ".join(t["s"] for t in p["notes"] if t["s"] != "NOTES")
+        top = low(*out[-1][2:]) + 2 * ROW if out else 0.0
+        if out and whole and top + ROW + low(p["texts"], p["rules"]) <= 2 * ay + ah:
+            names, _, texts, rules = out[-1]
+            names.append(name)
+            texts += [S.text(name, ax, top + ROW / 2, "left", "head", SIZE), *(_down(t, top + ROW - ay) for t in p["texts"])]
+            rules += [_down(r, top + ROW - ay) for r in p["rules"]]
+        else: out.append(([name], note, list(p["texts"]), list(p["rules"])))
+    return [_sheet(info, names[0] if len(names) == 1 else "Zones", [first], n, len(out), texts, rules, "A3") for n, (names, first, texts, rules) in enumerate(out, 1)]  # noqa: E501

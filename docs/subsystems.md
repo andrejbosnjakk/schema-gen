@@ -196,8 +196,8 @@ book. The normal manual has the same chapters without the front and back matter.
 
 ## The chapter of a sub-system (1.5, D140)
 
-A few sheets with the parts of the sub-system and one line per connection (`6 wires (signal) via HPW`), then the wire tables: every wire under its line, with gauge,
-colour and both pins, splices included. `subsystem:<key>` in the app and in both books is this chapter (`schemagen/drawing/summary.py`; its title block scope is
+A few sheets with the parts of the sub-system and one line per connection (`6 wires (signal) via HPW`), and under each drawing the table of its wires, with gauge,
+colour and both pins, splices included; what has no room there goes on on a sheet the heading names (D141). `subsystem:<key>` in the app and in both books is this chapter (`schemagen/drawing/summary.py`; its title block scope is
 `summary:<key>`). `schemagen draw --scope subsystem:<key>` still draws every wire on sheets of its own, as the manual did up to 1.4.
 
 A switch, relay, fuse, breaker or terminator with no sub-system and no power is drawn in the sub-system that owns most of

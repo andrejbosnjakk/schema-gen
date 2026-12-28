@@ -123,6 +123,7 @@ def _lines(d: Brief, groups: Groups, must: set[int], own: set[str]) -> None:
     ex = d.ex
     drawn: dict[tuple[str, str], list[set[str]]] = defaultdict(list)       # (part, what it is wired to) -> the wires each line names (all between them when it counts)
     ground = {c for c in ex.ground}
+    on_sheet: dict[int, set[str]] = defaultdict(set)
     side = lambda at, p: set().union(*(js for c, js in at.items() if c == p))  # noqa: E731
     for sh in d.sheets:
         if not sh.wires: continue
@@ -158,7 +159,7 @@ def _lines(d: Brief, groups: Groups, must: set[int], own: set[str]) -> None:
                 have = Counter(named)
                 if b == "CAN": bad = [js for _, at in of if (js := {ex.conds[i].label for i in at[a]}) & set(have) and not js <= set(have)]     # one bus of several
                 if bad or b != "CAN" and not any({ex.conds[i].label for i in lo} <= set(have) for lo in least): d.add("missing", f"the line between {a} and {b} names {', '.join(named)}, not every wire between them", sh.n)
-            drawn[a, b].append(names); drawn[b, a].append(names)
+            drawn[a, b].append(names); drawn[b, a].append(names); on_sheet[sh.n] |= names
             cls = lambda i: "CAN" if ex.conds[i].cls.startswith("CAN") else ex.conds[i].cls or "signal"  # noqa: E731
             if b != "ground" and (m["cls"] is None or not set(m["cls"].split(" + ")) <= {cls(i) for h in full for i in h} or not m["n"] and wires and set(m["cls"].split(" + ")) - {cls(i) for i in wires}):
                 d.add("label", f"the line between {a} and {b} says {m['cls']}, the wires are {', '.join(sorted({cls(i) for i in wires}))}", sh.n)
@@ -167,6 +168,11 @@ def _lines(d: Brief, groups: Groups, must: set[int], own: set[str]) -> None:
             if b not in ("ground", "CAN", "-") and only and len([1 for _, at in of if len(at) == 2]) == len(of) and not m["via"] and through: d.add("label", f"the line between {a} and {b} does not say that it goes through {', '.join(sorted(through))}", sh.n)
         inked.lines(d, sh)
         for f in legible.findings(sh): d.add(f.pop("kind"), f.pop("msg"), sh.n)
+    of_wire = {i: {ex.conds[k].label for k in on} for on, _ in groups for i in on}
+    for sh in d.sheets:                # the list says of every wire which drawing it is on
+        for r in sh.rows:
+            c = d.by_label.get(r.label)
+            if c is not None and r.sheet and not of_wire.get(c.i, set()) & on_sheet[r.sheet]: d.add("table", f"the list puts {r.label} on sheet {r.sheet}, no line there stands for it", sh.n)
     for on, at in groups:              # is every connection there?
         if not on & must: continue
         for p in set(at) & own - ground:

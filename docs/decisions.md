@@ -12,10 +12,10 @@ were written, so an early one may have been changed by a later one. Find the sub
 | Readable sheet, component list | D36 D123 D124 D131 D136 D137 |
 | Rules and checks | D9 D11 D12 D13 D32 D33 D35 D40 D97 D98 D99 |
 | Sub-systems, owners, zones, Wire IDs | D120 D121 D122 D125 D126 D128 D129 D130 |
-| Drawing engine | D106 D108 D109 D110 D111 D112 D114 D115 D116 D119 D132 D134 D138 D139 D140 |
+| Drawing engine | D106 D108 D109 D110 D111 D112 D114 D115 D116 D119 D132 D134 D138 D139 D140 D141 |
 | What a drawing or manual shows | D113 D117 D120 D125 D126 D127 D130 |
 | Contacts of switches and relays | D132 |
-| The verifier (`check-drawings`) | D110 D133 D135 D138 D139 D140 |
+| The verifier (`check-drawings`) | D110 D133 D135 D138 D139 D140 D141 |
 | Simulation | D14 D15 D16 D18 D19 D29 D44 D45 D48 D75 D84 D86 D96 |
 | App: screens and behaviour | D42 D49 D50 D51 D53 D55 to D58 D76 to D80 D82 D87 D88 D95 D105 D131 |
 | App: server, errors, session | D22 D24 D46 D47 D100 D104 |
@@ -1097,3 +1097,11 @@ may show again next launch. Replay from the help menu works at any time and reco
 - Both books and the viewer use these chapters. The Export menu lost `Component diagrams` (a PDF per component) and `Overview` (it comes with the manual). The engine for
   single components stays: a component's card shows and saves its diagram, and `schemagen draw --scope` draws any scope.
 - The verifier has its own reading of these chapters (`verify/brief.py`). tests/test_summary.py makes thirteen things wrong on them, one by one; each is found.
+
+## D141. The wires of a drawing stand under it
+- Why: the first real manual made with D140 had many sheets more than half empty, wire tables on pages of their own, and tables that ran over by a line or two onto one more page.
+- The table of a drawing starts in the free room under it. What has no room there goes on under a later drawing or on list sheets at the end; the heading and the notes of the
+  drawing name the sheet. The connection a row belongs to is a column (BETWEEN) and no longer a heading row, and is left out when the two ends of the row say it.
+- The fewest pages are chosen: with wires of later drawings in the room that is left, or with A3 sheets made as large as the largest (printed on A3 at 84 %), only when that saves one.
+- Zone map, disconnects, pass-throughs and zone crossings share a page when they fit.
+- The verifier reads a sheet with a drawing and a table, and holds the sheet number a row stands under against the lines on that sheet.

@@ -101,6 +101,6 @@ def test_review_edition(manual, tmp_path):
         assert any(lvl == 3 for lvl, *_ in pdf.doc.get_outlines())          # the sheets of a chapter
         for n in (1, pages): assert f"of {pages}" in pdf.pages[n - 1].extract_text()
     assert top == ["Cover", "How to read", "Zones", "Power distribution", "Sub-systems", "To be assigned", "Zone crossings to resolve", "Open findings"]
-    assert mid[2].startswith("Sub-system EPS-DST") and mid[3].startswith("Sub-system EPS-BMS")   # power first, then `systems:` order
+    assert mid[0].startswith("Sub-system EPS-DST") and mid[1].startswith("Sub-system EPS-BMS")   # power first, then `systems:` order
     rules = {i.rule for i in R.findings(st)}
     assert {"gauge-protection", "open-end", "owner-ambiguous", "gauge-tbd"} <= rules and "zone-crossing" not in rules

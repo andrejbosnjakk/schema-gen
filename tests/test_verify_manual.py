@@ -225,7 +225,7 @@ def test_a_book_with_wrong_pages_is_found(world, books, tmp_path):
     """A page left out, two pages exchanged, the last chapters left out: each is found from the book alone."""
     for name in ("wiring-manual.pdf", "wiring-manual-review.pdf"):
         p = list(range(len(PdfDocument(str(books / name)))))
-        for how, order in (("dropped", p[:30] + p[31:]), ("exchanged", [*p[:30], p[31], p[30], *p[32:]]), ("cut", p[:40]), ("same", p)):
+        for how, order in (("dropped", p[:12] + p[13:]), ("exchanged", [*p[:12], p[13], p[12], *p[14:]]), ("cut", p[:18]), ("same", p)):
             d = tmp_path / f"{how}-{name[:-4]}"
             d.mkdir()
             _cut(books / name, d / name, order)
