@@ -7,7 +7,7 @@ import { Answer, partRef } from "./diagram/Answer";
 import { Lookup } from "./diagram/Lookup";
 import { Overview } from "./diagram/Overview";
 import { blocks, count, status, type Block } from "./diagram/blocks";
-import { indexWiring, resolveRuns, routes } from "./diagram/connections";
+import { indexWiring, resolveRuns } from "./diagram/connections";
 import type { ColourBy } from "./diagram/category";
 import { Issues, SkeletonRows, Wires } from "./panels";
 import { NeedSourceDialog, SimSummary } from "./simulate";
@@ -15,7 +15,7 @@ import { ChangesDialog, summary, useSheet, WhereDialog } from "./refresh";
 import { classVoltage, SourceDialog } from "./source";
 import { Logo } from "./theme/icons";
 import { startTour, stopTour, Tour } from "./tour";
-import type { CardTarget, Changes, ExportStatus, Issue, NeedSource, Node, Overlay, Refreshed, Session, SimGroup, Wire, Workspace } from "./types";
+import type { CardTarget, Changes, ExportStatus, Issue, NeedSource, Node, Overlay, Refreshed, Routes, Session, SimGroup, Wire, Workspace } from "./types";
 import { ExportProgress, Glyph, MenuButton, Toasts, type Toast } from "./ui";
 import { DiagramViewer } from "./viewer";
 
@@ -282,10 +282,18 @@ export function App() {
   }, [base]);
   const ready = resolved && resolved.nodes === base?.nodes ? resolved : undefined;
   const net = ready ?? base;
-  const alternatives = useMemo(() => net && ends[0] && ends[1] ? routes(net, ends[0], ends[1]) :
-    { paths: [], shared: false, limited: false }, [net, ends]);
-  const route = alternatives.paths[choice] ?? alternatives.paths[0];
-  const ids = picked.length ? picked : route ?? ends.filter(Boolean);
+  // the wiring between the two parts asked for; kept with what it answers, so an answer to an earlier question is never shown
+  const [answered, setAnswered] = useState<{ ws: Workspace; ends: string[]; r: Routes | null } | null>(null);
+  const wiring = ws?.conductors;
+  const ask = useCallback(() => {
+    if (!ws || !ends[0] || !ends[1]) return;
+    get<Routes>(`/api/routes?a=${encodeURIComponent(ends[0])}&b=${encodeURIComponent(ends[1])}`).then((r) => setAnswered({ ws, ends, r }),
+      (e) => { setAnswered({ ws, ends, r: null }); fail(e, ask); });
+  }, [wiring, ends, fail]);  // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(ask, [ask]);
+  const reply = answered?.ends === ends && answered.ws.conductors === wiring ? answered : undefined;
+  const found = !picked.length && reply?.r || undefined, route = found?.routes[choice] ?? found?.routes[0];
+  const ids = picked.length ? picked : route?.parts ?? ends.filter(Boolean);
   const answer = ids.length > 0;
   const enabled = !!(picked.length || ids.length === 1 || route);
   const change = (next: string[]) => {
@@ -394,7 +402,8 @@ export function App() {
       {issuesOpen && <Issues issues={ws?.issues ?? null} loading={busy} sel={selIssue} onPick={pickIssue} onClose={() => setPanel(null)} />}
       <main className="canvas" aria-busy={busy}>
         {ws && !busy && map && net ? answer ?
-          <Answer key={JSON.stringify(ends)} {...map} paint={paint} mark={mark?.ids} net={net} ids={ids} {...alternatives} choose={setChoice} pending={net.extra.size > 0 && !ready}
+          <Answer key={JSON.stringify(ends)} {...map} paint={paint} mark={mark?.ids} net={net} ids={ids} found={found} shown={route ? found!.routes.indexOf(route) : 0} choose={setChoice}
+            pending={ends[0] && ends[1] && !picked.length ? !reply : net.extra.size > 0 && !ready}
             incomplete={!!ready?.incomplete} manual={!!picked.length} notices={!card && !issuesOpen && !simOpen}
             issue={i => { setCard(null); setPanel("issues"); setSelIssue(i.k); act("issue-click"); }} /> :
           full ? <Diagram colourBy={by} paint={paint} mark={mark?.ids ?? null} ws={ws} focus={focus} selWire={selWire} picked={picked}

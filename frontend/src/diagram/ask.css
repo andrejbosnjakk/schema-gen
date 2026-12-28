@@ -97,21 +97,25 @@
 .result { max-width: 1440px; margin: auto; }
 .result-head { flex-wrap: wrap; min-height: var(--control-h); }
 .result-head label { white-space: nowrap; font-weight: var(--fw-med); }
-.result-head select { width: min(40vw, 480px); }
 .chain { display: flex; align-items: stretch; padding-block: var(--s3); overflow-x: auto; }
-.step { flex: 0 1 224px; min-width: 136px; display: flex; }
 .chain > div:only-child .station { min-width: 204px; }
 .station { position: relative; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: var(--s1);
   flex: 1; min-height: calc(2 * var(--s6)); padding: var(--s1); overflow-wrap: anywhere; max-width: 240px; min-width: 96px;
   font-size: var(--fs-sm); background: var(--surface); font-weight: var(--fw-med); border: var(--border-w) solid var(--border-strong); border-radius: var(--radius); }
 .station .dot { position: absolute; right: var(--s1); top: var(--s1); }
-.chain > :first-child .station, .chain > :last-child .station, .chain > div:only-child .station { background: var(--accent-soft); border-color: var(--accent); }
-.bridge { flex: 0 1 80px; position: relative; display: grid; align-content: center; justify-items: center; min-width: var(--s3); }
-.bridge small { position: absolute; top: 50%; }
-.bridge::before { content: ""; width: 100%; border-top: 2px solid var(--text-3); }
-.bridge:hover::before { border-color: var(--accent); }
-.bridge.hv::before { border-color: var(--cat-5); }
-.bridge.off::before { border-color: var(--text-3); border-style: dashed; }
+.chain > div:only-child .station { background: var(--accent-soft); border-color: var(--accent); }
+.route-scroll { overflow-x: auto; padding-block: var(--s2); }
+.route-graph { position: relative; margin-inline: auto; }
+.route-graph > svg { position: absolute; inset: 0; fill: none; stroke: var(--border-strong); stroke-width: 1.5; stroke-linejoin: round; }
+.route-graph > svg path.on { stroke: var(--accent); stroke-width: 2.5; }
+.route-graph > svg path.on.hv { stroke: var(--cat-5); }
+.route-graph > svg path.off { stroke: var(--text-3); stroke-dasharray: 6 4; }
+.stop, .hop { position: absolute; translate: -50% -50%; display: flex; }
+.stop .station { min-height: 0; min-width: 0; padding: var(--s-half); line-height: 1.25; }
+.stop.end .station { background: var(--accent-soft); border-color: var(--accent); }
+.stop.off-route .station { color: var(--text-2); border-color: var(--border); }
+.hop button { background: var(--canvas); border: var(--border-w) solid var(--accent); border-radius: var(--radius-sm); font-size: var(--fs-xs); min-width: 20px; min-height: 20px; }
+.result .seg .seg-btn { min-width: var(--control-h-sm); }
 .findings, .more-picks { display: flex; align-items: center; gap: var(--s1); flex-wrap: wrap; }
 .findings:not(:empty), .notice { margin-bottom: var(--s2); }
 .result-head + .findings:not(:empty), .notice { margin-top: var(--s2); }
@@ -132,7 +136,7 @@
 .run { display: grid; align-items: center; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr); }
 .run + .run, .wire-entry + .wire-entry { border-top: var(--border-w) solid var(--border); }
 .run > div { border-inline: var(--border-w) solid var(--border); }
-.wire-entry { display: grid; grid-template-columns: minmax(10ch, 1fr) 2fr 9ch 8ch auto; align-items: center; gap: var(--s1);
+.wire-entry { display: grid; grid-template-columns: minmax(6ch, .6fr) 1.6fr 1.4fr 8ch 7ch auto; align-items: center; gap: var(--s1);
   padding: var(--s1) var(--s2); width: 100%; text-align: left; overflow-wrap: anywhere; }
 .wire-entry strong { color: var(--accent); font-weight: var(--fw-med); }
 .via, .part-link { padding: var(--s1) var(--s2); text-align: left; font-size: var(--fs-sm); overflow-wrap: anywhere; }
@@ -161,14 +165,14 @@
   .run { grid-template-columns: 1fr 1fr; }
   .fan .run { grid-template-columns: 1fr; }
   .run > div { grid-row: 2; grid-column: 1 / -1; }
-  .wire-entry { grid-template-columns: 1fr 2fr auto auto auto; }
+  .wire-entry { grid-template-columns: 1fr 2fr 2fr auto auto auto; }
 }
 .answer-scroll { container-type: inline-size; }
 @container (max-width: 930px) {
   .wire-entry { grid-template-columns: minmax(0, 1fr) auto auto auto; padding: var(--s1); font-size: var(--fs-sm); }
-  .wire-entry > span:not(.wire-flags) { grid-row: 2; grid-column: 1 / -1; }
+  .wire-entry > .wire-name { grid-row: 2; grid-column: 1 / -1; }
+  .wire-entry > .pins { grid-row: 3; grid-column: 1 / -1; }
   .run .part-link { padding-inline: var(--s1); }
-  .result-head select { width: min(60cqw, 440px); }
 }
 .station.is-off, .part-link.is-off, .wire-entry.is-off { color: var(--text-2); border: var(--border-w) dashed var(--text-3); background: var(--surface); }
 .ask .station.is-off { border-style: dashed; }

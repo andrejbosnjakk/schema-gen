@@ -1,12 +1,10 @@
 // A hop is a run between peers, including its connector pins and splices. A map
 // edge alone cannot tell us whether two wires on a harness use the same pin.
 import { get } from "../api";
-import type { Drawing, Node, Wire, Workspace } from "../types";
+import type { Drawing, Wire, Workspace } from "../types";
 
 export type Hop = { a: string; b: string; wires: Wire[]; via: string[] };
 export const pair = (a: string, b: string) => JSON.stringify(a < b ? [a, b] : [b, a]);
-const ground = (w: Wire) => /^(GND|ground)$/i.test(w.cls);
-const isReturn = (h: Hop) => h.wires.length > 0 && h.wires.every(ground);
 
 export function indexWiring(ws: Workspace) {
   const nodes = new Map(ws.components.map(n => [n.id, n]));
@@ -66,64 +64,6 @@ export async function resolveRuns(base: Wiring, cancelled: () => boolean) {
     for (const [k, h] of runs) { hops.set(k, h); pending.delete(k); }
   }
   return { ...base, hops, incomplete: pending.size > 0 };
-}
-
-type Graph = Map<string, string[]>;
-const terminal = (n: Node) => n.kind === "harness" || n.kind === "terminator";
-function graph(net: Wiring, include: (h: Hop) => boolean) {
-  const adj: Graph = new Map([...net.nodes.keys()].map(k => [k, []]));
-  for (const h of net.hops.values()) {
-    if (!include(h)) continue;
-    adj.get(h.a)!.push(h.b);
-    adj.get(h.b)!.push(h.a);
-  }
-  return adj;
-}
-
-/** Breadth first, without joining unrelated pins inside a harness. */
-function distances(net: Wiring, adj: Graph, from: string, skip = new Set<string>()) {
-  const d = new Map([[from, 0]]), queue = [from];
-  for (const a of queue) {
-    if (a !== from && terminal(net.nodes.get(a)!)) continue;
-    for (const b of adj.get(a) ?? []) if (!skip.has(b) && !d.has(b)) {
-      d.set(b, d.get(a)! + 1);
-      queue.push(b);
-    }
-  }
-  return d;
-}
-
-/** Enumerate simple component chains. Prune branches that cannot reach the far
- * end without revisiting a pick. Never advertise a capped search as complete. */
-export function routes(net: Wiring, from: string, to: string) {
-  const adj = graph(net, h => !isReturn(h) && net.nodes.get(h.a)?.kind !== "ground" && net.nodes.get(h.b)?.kind !== "ground");
-  const paths: string[][] = [];
-  const dist = distances(net, adj, to);
-  let limited = false, budget = 10000;
-  if (dist.has(from)) {
-    const visit = (path: string[], used: Set<Wire>) => {
-      const a = path[path.length - 1];
-      if (a === to) { paths.push(path); return; }
-      const rest = distances(net, adj, to, new Set(path));
-      const next = adj.get(a)!.filter(b => rest.has(b) && (b === to || !terminal(net.nodes.get(b)!)));
-      next.sort((x, y) => rest.get(x)! - rest.get(y)! || x.localeCompare(y));
-      for (const b of next) {
-        // Going out and back over a shared splice stub is not a second route.
-        const wires = net.hops.get(pair(a, b))!.wires;
-        if (wires.some(w => used.has(w))) continue;
-        if (paths.length >= 250 || --budget <= 0) { limited = true; break; }
-        visit([...path, b], new Set([...used, ...wires]));
-      }
-    };
-    visit([from], new Set());
-  }
-  const signals = (path: string[]) => path.slice(1).filter((b, i) =>
-    !net.hops.get(pair(path[i], b))!.wires.some(w => /\d\s*V|HV/i.test(w.cls))).length;
-  // Direct first, then voltage-only chains before mixed power/data connections.
-  const priority = (p: string[]) => p.length === 2 ? 0 : signals(p) ? 2 : 1;
-  paths.sort((a, b) => priority(a) - priority(b) || a.length - b.length || signals(a) - signals(b));
-  const shared = !paths.length && distances(net, graph(net, isReturn), to).has(from);
-  return { paths, limited, shared };
 }
 
 /** D127 draws all runs between the picks, including any additional cross-links. */
