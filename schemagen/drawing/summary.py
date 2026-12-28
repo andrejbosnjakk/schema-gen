@@ -6,9 +6,10 @@ boxes     every part of the sub-system, and the parts of others it is wired to w
 lines     `L05 (14 V)`, `6 wires (signal) via HPW`: the wires counted where they leave the part. Where a splice joins more than two parts the lines are a star around
           what feeds them; a CAN bus is a bar all its parts are on. Ground is a mark at the part with its ground wires.
 sheets    the proportions of A3, at most BIG (printed on A3 at 84 %); what does not fit goes on to a further sheet, a part on both when lines of it are on both.
-tables    the wires by connection, `Sheet 2: VCU - Relay`, in the order of the sheets."""  # noqa: E501
+tables    the wires by connection under the drawing they are on; what has no room there goes on under a later drawing or on list sheets after them, and both say so."""  # noqa: E501
 from __future__ import annotations
 
+import math
 import re
 from collections import Counter, defaultdict
 from typing import Any
@@ -18,8 +19,7 @@ from . import overview as O
 from . import symbols as S
 from .scope import adopted, scene, symbol
 from . import table as T
-from .geometry import SHEETS
-from .style import SIZE, areas, text_w
+from .style import GRID, SIZE, areas, dims, text_w, wrap_all
 
 Elem = dict[str, Any]
 A3 = (420.0, 297.0)
@@ -29,6 +29,8 @@ PAD_ = 5.0        # half the room between two boxes above each other
 WIDTH = 390.0     # blocks of parts stand side by side up to this width
 MOST = 24         # and at most when two sheets that fit together become one
 HUB = 7           # a part wired to more others than this is repeated on the sheets instead of holding them together
+LEAST = 25.0      # room under a drawing (mm) from which the wire list goes on there
+SHARE = (10, 10, 7)          # the widths of FROM, TO and BETWEEN
 FEEDS = {"battery": 0, "dcdc": 1, "breaker": 2, "fuse": 2, "relay": 3, "switch": 4, "controller": 5}
 
 
@@ -220,9 +222,10 @@ def words(x: Elem) -> str:
     return f"{n} ({' + '.join(cls)})" + (f" via {', '.join(sorted(x['via'], key=_natural))}" if x["via"] else "")
 
 
-NOTES = ["One line is one connection, with its wires or their number; the table after the sheets lists every wire with both pins, gauge and colour. Black: signals and ground, red: power, blue: CAN.",  # noqa: E501
-         "Splices are left out: where one joins several parts, the lines start at the part that feeds them. A box with a broken edge belongs to another sub-system. "
-         "A ground mark carries the part's ground wires."]
+NOTES = ["One line is one connection, with its wires or their number. Black: signals and ground, red: power, blue: CAN. Splices are left out: where one joins several parts, "  # noqa: E501
+         "the lines start at the part that feeds them. A box with a broken edge belongs to another sub-system. A ground mark carries the part's ground wires.",
+         "The list has every wire of the sub-system with both ends, by the drawing it is on. LABEL is what is printed on the wire; BETWEEN says which parts it connects "  # noqa: E501
+         "when its ends are splices or connectors."]
 
 
 def ink(cls: set[str]) -> str:
@@ -237,6 +240,8 @@ class Chapter:
         self.meta, self.whole = meta, scene(st, f"subsystem:{key}")
         self.parts, self.cons, self.behind = connections(st, key)
         self.mine = {i["id"].partition(":")[2] for i in self.whole["items"] if i["role"] == "in_scope"}
+        self.ends = {c.id: {c.from_.device, c.to.device} for c in st.m.conductors}
+        self.ground = {c.raw for c in st.m.components if c.kind == "bus" and symbol(st, c) == "ground"}
         ad = adopted(st)
         self.home = {p: c.key or ad.get(p) or next(iter(c.power), "") for p, c in self.parts.items()}
         self.feeds: dict[str, set[str]] = defaultdict(set)          # a breaker or a bus of this sub-system: the others it feeds
@@ -326,43 +331,96 @@ class Chapter:
         c = self.parts.get(p)
         return (c.name or c.id) if c else "ground" if p == "ground" else p.partition(":")[2]
 
-    def groups(self, pages: list[list[Elem]]) -> list[tuple[str, list[Elem]]]:
-        """The rows of the wire table under the connection they belong to, in the order of the sheets."""
+    def groups(self, pages: list[list[Elem]]) -> list[tuple[int, str, list[Elem]]]:
+        """The rows of the wire table by the connection they belong to, in the order of the sheets: (sheet, the parts it is between, rows). No parts when the two
+        ends of every row say them."""
         on = {frozenset((x["a"], x["b"])): (n, k) for n, pg in enumerate(pages, 1) for k, x in enumerate(pg)}
         by: dict[Any, list[Elem]] = defaultdict(list)
         for row in T.rows(dict(items=self.whole["items"], wires=self.whole["wires"], flags=[])):
             by[frozenset(self.behind[row["id"]])].append(row)
         out = []
         for cons in sorted(by, key=lambda cs: (not cs, min((on[c] for c in cs), default=(0, 0)), sorted(sorted(c) for c in cs))):
-            if not cons: out.append(("Not on a sheet: wires that lead to no other part", by[cons])); continue
+            if not cons: out.append((0, "leads to no other part", by[cons])); continue
             all_ = {p for c in cons for p in c}
             hub = next(iter(sorted((p for p in all_ if all(p in c for c in cons)), key=lambda p: (p == "ground", p not in self.parts or self.parts[p].id not in self.mine, _natural(p)))), "")  # noqa: E501
             rest = [self.name(p) for p in sorted(all_ - {hub}, key=_natural)]
-            text = f"Sheet {min(on[c] for c in cons)[0]}: {self.name(hub) if hub else ''} - "
-            full = len(rest)
-            while rest and text_w(text + ", ".join(rest) + f" and {full - len(rest)} more") > areas("A3")["area"][2] - 30: rest.pop()
-            if len(rest) < full: rest[-1] += f" and {full - len(rest)} more"
-            out.append((text + ", ".join(rest), by[cons]))
+            more = f" and {len(rest) - 3} more" if len(rest) > 4 else ""
+            if more: rest = rest[:3]
+            text = f"{self.name(hub) + ' - ' if hub else ''}{', '.join(rest)}{more}"
+            direct = len(cons) == 1 and all(self.ends[r["id"]] == all_ or "ground" in all_ and self.ends[r["id"]] & all_ and self.ends[r["id"]] & self.ground for r in by[cons])  # noqa: E501
+            out.append((min(on[c] for c in cons)[0], "" if direct else text, by[cons]))
         return out
 
-    def tables(self, pages: list[list[Elem]]) -> list[dict[str, Any]]:
-        groups = self.groups(pages)
-        cols, high = T.columns([r for _, rs in groups for r in rs]), areas("A3")["area"][3]
-        out: list[tuple[list[tuple[str, Any]], list[Elem]]] = [([], [])]
-        used = T.ROW
-        for head, rs in groups:
+    def fill(self, left: list[tuple[int, str, list[Elem]]], cap: float, cols: tuple[float, ...]) -> tuple[list[tuple[str, Any]], list[tuple[int, str, list[Elem]]]]:
+        """The lines of a table of at most cap mm from what is left of the groups, and what is left after it."""
+        lines: list[tuple[str, Any]] = []
+        used, now = T.ROW, -1                      # the caption row
+        for g, (n, text, rs) in enumerate(left):
+            say = wrap_all(text, cols[6] - cols[5] - 2, SIZE) if text else []
             for i, r in enumerate(rs):
-                need = T.row_h(r, cols) + (0 if i else T.ROW)
-                if out[-1][0] and used + need > high:
-                    out.append(([], [])); used = T.ROW
-                    if i: out[-1][0].append(("head", head + " (continued)")); used += T.ROW
-                if not i: out[-1][0].append(("head", head)); used += T.ROW
-                out[-1][0].append(("row", r)); out[-1][1].append(r); used += T.row_h(r, cols)
-        made = []
-        for lines, rows in out:
-            rules, texts = T.draw(lines, "A3", areas("A3")["area"][1], cols)
-            made.append(dict(size="A3", w_mm=SHEETS["A3"][0], h_mm=SHEETS["A3"][1], grid_mm=5.0, symbols=[], wires=[], texts=texts, flags=[], rules=rules, table=dict(sheet=0, rows=T.row_data(rows))))  # noqa: E501
-        return made
+                r = {**r, "see": ""}
+                k = round(T.row_h(r, cols) / T.ROW)
+                row = dict(r, span=say[:k] if i < len(rs) - 1 else say, open=i < len(rs) - 1)
+                say = say[k:]
+                need = T.row_h(row, cols) + (T.ROW if n != now else 0)
+                if used + need > cap + 1e-6:
+                    if lines and lines[-1][0] == "row": lines[-1][1]["open"] = False
+                    return lines, [(n, text, rs[i:]), *left[g + 1:]]
+                if n != now: lines.append(("head", f"Sheet {n}" if n else "Not on a sheet")); now = n
+                lines.append(("row", row)); used += need
+        return lines, []
+
+    def book(self, pages: list[tuple[list[Elem], dict[str, Any]]]) -> list[dict[str, Any]]:
+        """The pages of the chapter: every drawing with its own wires under it, then those the drawings before it had no room for, and list sheets for the rest. The
+        fewest pages: when it saves one, wires of later drawings fill the room that is left (`ahead`) or some sheets are larger (BIG, printed on A3 as well)."""
+        groups = self.groups([pg for pg, _ in pages])
+        rs = [r for _, _, x in groups for r in x]
+        low = [_bottom(sh) for _, sh in pages]
+        big = f"{BIG[0]:g}x{BIG[1]:g}"
+        cols = {z: T.columns(rs, z, SHARE) for z in {"A3", big, *(sh["size"] for _, sh in pages)}}
+        small = [k for k, (_, sh) in enumerate(pages) if areas(sh["size"])["area"][3] < areas(big)["area"][3]]
+        best: tuple[list[str], list[tuple[list[tuple[str, Any]], float]]] | None = None
+        for grown, ahead in ((g, a) for g in range(len(small) + 2) for a in (False, True)):
+            sizes = [big if k in small[:grown] else sh["size"] for k, (_, sh) in enumerate(pages)]
+            rest = big if grown > len(small) else "A3"
+            left, made = groups, []
+            for k, z in enumerate(sizes):
+                y = math.ceil((low[k] + T.GAP) / GRID) * GRID
+                cap = areas(z)["area"][1] + areas(z)["area"][3] - y
+                own, early, late = [g for g in left if g[0] == k + 1], [g for g in left if 0 < g[0] <= k], [g for g in left if g[0] > k + 1 or not g[0]]
+                lines: list[tuple[str, Any]] = []
+                if cap >= LEAST and (now := own + early + (late if ahead else [])):
+                    lines, over = self.fill(now, cap, cols[z])
+                    left = sorted(over + ([] if ahead else late), key=lambda g: g[0] or 10 ** 6)
+                made.append((lines, y))
+            while left:
+                lines, left = self.fill(left, areas(rest)["area"][3], cols[rest])
+                sizes.append(rest); made.append((lines, areas(rest)["area"][1]))
+            if best is None or len(made) < len(best[1]): best = (sizes, made)
+        assert best is not None
+        at: dict[str, list[int]] = defaultdict(list)          # `Sheet 2` -> the pages with its wires
+        for k, (lines, _) in enumerate(best[1], 1):
+            for a, v in lines:
+                if a == "head": at[v].append(k)
+        out = []
+        for k, (z, (lines, y)) in enumerate(zip(best[0], best[1]), 1):
+            w, h = dims(z) or A3
+            sh: dict[str, Any] = dict(pages[k - 1][1]) if k <= len(pages) else dict(grid_mm=5.0, symbols=[], wires=[], texts=[], flags=[])
+            said = [(a, v + (" (continued)" if at[v][0] < k else "") + (f", goes on on sheet {min(n for n in at[v] if n > k)}" if at[v][-1] > k else "") if a == "head" else v) for a, v in lines]  # noqa: E501
+            rules, texts = T.draw(said, z, y, cols[z], "BETWEEN") if lines else ([], [])
+            else_ = [str(n) for n in at.get(f"Sheet {k}", []) if n != k] if k <= len(pages) else []
+            out.append(dict(sh, size=z, w_mm=w, h_mm=h, texts=[*sh["texts"], *texts], rules=[*sh.get("rules", []), *rules], table=dict(sheet=0, rows=T.row_data([v for a, v in lines if a == "row"])),  # noqa: E501
+                            elsewhere=f"The {'other ' if k in at.get(f'Sheet {k}', []) else ''}wires of this drawing are listed on sheet {' and '.join(else_)}." if else_ else ""))  # noqa: E501
+        return out
+
+
+def _bottom(sh: dict[str, Any]) -> float:
+    """The lowest ink of a drawing."""
+    ys = [y for w in sh["wires"] for _, y in w["points"]] + [t["y"] + t["h"] for t in sh["texts"]]
+    for s in sh["symbols"]:
+        ys += [t["y"] + t["h"] for t in s.get("texts", [])]
+        for p in s["prims"]: ys += [p[k] for k in ("y1", "y2") if k in p] + ([p["y"] + p["h"]] if "h" in p else []) + ([p["cy"] + p["r"]] if "cy" in p else []) + [q[1] for q in p.get("points", [])]  # noqa: E501
+    return float(max(ys, default=0.0))
 
 
 def draw(st: Any, key: str, meta: dict[str, str] | None = None) -> Any:
@@ -370,10 +428,10 @@ def draw(st: Any, key: str, meta: dict[str, str] | None = None) -> Any:
     ch = Chapter(st, key, meta or {})
     pages = ch.pages()
     if not pages: ch.info = O._info(ch.whole, ch.whole["title"], ch.meta)
-    out = [sh for _, sh in pages] + ch.tables([pg for pg, _ in pages])
+    out = ch.book(pages)
     info = dict(ch.info, title=ch.whole["title"], scope=f"summary:{key}")
     for n, sh in enumerate(out, 1):
-        sh.pop("unlabeled", None)
+        sh.pop("unlabeled", None); more = sh.pop("elsewhere", "")
         sh.update(n=n, of=len(out), table=dict(sh["table"], sheet=n))
-        sh.update(S.furniture(info, sh["size"], n, len(out), [], NOTES if sh["symbols"] else ["The wires of this sub-system by connection, in the order of the sheets before. LABEL is what is printed on the wire."]))  # noqa: E501
+        sh.update(S.furniture(info, sh["size"], n, len(out), [], ([more] if more else []) + NOTES if sh["symbols"] else NOTES[1:]))
     return dict(version=1, drawing=info, sheets=out)

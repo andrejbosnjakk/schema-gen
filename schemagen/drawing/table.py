@@ -64,21 +64,22 @@ def rows(pg: Elem) -> list[Elem]:
     return sorted(out.values(), key=lambda r: (_natural(r["label"]), _natural(r["id"])))
 
 
-def columns(rs: list[Elem], size: str = "A3") -> tuple[float, ...]:
+def columns(rs: list[Elem], size: str = "A3", share: tuple[int, int, int] = (9, 10, 10)) -> tuple[float, ...]:
     """The column offsets (tick box, label, wire, from, to, see, right edge) of the tables of a drawing: the label column as wide as its longest label, the
-    rest of the width shared by FROM, TO and SEE (9 : 10 : 10)."""
+    rest of the width shared by FROM, TO and SEE."""
     total = areas(size)["area"][2]
     lw = min(50.0, max(18.0, max((text_w(r["label"]) for r in rs), default=0.0) + 3.0))
     x = [0.0, 8.0, 8.0 + lw, 8.0 + lw + WIREW]
     rest = total - x[3]
-    return (*x, x[3] + rest * 9 / 29, x[3] + rest * 19 / 29, total)
+    return (*x, x[3] + rest * share[0] / sum(share), x[3] + rest * (share[0] + share[1]) / sum(share), total)
 
 
 def cells(r: Elem, cols: tuple[float, ...]) -> list[list[str]]:
     """The lines of each cell of a row (label, wire, from, to, see), each broken to its column."""
     wire = f"{r['gauge']}, no wire" if is_link(r["gauge"]) else " ".join(x for x in (unit(r["gauge"]), colour_words(r["colour"])) if x)
     txt = [r["label"], wire, r["frm"], r["to"], r["see"]]
-    return [wrap_all(t, cols[i + 2] - cols[i + 1] - 2, SIZE) or [""] for i, t in enumerate(txt)]
+    out = [wrap_all(t, cols[i + 2] - cols[i + 1] - 2, SIZE) or [""] for i, t in enumerate(txt)]
+    return [*out[:4], r["span"]] if r.get("span") else out          # its lines of a text that runs over several rows
 
 
 def row_h(r: Elem, cols: tuple[float, ...]) -> float:
@@ -91,16 +92,17 @@ def height(rs: list[Elem], cols: tuple[float, ...]) -> float:
     return ROW + sum(row_h(r, cols) for r in rs) + GAP
 
 
-def _rule(ax: float, y: float, cols: tuple[float, ...]) -> Elem:
-    return dict(kind="line", stroke="thin", x1=ax, y1=y, x2=ax + cols[6], y2=y)
+def _rule(ax: float, y: float, cols: tuple[float, ...], to: int = 6) -> Elem:
+    return dict(kind="line", stroke="thin", x1=ax, y1=y, x2=ax + cols[to], y2=y)
 
 
-def draw(lines: list[tuple[str, Any]], size: str, y: float, cols: tuple[float, ...]) -> tuple[list[Elem], list[Elem]]:
-    """Rules and texts of a table whose caption row is at y: lines are ("head", text) or ("row", row)."""
+def draw(lines: list[tuple[str, Any]], size: str, y: float, cols: tuple[float, ...], last: str = "SEE") -> tuple[list[Elem], list[Elem]]:
+    """Rules and texts of a table whose caption row is at y: lines are ("head", text) or ("row", row); the last column is called `last`. Under a row that is
+    `open` the rule stops before that column: its text goes on in the next row."""
     ax = areas(size)["area"][0]
     rules: list[Elem] = []
     texts: list[Any] = []
-    for i, h in enumerate(HEAD):
+    for i, h in enumerate((*HEAD[:5], last)):
         if h: texts.append(S.text(h, ax + cols[i], y + ROW / 2, "left", "caption", SIZE))
     rules.append(_rule(ax, y + ROW, cols))
     y0 = y + ROW
@@ -114,7 +116,7 @@ def draw(lines: list[tuple[str, Any]], size: str, y: float, cols: tuple[float, .
             for j, t in enumerate(c):
                 if t: texts.append(S.text(t, ax + cols[i + 1], y0 + ROW * (j + 0.5), "left", "pin", SIZE))
         y0 += rh
-        rules.append(_rule(ax, y0, cols))
+        rules.append(_rule(ax, y0, cols, 5 if v.get("open") else 6))
     return rules, texts
 
 
@@ -147,4 +149,4 @@ def inline(rs: list[Elem], size: str, cols: tuple[float, ...]) -> tuple[list[Ele
 
 def row_data(rs: list[Elem]) -> list[Elem]:
     """The rows as stored on a sheet."""
-    return [dict(r) for r in rs]
+    return [{k: v for k, v in r.items() if k not in ("span", "open")} for r in rs]

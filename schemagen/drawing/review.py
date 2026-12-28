@@ -63,7 +63,7 @@ def reading(st: Any, info: dict[str, str]) -> Page:
     for k, t in [("block", "A part of the sub-system, one row per connection with the connector or pin it is at."),
                  ("partial", "Broken edge: a part of another sub-system; the text says which."),
                  ("bus", "A bus bar or a CAN bus, one tap per part on it."), ("ground", "Ground: the wire goes to the ground bus."),
-                 ("text", "The words on a line. The wire tables spell every wire out.")]:
+                 ("text", "The words on a line. The wire table spells every wire out.")]:
         C = S._B({"model": ""}, ax, y - 2.5)
         if k == "partial": C.poly([(1, 0.5), (9, 0.5), (9, 1.5), (8, 2), (9, 2.5), (8, 3), (9, 3.5), (9, 4.5), (1, 4.5)], True)
         elif k == "fault": C.line(0, 2.5, 10, 2.5, S.N, True)
@@ -96,8 +96,9 @@ def reading(st: Any, info: dict[str, str]) -> Page:
             ("Sub-system sheets", "A box is a part; one with a broken edge belongs to the sub-system it names. A line is one connection: it names its wires, or says "  # noqa: E501
              "how many there are, then what they are, then the connectors they go through. Red is power, black signals and ground, blue dashed CAN. A bar is a bus. Splices are "  # noqa: E501
              "left out: where one joins several parts, the lines start at the part that feeds them. A ground mark carries the part's ground wires."),
-            ("Wire tables", "After the sheets of a sub-system: every wire under the line it belongs to, with its gauge, its colour and the connector and pin at both ends, "  # noqa: E501
-             "splices included. This is what to wire from. A wire between two sub-systems is in the tables of both."),
+            ("Wire tables", "Under a drawing: every wire of it, with its gauge, its colour and the connector and pin at both ends, splices included. This is what to wire "  # noqa: E501
+             "from. BETWEEN says which parts a wire connects when its ends are splices or connectors. What has no room under its drawing goes on on the sheet that is "  # noqa: E501
+             "named there. A wire between two sub-systems is in the tables of both."),
             ("Zones", f"A part of the sub-system carries its zone code: {zs}."),
             ("Disconnects and pass-throughs", "A disconnect is a harness connector: two halves, each in its own zone, the same pin number on both. "
              "A pass-through is a named feed-through between two zones with no connector; a wire through a closed one carries its name"

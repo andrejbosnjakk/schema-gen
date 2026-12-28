@@ -104,7 +104,7 @@ def _zone_front(st: Any, info: dict[str, Any]) -> list[tuple[str, list[Any]]]:
     """The manual's zone pages before the drawings, as (bookmark, sheets); none when the project has no zones."""
     from ..drawing import zonemap
     if not zonemap.zones(st): return []
-    return [("Zone map", zonemap.zone_map(st, info)), ("Disconnects", zonemap.disconnect_pages(st, info))]
+    return [("Zones", zonemap.zone_pages(st, info))]
 
 
 class Cancelled(BaseException):
@@ -170,7 +170,7 @@ def export_review(st: Any, out: Path, progress: Callable[[int, int, str], None] 
     gs: dict[str, Any] = {}
     for n, sc in enumerate(power + rest + late): progress(n, len(scopes), sc); gs[sc] = _chapter(st, sc, failed)
     info = dict(next(iter(gs.values()))["drawing"]) if gs else dict(M, project=st.cfg.root.name)
-    zone = [("Zone map", zonemap.zone_map(st, info)), ("Disconnects and pass-throughs", zonemap.disconnect_pages(st, info))] if zonemap.zones(st) else []
+    zone = [("", zonemap.zone_pages(st, info, cross=False))] if zonemap.zones(st) else []
     cross = zonemap.crossing_pages(st, info) if zonemap.zones(st) and zonemap.crossings(st) else []
     assign, found = R.assign_pages(st, info), R.finding_pages(st, info)
     # (part, [(chapter or "", sheets)]); the cover and how-to-read are one page each
@@ -260,9 +260,6 @@ def export_all(st: Any, out: Path, progress: Callable[[int, int, str], None] = l
                     failed.append(cid)
             if actual == count or attempt: break
             count = actual
-        if by_key and done and _zone_front(st, info):
-            from ..drawing import zonemap
-            book.add(dict(version=1, drawing=info, sheets=zonemap.crossing_pages(st, info)), "Zone crossings to resolve")  # type: ignore[arg-type,typeddict-item]
         progress(2 * len(cs), 2 * len(cs), "overview")
         if done:
             from ..drawing.overview import draw as overview

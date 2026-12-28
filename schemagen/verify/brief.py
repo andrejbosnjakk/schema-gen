@@ -69,7 +69,7 @@ def joined(ex: X.Expected) -> Groups:
 def _texts(d: Brief, sh: Any) -> dict[int, list[str]]:
     """The words on every line: a text at a line, with the lines of text above and below it that belong to it."""
     boxes = [o for o in sh.page.outlines if o.x1 - o.x0 >= 6 and o.y1 - o.y0 >= 6]
-    free = [r for r in sh.page.runs if r.top < sh.strip[1] - 0.2 and not any(o.x0 - 0.2 <= r.x0 and r.x1 <= o.x1 + 0.2 and o.y0 - 0.2 <= r.top and r.bot <= o.y1 + 0.2 for o in boxes)]
+    free = [r for r in sh.page.runs if r.top < (sh.table[1] if sh.table else sh.strip[1]) - 0.2 and not any(o.x0 - 0.2 <= r.x0 and r.x1 <= o.x1 + 0.2 and o.y0 - 0.2 <= r.top and r.bot <= o.y1 + 0.2 for o in boxes)]
     whole: list[tuple[list[Run], str]] = []
     used: set[int] = set()
     for r in sorted(free, key=lambda r: (r.top, r.x0)):
@@ -123,9 +123,10 @@ def _lines(d: Brief, groups: Groups, must: set[int], own: set[str]) -> None:
     ex = d.ex
     drawn: dict[tuple[str, str], list[set[str]]] = defaultdict(list)       # (part, what it is wired to) -> the wires each line names (all between them when it counts)
     ground = {c for c in ex.ground}
+    on_sheet: dict[int, set[str]] = defaultdict(set)
     side = lambda at, p: set().union(*(js for c, js in at.items() if c == p))  # noqa: E731
     for sh in d.sheets:
-        if not sh.wires or sh.rows: continue
+        if not sh.wires: continue
         said = _texts(d, sh)
         for j, w in enumerate(sh.wires):
             a, b = _end(d, sh, w, 0), _end(d, sh, w, 1)
@@ -158,7 +159,7 @@ def _lines(d: Brief, groups: Groups, must: set[int], own: set[str]) -> None:
                 have = Counter(named)
                 if b == "CAN": bad = [js for _, at in of if (js := {ex.conds[i].label for i in at[a]}) & set(have) and not js <= set(have)]     # one bus of several
                 if bad or b != "CAN" and not any({ex.conds[i].label for i in lo} <= set(have) for lo in least): d.add("missing", f"the line between {a} and {b} names {', '.join(named)}, not every wire between them", sh.n)
-            drawn[a, b].append(names); drawn[b, a].append(names)
+            drawn[a, b].append(names); drawn[b, a].append(names); on_sheet[sh.n] |= names
             cls = lambda i: "CAN" if ex.conds[i].cls.startswith("CAN") else ex.conds[i].cls or "signal"  # noqa: E731
             if b != "ground" and (m["cls"] is None or not set(m["cls"].split(" + ")) <= {cls(i) for h in full for i in h} or not m["n"] and wires and set(m["cls"].split(" + ")) - {cls(i) for i in wires}):
                 d.add("label", f"the line between {a} and {b} says {m['cls']}, the wires are {', '.join(sorted({cls(i) for i in wires}))}", sh.n)
@@ -167,6 +168,11 @@ def _lines(d: Brief, groups: Groups, must: set[int], own: set[str]) -> None:
             if b not in ("ground", "CAN", "-") and only and len([1 for _, at in of if len(at) == 2]) == len(of) and not m["via"] and through: d.add("label", f"the line between {a} and {b} does not say that it goes through {', '.join(sorted(through))}", sh.n)
         inked.lines(d, sh)
         for f in legible.findings(sh): d.add(f.pop("kind"), f.pop("msg"), sh.n)
+    of_wire = {i: {ex.conds[k].label for k in on} for on, _ in groups for i in on}
+    for sh in d.sheets:                # the list says of every wire which drawing it is on
+        for r in sh.rows:
+            c = d.by_label.get(r.label)
+            if c is not None and r.sheet and not of_wire.get(c.i, set()) & on_sheet[r.sheet]: d.add("table", f"the list puts {r.label} on sheet {r.sheet}, no line there stands for it", sh.n)
     for on, at in groups:              # is every connection there?
         if not on & must: continue
         for p in set(at) & own - ground:
@@ -197,7 +203,7 @@ def check_brief(d: Brief, source: dict[str, str] | None, groups: Groups) -> None
                 want = words(c.colour) if c.colour else ""
                 if want and not r.wire.removesuffix(", no wire").endswith(want): d.add("colour", f"table row {r.label}: '{r.wire}', the wire list says {want}", sh.n)
             _row_vs_model(d, r, c, sh.n)
-        for f in legible.findings(sh) if sh.rows else []: d.add(f.pop("kind"), f.pop("msg"), sh.n)
+        for f in legible.findings(sh) if not sh.wires else []: d.add(f.pop("kind"), f.pop("msg"), sh.n)
     for i in sorted(must):
         c = ex.conds[i]
         if same[c.label] == 1 and count[i] != 1 or c.label not in d.table_labels: d.add("missing" if not count[i] else "table", f"wire {c.label} is {'not' if not count[i] else f'{count[i]} times'} in the wire tables", conductor=c.id)

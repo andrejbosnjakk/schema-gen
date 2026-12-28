@@ -6,6 +6,7 @@ A manual you can follow (D140):
 
 - Each sub-system starts with its parts on a few sheets and one line per connection, then the tables with every wire: both pins, gauge and colour. The sheets with one splice or
   one connector each are gone from the manual and the review edition; so is the PDF per component from the Export menu. A component's own diagram is still on its card.
+- The wires of a drawing are listed under it, so sheets are no longer half empty; the zone pages share one page (D141).
 - The Export menu has five entries; the overview comes with the wiring manual.
 - The check reads the new sheets and tables.
 
