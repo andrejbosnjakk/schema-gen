@@ -1,6 +1,7 @@
 // Screenshots of steps 1 to 3 from a real `schemagen app`, at two sizes in both themes:
 // docs/screens/1-start, 2-import (progress and drop overlay), 3-main. Each test starts its own server (fresh home, no project).
 import { test, expect } from "@playwright/test";
+import { issues, lookup, parts } from "./open";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -31,10 +32,17 @@ for (const [w, h] of SIZES) for (const theme of ["light", "dark"]) {
       await shot("1-start");
 
       await page.getByRole("button", { name: "Open the example project" }).click();
-      await expect(page.locator(".node-card").first()).toBeVisible({ timeout: 20_000 });
+      await expect(page.locator(".overview .block").first()).toBeVisible({ timeout: 20_000 });
       await page.mouse.move(150, 520);  // off the diagram, so no card is hovered
-      await page.waitForTimeout(1200);  // fitView and the drawer settle
+      await page.waitForTimeout(1200);
       await shot("3-main");
+      await lookup(page);
+      await expect(page.locator(".wire-entry .pins").first()).toBeVisible();
+      await page.waitForTimeout(500);
+      await shot("8-route");
+      await page.getByRole("button", { name: "Clear", exact: true }).click();
+      await parts(page);
+      await expect(page.locator(".node-card").first()).toBeVisible({ timeout: 20_000 });
 
       // the drop overlay: a sheet dragged over the window
       await page.evaluate(() => {
@@ -52,10 +60,12 @@ for (const [w, h] of SIZES) for (const theme of ["light", "dark"]) {
       // the import in progress: the real upload, held back for a moment so the bar can be seen
       await page.route("**/api/import", async (r) => { await new Promise((x) => setTimeout(x, 1800)); await r.continue(); });
       await page.locator("input[type=file]").setInputFiles(path.join(dir, "wires.xlsx"));
+      await page.getByRole("button", { name: "Open as a new project" }).click();
       await expect(page.locator(".importbar")).toBeVisible();
       await page.waitForTimeout(500);
       await shot("2-import");
       await expect(page.locator(".importbar")).toHaveCount(0, { timeout: 30_000 });
+      await issues(page);
       await expect(page.locator(".issue").first()).toBeVisible();
       await page.waitForTimeout(1200);
       await shot("2-import", "-done");

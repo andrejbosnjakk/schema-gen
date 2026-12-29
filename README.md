@@ -1,45 +1,64 @@
 # schema-gen
 
-Turns a wire list (one row = one physical conductor) into a map of the electrical system, checks, a DC simulation and
-harness documentation. It is for people who build and rewire vehicles, aircraft and machines: anything with harness
-connectors, splices, breakers and buses. You bring a wire list (a spreadsheet); schemagen shows the system as one
-diagram, finds mistakes, and answers "does it work with the power on?" without a circuit-design tool.
+Turns a wire list (one row = one physical conductor) into wiring diagrams, checks and a DC simulation. It is for people who build
+and rewire vehicles, aircraft and machines: anything with harness connectors, splices, breakers and buses. You keep the
+wire list in a spreadsheet; schemagen shows the wiring between any two parts, finds mistakes in the list, and draws and
+prints the wiring, without a circuit-design tool.
+
+![the wiring between two parts of the example project](docs/screens/8-route/1920-light.png)
 
 ## Status
 
-- **1.3.0** is the current release: everything of 1.2, plus sub-systems, zones, bundles and Wire IDs, and a wiring manual by
-  sub-system with power distribution sheets, zone pages and a review edition, read back and checked by an independent verifier
-  (CHANGELOG.md). The drawings are only as right as the wire list, and nobody but you has checked that against the vehicle.
+- **1.3.0** is the latest release. **1.5.0** is in development on `main`: the main screen that starts with "from which part, to which
+  part", exports that check themselves, and a shorter wiring manual. What changed is in [CHANGELOG.md](CHANGELOG.md); this page describes `main`.
+- A drawing is only as right as the wire list. The program checks its drawings against the list; only you can check the
+  list against the vehicle.
 - The Python distribution is `schema-gen`; the import package and the command are `schemagen`.
 
-## What the app does today
+## What the app does
 
-Run it as a desktop window or in the browser (see "Install and run"). Everything is local: it listens on 127.0.0.1 only,
+It runs as a desktop window or in the browser (see "Install and run"). Everything is local: it listens on 127.0.0.1 only,
 sends nothing anywhere, and bundles its assets.
+
+**Look up wiring**
+
+- **Find wiring**: type the names or IDs of two parts in From and To (`Ctrl K` jumps there). You see every wire and part between
+  them with the pins at both ends, and the problems on that wiring. Several routes are drawn as one tree; click a branch to see it.
+  `Wiring diagram` draws exactly what is shown, `Save as PDF` saves it. One part alone shows everything wired to it.
+- **What is not a route**: a shared ground, or a relay's coil and its contacts. The screen says so instead, and it also says
+  when the sheet does not tell which terminals of a part are joined (D142).
+- **The map**: the project opens as one block per sub-system, with the number of wires between them; click a block for its
+  parts. `Parts` shows every part, in power-flow order and grouped by zone. Colour both by sub-system or zone if you like.
+  Shift-click parts on the map to follow a circuit and draw just that.
+- **Cards**: click a part or a wire for its details: the problems on it, its pins and wires, and its own wiring diagram. Cards are
+  read-only; the footer names the rows to change in your wire sheet.
+- **Wires**: a drawer with every row of the sheet; click a row to see the wire on the map.
+
+**Check and simulate**
+
+- **Issues**: the rules (below) as sentences, grouped by severity. The number of errors is always in the top bar. Click one to find it on the map.
+- **Simulate**: one button switches the power on and draws the result: bus voltages, how loaded each breaker and wire is, which
+  parts have no power and why. Switches and relays can be flipped. Red is only for real faults, such as a wire too thin for its breaker.
+  If nothing in the sheet can power the system, it asks first; a result that rests on an assumed voltage says so.
+- **+ Source**: click a bus and add a battery to it to try a fix. This is a change set; the sheet is not touched.
+
+**In and out**
 
 - **Import** a wire list: drop an `.xlsx` or `.csv` on the window. A readable sheet (display names, connector and pin in
   one cell, see [docs/readable.md](docs/readable.md)) and the neutral table format both work. Cells it cannot read become
-  findings, not exceptions. Without part data the sheet is simulated as "everything switched on" (D96).
-- **The map**: one diagram of the whole system, components in power-flow order, grouped by zone, one line per pair of
-  components. Zoom and pan; positions are remembered once you move a card.
-- **Cards**: click a component to open its card: the issues on it first, then its pins and the wire on each. An Edit
-  button reveals the fields; edits are saved as change sets (below). Wires have cards too.
-- **Issues**: the rules (below) as sentences, grouped by cause. Click one to find it on the map.
-- **Simulate**: one button runs the DC simulation and draws the result on the cards: bus voltages, how loaded each
-  breaker and wire is, loads that stay dark and why. A wire thinner than its breaker allows, a breaker too big for its
-  wire, and a bus with loads but no source are called out.
-- **+ Source**: click a bus and add a battery to it to try a fix. This is a change set; the sheet is not touched.
-- **Wires**: a drawer with every row of the sheet; click a row to see the wire on the map.
-- **Wiring diagrams**: "Wiring diagram" on a component or connection card, or shift-click a selection on the map, opens
-  a viewer (zoom, pan, sheets) with "Save as PDF". See "The drawings" below.
-- **Export**: the project as a workbook or JSON, a printable wiring checklist (one table per component with tick
-  boxes), and the wiring diagrams: one PDF per component and one book. Exports run as a background job with progress
-  and Cancel. The optional WireViz harness drawings are still there if the extra is installed.
-- **Quickstart tour**: eight steps on the fictional example (`examples/aircraft`, the Kestrel E2, 121 wires, three
-  deliberate mistakes). Skippable and replayable from the Help menu. See [docs/tour.md](docs/tour.md).
-- **Edits are change sets** (`changes/*.json`): applied on every load, undoable, never silent rewrites of your input files.
+  findings, not guesses.
+- **Refresh** reads the sheet again, or a newer copy of it, and lists which wires, parts and issues changed. Settings, the map and
+  added sources stay (D136).
+- **All wiring diagrams · PDF**, on the first screen, saves the wiring manual of the whole project.
+- **Export**: the wiring manual, a review edition with a cover and the open findings, the wire sheet, a wiring checklist to print, and a
+  fault sweep. Exports run in the background with progress and Cancel. Every PDF of drawings is read back and compared with the
+  sheet, and the app says the result (D135).
+- **Your files stay yours**: what you add in the app is a change set (`changes/*.json`), applied on every load and undoable. Your sheet is never rewritten.
 
-![the map of the example project](docs/screens/3-main/1920-light.png)
+A five-step tour on the fictional example (`examples/aircraft`, an invented two-seat electric aircraft with planted mistakes) starts
+the first time and can be replayed from the Help menu. See [docs/tour.md](docs/tour.md).
+
+![the first screen: a block per sub-system](docs/screens/3-main/1920-light.png)
 
 ![Simulate on the example project](docs/screens/5-simulate/1920-light.png)
 
@@ -49,8 +68,12 @@ Real wiring diagrams on A3 or A4 sheets with a title block (source file and hash
 `schemagen.yml`), made by the engine in `schemagen/drawing/` (decision D106; no WireViz or Graphviz needed). A drawing
 covers a scope: a component, a connection, a harness connector, a selection, a subsystem or the system. Each wire shows
 pins, gauge, colour and label; a wire that leaves the sheet gets a flag naming the far drawing and sheet. A component
-that does not fit one sheet becomes terminal strips. Long text is wrapped, never cut; every drawing has a wire table, and
-the book has a contents page. Output is deterministic. See [docs/drawing-model.md](docs/drawing-model.md).
+that does not fit one sheet becomes terminal strips. Long text is wrapped, never cut, and the wires of a drawing are listed
+under it. Output is deterministic. See [docs/drawing-model.md](docs/drawing-model.md).
+
+**The wiring manual** is one PDF with a contents page: per sub-system its parts and connections on a few sheets, then tables with
+every wire; also power distribution sheets, the zones, and an overview of the whole system in a file of its own. Components belong to a
+sub-system and a zone, and wires can carry Wire IDs: see [docs/subsystems.md](docs/subsystems.md).
 
 **The verifier** (`schemagen check-drawings <project> <pdf folder>`) reads the PDFs back, with no drawing-engine code,
 and compares every wire, pin, gauge, colour, junction, contact, wire-table row and off-sheet flag with the wire list, also in the wiring manual and its review edition; it proves
@@ -69,13 +92,13 @@ From a checkout (any OS):
 pip install -e ".[dev]"              # the command is `schemagen`
 schemagen app                        # the start screen; or: schemagen app examples/aircraft
 schemagen app examples/demo --no-browser   # serve only, open http://127.0.0.1:8765 yourself
-pytest
+python -m pytest -q -n auto -m "not slow and not perf"   # the quick tests
 ```
 
 - Optional **WireViz harness drawings** (`schemagen draw <project>` without `--scope`, and the older harness export):
   `pip install "schema-gen[wireviz]"` and Graphviz's `dot` on the PATH. Everything else works without them.
-- Building the installer: `packaging/build.ps1` (PyInstaller, Inno Setup). CI builds it for pushes to `dev/1.2*` and for
-  `v*` tags and publishes it as a release for a tag ([.github/workflows/installer.yml](.github/workflows/installer.yml)).
+- Building the installer: `packaging/build.ps1` (PyInstaller, Inno Setup; needs a C compiler for the router). CI builds it for
+  `v*` tags and publishes it as a release ([.github/workflows/installer.yml](.github/workflows/installer.yml)).
 - Frontend development: `cd frontend && npm ci && npm run dev` (proxies `/api` to a running `schemagen app`);
   `npm run build` writes `schemagen/app/static/`; `npx playwright test` runs the end-to-end tests.
 
@@ -89,6 +112,7 @@ The CLI predates the app and still works on its own. `schemagen draw examples/de
 | command | does |
 |---|---|
 | `schemagen draw <project> --scope component:VCU [--sheet A3\|A4] -o vcu.pdf\|.svg` | one drawing of a scope (component, connection, harness, selection, subsystem, system) with the built-in engine; no WireViz or Graphviz needed |
+| `schemagen draw <project> --manual [--edition review]` | the wiring manual as one PDF, or its review edition |
 | `schemagen check-drawings <project> <pdf folder> [--source FILE] [-o report.json]` | the verifier: reads the drawing PDFs back and compares them with the wire list; JSON report and a summary; exits 1 on a hard finding |
 | `schemagen draw <project> [X-BH ...] [--all] [--split none\|side\|function\|auto] [--no-render] [--no-interfaces]` | the optional WireViz route: harness drawings, interface drawings for every conductor no harness drawing reaches, coverage report, cut list, continuity / insulation test sheet, `index.html`; needs the `wireviz` extra, `--no-render` skips it |
 | `schemagen check <project> [--format text\|json\|sarif] [-o FILE] [--rule ID]` | the rules (severity, objects, fix hint); exits 1 on an error |
@@ -206,6 +230,10 @@ writes the cards for the block.
 | can-terminators, can-nodes, can-stub, can-part-data | error / warning / info | two terminations per bus, node count and stub length (SAE J1939-11, `core/data/can.yml`) |
 | open-end, pin-clash, half-naming, side-guessed, gauge-change, class-change | error / warning | harness connector pins (ported from 0.2) |
 | open-status, open-item, pin-tbd, gauge-tbd | info / warning | open items and fields still to be decided |
+| row-incomplete, column-missing, readable-cell, pin-missing, import-note | error / warning | the sheet itself: rows, columns and cells that are missing or cannot be read (D137) |
+| voltage-clash, pin-type-clash, pin-not-in-part, no-power-source | error | wires joined at different voltages, CAN pins swapped or on power, a pin the part does not have, a bus that nothing feeds |
+| component-unassigned, component-id-mismatch, owner-ambiguous, zone-crossing, disconnect-zone-mismatch | warning | sub-systems and zones: missing, contradicting or unclear |
+| wire-id-duplicate, printed-label-changed, wire-id-provisional, direction-unknown | error / info | Wire IDs, and signals without a clear direction |
 
 Every number from a standard is in `schemagen/core/data/*.yml` with its source, and overridable per project
 (`tables: {protection: {breaker: {22: 5}}}`, `tables: {can: {max_stub_m: 0.3}}`).
@@ -266,6 +294,8 @@ served for tests and power users; the 1.0 frontend does not call them.
 | `core/tables.py`, `core/data/` | cited reference tables (protection, copper, CAN, simulation defaults) |
 | `renderers/` | interface drawings, the WireViz command runner (parallel batches) |
 | `drawing/`, `verify/` | the wiring-diagram engine (layout, routing, geometry JSON, SVG / PDF) and the independent drawing verifier |
+| `app/routes.py`, `core/contacts.py` | the wiring between two parts, followed terminal by terminal; which terminals a switch or relay joins |
+| `core/wdm.py` | sub-systems, zones, bundles and Wire IDs |
 | `app/server.py`, `app/workspace.py`, `app/drawing.py` (the older per-pin run drawing), `app/userdata.py`, `desktop.py`, `frontend/` | the local app: FastAPI server, the main screen and cards in one call, per-user settings, the desktop window, and the React + TypeScript frontend (built into `app/static/`) |
 | `packaging/` | Windows installer: PyInstaller spec, Inno Setup script, `build.ps1`, smoke test, third-party notices |
 | `sim/overlay.py`, `core/fit.py` | the app's Simulate overlay (one status and reason per object); the one sentence for a wire that does not fit its protective device |

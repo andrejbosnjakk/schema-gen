@@ -2,6 +2,17 @@
 
 ## 1.5.0 (not released yet): drawings you can rely on, in half a minute
 
+A main screen that starts with your question (D142):
+
+- Type a part's name or ID in From and To, and the screen shows every wire and part between them, with the pins at both ends of each wire. `Wiring diagram` draws
+  exactly that, and `Save as PDF` saves it.
+- When there are several routes they are drawn as one tree; click a branch to see it. A shared ground is not shown as a route, and neither is the way from a relay's coil
+  to its contacts: the screen says so instead. Problems on the wiring you found stand right under it.
+- `All wiring diagrams · PDF` is on the first screen. It saves the wiring manual, which is also still in the Export menu.
+- The project opens as one block per sub-system with the number of wires between them. Click a block for its parts, or `Parts` for the map with every part.
+- Issues, wires and the simulation are closed until you open them, one at a time. The number of errors is always in the top bar.
+- Colours by sub-system or zone are off until you choose one.
+
 A manual you can follow (D140):
 
 - Each sub-system starts with its parts on a few sheets and one line per connection, then the tables with every wire: both pins, gauge and colour. The sheets with one splice or

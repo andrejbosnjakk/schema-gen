@@ -17,11 +17,11 @@ export default defineConfig({
   timeout: 60_000,
   workers: 1,
   fullyParallel: false,
-  reporter: [["list"]],
+  reporter: process.env.CI ? [["list"], ["github"]] : [["list"]],   // github: a failure stands on the run's page, readable without the log
   use: { browserName: "chromium", viewport: { width: 1366, height: 768 },
          launchOptions: { ...(exe ? { executablePath: exe } : {}), args: ["--disable-background-networking", "--disable-component-update", "--no-pings"] } },
   projects: smoke ? [{ name: "smoke", testMatch: "smoke.spec.ts" }] : [
-    { name: "mock", testMatch: ["app.spec.ts", "cards.spec.ts", "fixes.spec.ts", "route.spec.ts", "viewer.spec.ts", "simple.spec.ts"], use: { baseURL: "http://127.0.0.1:5199/" } },
+    { name: "mock", testMatch: ["app.spec.ts", "lookup.spec.ts", "cards.spec.ts", "fixes.spec.ts", "route.spec.ts", "viewer.spec.ts", "simple.spec.ts"], use: { baseURL: "http://127.0.0.1:5199/" } },
     { name: "real", testMatch: ["real.spec.ts", "cards.real.spec.ts", "tour.spec.ts", "layout.spec.ts", "refresh.real.spec.ts", ...screens], use: { baseURL: "http://127.0.0.1:8799/" } },
   ],
   webServer: smoke ? [] : [

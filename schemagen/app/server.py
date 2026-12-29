@@ -496,6 +496,14 @@ def create_app(project: str | Path | None = None, background: bool = False) -> F
         if out is None: raise AppError("not-found", f"There is no component {cid}.")
         return out
 
+    @app.get("/api/routes")
+    def routes_(a: str, b: str) -> dict[str, Any]:
+        """The wiring routes between two components (routes.py)."""
+        from .routes import routes
+        out = routes(cur(), a, b)
+        if out is None: raise AppError("not-found", f"There are no two components {a} and {b}.")
+        return out
+
     @app.get("/api/card/wire/{wid:path}")
     def card_wire(wid: str) -> dict[str, Any]:
         out = ws.wire_card(cur(), wid)

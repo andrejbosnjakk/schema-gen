@@ -53,6 +53,11 @@ export interface DrawingSeg { wire: string; label: string; name: string; gauge: 
 export interface Drawing { id: string; name: string; kind: string; to: { id: string; name: string } | null; project: string; sides: string[];
   groups: { name: string; rows: { pin: string; pin_name: string; left: DrawingSeg[]; right: DrawingSeg[] }[] }[]; wires: number; cut: number }
 
+/** /api/routes: the chains of parts between two parts, shortest first. `other`: more ways exist through other equipment; `equipment`: these run through it;
+ *  `coils`: relays that only their coil joins to the other part; `unsure`: parts whose joined terminals the sheet does not tell. */
+export interface Route { parts: string[]; hops: { a: string; b: string; wires: { id: string; from: string; to: string }[]; via: string[] }[]; unsure: string[] }
+export interface Routes { a: string; b: string; routes: Route[]; more: boolean; other: boolean; equipment: boolean; coils: string[]; ground: boolean }
+
 export interface DrawingCheck { ok: boolean | null; text: string; problems: { at: string; msg: string }[]; hard_to_read: number }   // what reading the exported PDFs back said; ok null: not checked
 export interface SheetStatus { name: string; changed: boolean; missing: boolean; read: string }   // /api/sheet
 export interface WireLine { id: string; label: string; name: string; from: string; to: string }

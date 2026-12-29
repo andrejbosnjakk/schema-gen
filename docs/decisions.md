@@ -14,10 +14,10 @@ were written, so an early one may have been changed by a later one. Find the sub
 | Sub-systems, owners, zones, Wire IDs | D120 D121 D122 D125 D126 D128 D129 D130 |
 | Drawing engine | D106 D108 D109 D110 D111 D112 D114 D115 D116 D119 D132 D134 D138 D139 D140 D141 |
 | What a drawing or manual shows | D113 D117 D120 D125 D126 D127 D130 |
-| Contacts of switches and relays | D132 |
+| Contacts of switches and relays | D132 D142 |
 | The verifier (`check-drawings`) | D110 D133 D135 D138 D139 D140 D141 |
 | Simulation | D14 D15 D16 D18 D19 D29 D44 D45 D48 D75 D84 D86 D96 |
-| App: screens and behaviour | D42 D49 D50 D51 D53 D55 to D58 D76 to D80 D82 D87 D88 D95 D105 D131 |
+| App: screens and behaviour | D42 D49 D50 D51 D53 D55 to D58 D76 to D80 D82 D87 D88 D95 D105 D131 D142 |
 | App: server, errors, session | D22 D24 D46 D47 D100 D104 |
 | Look, tour, example project | D43a D60 to D68 D90 to D94 |
 | Checklists, assurance report | D30 D102 D118 |
@@ -1105,3 +1105,16 @@ may show again next launch. Replay from the help menu works at any time and reco
 - The fewest pages are chosen: with wires of later drawings in the room that is left, or with A3 sheets made as large as the largest (printed on A3 at 84 %), only when that saves one.
 - Zone map, disconnects, pass-throughs and zone crossings share a page when they fit.
 - The verifier reads a sheet with a drawing and a table, and holds the sheet number a row stands under against the lines on that sheet.
+
+## D142. The main screen asks "from which part, to which part", and the server finds the routes terminal by terminal
+- Why: the owner opens the app to look up the wiring between two parts and to print, and hardly ever uses the issues list or Simulate, which had the
+  best places. Two versions were built from `docs/redesign-brief.md`; the owner chose this one on 2026-12-29, with the route details of the other.
+- The first screen has the two search fields, a block per sub-system with counted lines between them, and one blue button: the PDF of all wiring diagrams.
+  Issues, wires, the simulation and the key are closed at the start and only one is open at a time; the number of errors is always in the top bar.
+  All parts on one map are one click away (`Parts`).
+- Routes come from the server (`app/routes.py`), not from the browser. The first version searched part by part, and on a project of 450 wires its
+  first route went in at a relay's coil and out at its contacts. Now a route goes on only through terminals the part joins (D132): a coil never leads to a
+  contact, and two poles of a switch are two lines.
+- Ground is not followed, since it joins everything. A route runs through breakers, fuses, switches, relays, buses, batteries and converters; through other
+  equipment only when there is no other way. Whatever is left out is said on the screen, and so is a part whose terminals the sheet does not explain.
+- Several routes are drawn as one tree, not listed in a menu: the shown one is lit, a click on another branch shows that one.
