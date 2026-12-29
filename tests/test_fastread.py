@@ -15,8 +15,8 @@ FIELDS = ("n", "w", "h", "runs", "wires", "segs", "dashed", "dots", "outlines", 
 @pytest.mark.parametrize("name", ["demo", pytest.param("aircraft", marks=pytest.mark.slow)])
 def test_both_readers_see_the_same_page(tmp_path, name):
     st = State(ROOT / "examples" / name)
-    D.export_manual(st, tmp_path)
-    for p in [tmp_path / "wiring-manual.pdf", tmp_path / "overview.pdf"]:
+    D.export_manual(st, tmp_path); D.export_overview(st, tmp_path)
+    for p in [tmp_path / "subsystem-wiring-diagrams.pdf", tmp_path / "whole-project-overview.pdf"]:
         assert list(fastread.pages(str(p)))           # it was the fast one that read it
         a, b = pdfread.read(p), pdfread.read_slow(p)
         assert len(a) == len(b)

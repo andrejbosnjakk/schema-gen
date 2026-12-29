@@ -1,7 +1,7 @@
 // Steps 4 to 6 (popup cards, the simulation overlay, + Source) as one set of flows, run against the mock server and the real one.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { parts, wires } from "./open";
+import { showWires } from "./panels";
 
 const serious = (r: { violations: { impact?: string | null }[] }) => r.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
 const node = (p: Page, id: string) => p.locator(`.node-card[data-tour-node="${id}"]`);
@@ -10,7 +10,8 @@ const fits = (p: Page, sel: string) => p.evaluate((s) => { const e = document.qu
 
 /** `open` shows the main screen with the example project; it is called at the start of every test. */
 export function cardTests(open: (p: Page) => Promise<void>, kind: string) {
-  test.beforeEach(async ({ page }) => { await open(page); await parts(page); await expect(node(page, "CB-XPDR")).toBeVisible({ timeout: 20_000 });
+  test.describe.configure({ mode: "serial" });
+  test.beforeEach(async ({ page }) => { await open(page); await expect(node(page, "CB-XPDR")).toBeVisible({ timeout: 20_000 });
     for (let prev = "", i = 0; i < 20; i++) { const v = await viewport(page); if (v === prev && v !== "transform: translate(0px, 0px) scale(1);") break; prev = v ?? ""; await page.waitForTimeout(300); }   // fit-to-screen has settled
   });
 
@@ -39,19 +40,16 @@ export function cardTests(open: (p: Page) => Promise<void>, kind: string) {
     expect(events).toEqual(expect.arrayContaining(["card-open", "card-close"]));
   });
 
-  test(`${kind}: Esc and Close dismiss the side card, Tab can leave it`, async ({ page }) => {
+  test(`${kind}: Esc and the scrim close the card, focus returns, Tab stays inside`, async ({ page }) => {
     await node(page, "CB-XPDR").click();
     const dlg = page.getByRole("dialog");
     await expect(dlg.locator(".pin").first()).toBeVisible();
-    await expect(dlg).toHaveAttribute("aria-modal", "false");
-    await expect(dlg.getByRole("button", { name: "Close", exact: true })).toBeFocused();
-    await page.keyboard.press("Shift+Tab");
-    expect(await page.evaluate(() => !!document.activeElement?.closest("[role=dialog]"))).toBe(false);
+    for (let i = 0; i < 25; i++) { await page.keyboard.press("Tab"); expect(await page.evaluate(() => !!document.activeElement?.closest("[role=dialog]"))).toBe(true); }
     await page.keyboard.press("Escape");
     await expect(dlg).toHaveCount(0);
     await node(page, "CB-XPDR").click();
     await expect(dlg).toBeVisible();
-    await dlg.getByRole("button", { name: "Close", exact: true }).click();
+    await page.mouse.click(8, 400);                             // the scrim
     await expect(dlg).toHaveCount(0);
   });
 
@@ -68,23 +66,19 @@ export function cardTests(open: (p: Page) => Promise<void>, kind: string) {
   });
 
   test(`${kind}: a wire row opens the wire card, read-only, with its row in the wire sheet`, async ({ page }) => {
-    await wires(page);
+    await showWires(page);
     const row = page.locator("[role=row][data-id]").nth(2);
     const id = await row.getAttribute("data-id");
-    const label = (await row.locator(".link").textContent())!.trim();
     await row.locator(".link").click();   // the label opens the card (the row itself only selects)
     const dlg = page.getByRole("dialog");
     await expect(dlg.locator(".meta")).toContainText("Gauge");
     await expect(dlg.getByLabel("Gauge")).toHaveCount(0);
     await expect(dlg.locator(".kind-chip")).toHaveText("wire");
     await expect(dlg.getByRole("button", { name: "Edit", exact: true })).toHaveCount(0);
+    const label = (await row.locator(".link").textContent())!.trim();
     await expect(dlg.locator("footer .sheet-rows")).toHaveText(`Edit in your wire sheet: row ${label}`);
     await page.keyboard.press("Escape");
-    await expect(dlg).toHaveCount(0);
-    // The row disappears when its card opens. Focus needs a way back into Wires.
-    await expect(page.locator(".drawer-handle")).toBeFocused();
-    await wires(page);
-    await expect(page.locator(`[role=row][data-id="${id}"] .link`)).toHaveText(label);
+    await expect(page.locator(`[role=row][data-id="${id}"] .link`)).toBeFocused();   // focus is back where it was
   });
 
   test(`${kind}: clicking an edge on the diagram opens a wire card`, async ({ page }) => {
@@ -113,20 +107,18 @@ export function cardTests(open: (p: Page) => Promise<void>, kind: string) {
     await expect(btn).toHaveAttribute("aria-busy", "true");
     const sum = page.getByRole("region", { name: "Simulation results" });
     await expect(sum).toBeVisible({ timeout: 30_000 });
-    await expect(page.locator(".sim-panel .sim-text")).toContainText(/problem/);
-    expect(await page.locator(".sim-panel .sim-group").count()).toBeGreaterThanOrEqual(2);
-    await page.getByLabel("Close simulation results").click();
+    await expect(sum.locator(".sim-text")).toContainText(/problem/);
     expect(await page.locator(".v-badge").count()).toBeGreaterThanOrEqual(3);
     await expect(node(page, "BB-CABIN-BUS").locator(".v-badge.low")).toContainText("0.0 V");
     expect(await page.locator(".load-bar").count()).toBeGreaterThanOrEqual(3);
     await expect(node(page, "BB-CABIN-BUS")).toHaveClass(/ring-off/);   // unpowered: grey and dashed, not red (1.3e)
+    expect(await sum.locator(".sim-group").count()).toBeGreaterThanOrEqual(2);
     // the card shows that object's reason as a status line
-    await node(page, "BB-CABIN-BUS").click();
+    await node(page, "BB-CABIN-BUS").click({ force: true });
     await expect(page.getByRole("dialog").locator(".card-status")).toContainText(/no (power )?source/i);
     await page.keyboard.press("Escape");
-    await sum.getByRole("button", { expanded: false }).click();
     const before = await viewport(page);
-    await page.locator(".sim-panel .sim-group", { hasText: /cabin/i }).first().click();
+    await sum.locator(".sim-group", { hasText: /cabin/i }).first().click();
     await expect(page.locator(".node-card.anim-pulse").first()).toBeVisible();
     await expect.poll(() => viewport(page)).not.toBe(before);
     await sum.getByRole("button", { name: "Clear" }).click();
@@ -141,12 +133,12 @@ export function cardTests(open: (p: Page) => Promise<void>, kind: string) {
     await page.evaluate(() => window.addEventListener("schemagen:action", (e) => (window as unknown as { seen: (a: string) => void }).seen((e as CustomEvent).detail.action)));
     await page.locator("[data-tour=simulate]").click();
     const sum = page.getByRole("region", { name: "Simulation results" });
-    await expect(page.locator(".sim-panel .sim-group", { hasText: /cabin/i }).first()).toBeVisible({ timeout: 30_000 });
+    await expect(sum.locator(".sim-group", { hasText: /cabin/i }).first()).toBeVisible({ timeout: 30_000 });
     const add = page.locator("[data-tour=add-source]");
     await add.click();
-    await expect(page.getByText("Choose a part to attach the source")).toBeVisible();
+    await expect(page.getByText("Click a bus or component to attach the source")).toBeVisible();
     await page.keyboard.press("Escape");                        // Esc cancels
-    await expect(page.getByText("Choose a part to attach the source")).toHaveCount(0);
+    await expect(page.getByText("Click a bus or component to attach the source")).toHaveCount(0);
     await add.click();
     await node(page, "BB-CABIN-BUS").click();
     const dlg = page.getByRole("dialog");
@@ -165,8 +157,7 @@ export function cardTests(open: (p: Page) => Promise<void>, kind: string) {
     await expect(sum).toContainText("out of date");
     await page.locator("[data-tour=simulate]").click();
     await expect(sum).not.toContainText("out of date", { timeout: 30_000 });
-    await expect(page.locator(".sim-panel .sim-group", { hasText: /cabin/i })).toHaveCount(0);
-    await page.getByLabel("Close simulation results").click();
+    await expect(sum.locator(".sim-group", { hasText: /cabin/i })).toHaveCount(0);
     await expect(node(page, "BB-CABIN-BUS").locator(".v-badge")).not.toHaveClass(/low/);
     expect(events).toContain("source-added");
     // and the source can be removed from its card
@@ -188,7 +179,7 @@ export function cardTests(open: (p: Page) => Promise<void>, kind: string) {
       expect(serious(await new AxeBuilder({ page }).analyze()), `card ${t}`).toEqual([]);
     }
     await page.keyboard.press("Escape");
-    await wires(page);
+    await showWires(page);
     await page.locator("[role=row][data-id]").first().locator(".link").click();
     await expect(page.getByRole("dialog").locator(".meta")).toContainText("Gauge");
     await page.waitForTimeout(400);

@@ -29,7 +29,7 @@ HARD = ("missing", "extra", "ends", "gauge", "colour", "label", "net", "table", 
 SOFT_FLAG = ("flag_no_target", "flag_no_drawing", "flag_no_sheet")
 LEGIBILITY = ("text_truncated", "text_overlaps_text", "text_on_line", "text_outside_frame", "text_too_small", "graphics_in_furniture", "graphics_outside_frame")
 FILES = "*.pdf"
-OVERVIEW = "overview.pdf"       # the three-page overview (power distribution, CAN network, all wires): checked by verify/overview.py
+OVERVIEW = "whole-project-overview.pdf"       # the three-page overview (power distribution, CAN network, all wires): checked by verify/overview.py
 
 
 def pdfs(pdf_dir: Path) -> tuple[list[Path], Path | None]:
@@ -54,7 +54,7 @@ def check_drawings(project: str | Path, pdf_dir: str | Path, source: str | Path 
     """Checks every drawing PDF in `pdf_dir` against the wire list of `project`.
 
     source: the spreadsheet the title block hash is checked against (default: the project's own source file or wirelist folder). only: PDF stems to check.
-    overview=False: overview.pdf is left out, the caller has checked it.
+    overview=False: whole-project-overview.pdf is left out, the caller has checked it.
     Returns {"project", "pdf_dir", "source": {name, sha256}, "ok": bool, "totals": {...}, "drawings": {stem: {scope, sheets, wires, crossings, per_sheet, by_kind}},
     "findings": [{kind, drawing, sheet, msg, ...}]}. Finding kinds: missing extra ends gauge colour label net table junction (the PDF differs from the wire list),
     book (completeness), flag (a flag leads nowhere), flag_no_target flag_no_drawing flag_no_sheet (a flag does not say where it goes), title (wrong),

@@ -20,7 +20,9 @@ from schemagen.verify import HARD, check_drawings, check_pdf, expect
 
 ROOT = Path(__file__).resolve().parent.parent
 PROJECTS = {"fixture": ROOT / "tests" / "data" / "drawing_fixture", "demo": ROOT / "examples" / "demo",
+            "crossed": ROOT / "examples" / "aircraft",
             "wrapped": ROOT / "tests" / "data" / "drawing_fixture"}      # the fixture again with a narrow wire column: its table cells go on to second lines
+CROSSED = ["subsystem:EPS-DST"]      # a drawing with crossings that cannot be drawn without (D144)
 PER_KIND = int(os.environ.get("SCHEMAGEN_MUTANTS", "23"))     # 23 per kind x 11 kinds = 253 mutants; set lower for a quick run
 KINDS = ["swap_pins", "move_end", "delete_wire", "duplicate_label", "remove_dot", "add_dot_at_crossing", "change_gauge", "change_colour", "wrong_sheet", "drop_table_row", "drop_wrapped_line"]
 
@@ -53,10 +55,9 @@ def drawings(states, tmp_path_factory):
         d = tmp_path_factory.mktemp(k) / "drawings"
         d.mkdir()
         folders[k] = d.parent
-        for c in sorted(st.m.components, key=lambda c: c.id):
-            if c.kind == "splice": continue
+        for sc in CROSSED if k == "crossed" else [f"component:{c.id}" for c in sorted(st.m.components, key=lambda c: c.id) if c.kind != "splice"]:
             with patch.object(T, "WIREW", 20.0 if k == "wrapped" else T.WIREW):
-                g = draw(st, f"component:{c.id}", "A3", meta(st.cfg))
+                g = draw(st, sc, "A3", meta(st.cfg))
             if not any(sh["wires"] or sh["flags"] for sh in g["sheets"]): continue
             out[(k, stem(g["drawing"]["scope"]))] = g
             pdf(g, d / f"{stem(g['drawing']['scope'])}.pdf")

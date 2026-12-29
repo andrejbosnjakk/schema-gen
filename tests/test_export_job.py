@@ -109,12 +109,12 @@ def test_failed_drawings_are_listed_and_the_rest_is_written(client, monkeypatch)
     monkeypatch.setattr(overview, "draw", lambda st, meta: real(st, "component:EC4", "A3", meta))
     j = run_export(c, kind="drawings").json()
     assert "EC4" not in j["failed"] and "EC3" in j["failed"] and len(j["failed"]) >= 150
-    assert "wiring-diagrams.pdf" in j["files"] and "drawings/component-EC4.pdf" in j["files"] and "overview.pdf" in j["files"]
+    assert "wiring-diagrams.pdf" in j["files"] and "drawings/component-EC4.pdf" in j["files"] and "whole-project-overview.pdf" in j["files"]
     assert "assurance.html" in j["files"] and len(j["files"]) == 5   # and the check of them
 
 
 def test_overview_export_writes_three_pages(tmp_path):
-    """Export > Overview is one background job writing overview.pdf, a PDF of three pages (power distribution, CAN network, all wires)."""
+    """Export > Overview is one background job writing whole-project-overview.pdf, a PDF of three pages (power distribution, CAN network, all wires)."""
     import shutil as sh
 
     from schemagen.verify.pdfread import read
@@ -122,5 +122,5 @@ def test_overview_export_writes_three_pages(tmp_path):
     sh.copytree(ROOT / "examples" / "demo", d)
     c = TestClient(create_app(str(d)))
     r = run_export(c, kind="overview")
-    assert r.status_code == 200 and r.json()["files"] == ["overview.pdf", "drawing-check.txt"]
-    assert len(read(Path(r.json()["folder"]) / "overview.pdf")) == 3
+    assert r.status_code == 200 and r.json()["files"] == ["whole-project-overview.pdf", "drawing-check.txt"]
+    assert len(read(Path(r.json()["folder"]) / "whole-project-overview.pdf")) == 3

@@ -10,6 +10,6 @@ test.afterAll(() => srv?.stop());
 cardTests(async (page) => {
   await page.goto(srv.url);
   const ex = page.getByRole("button", { name: "Open the example project" });
-  await expect(ex.or(page.locator(".overview"))).toBeVisible({ timeout: 20_000 });   // the start screen or the map, once loaded (isVisible does not wait)
+  await expect(ex.or(page.locator(".node-card").first())).toBeVisible({ timeout: 20_000 });   // the start screen or the map, once loaded (isVisible does not wait)
   if (await ex.isVisible()) await ex.click();
 }, "real");

@@ -26,63 +26,63 @@
 <g data-model=""><polygon points="12,267.5 14,265.5 19,265.5 21,267.5 19,269.5 14,269.5" fill="none" stroke="#000" stroke-width="0.35" stroke-linejoin="round"/></g>
 <text x="25" y="268.75" font-size="3.436" text-anchor="start" data-model="">Off-sheet</text>
 <g data-model=""><line x1="15" y1="218" x2="405" y2="218" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="219" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="222.5" x2="405" y2="222.5" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="223.5" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="227" x2="405" y2="227" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="228" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="231.5" x2="405" y2="231.5" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="232.5" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="236" x2="405" y2="236" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="237" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="240.5" x2="405" y2="240.5" fill="none" stroke="#000" stroke-width="0.18"/><rect x="16" y="241.5" width="2.5" height="2.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="15" y1="245" x2="405" y2="245" fill="none" stroke="#000" stroke-width="0.18"/></g>
-<g data-model="component:MOTOR-CONTROLLER"><polygon points="315,45 390,45 388.75,47.5 390,50 388.75,52.5 390,55 388.75,57.5 390,60 388.75,62.5 390,65 388.75,67.5 390,70 388.75,72.5 390,75 315,75" fill="#fff" stroke="#000" stroke-width="0.35" stroke-linejoin="round"/><rect x="317.5" y="57.5" width="70" height="15" fill="#fff" stroke="#000" stroke-width="0.35"/><line x1="317.5" y1="62.5" x2="387.5" y2="62.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="315" y1="65" x2="317.5" y2="65" fill="none" stroke="#000" stroke-width="0.35"/><line x1="315" y1="70" x2="317.5" y2="70" fill="none" stroke="#000" stroke-width="0.35"/></g>
-<g data-model="component:SP-CAN1-H-SPLICE-MOTOR-BAY"><line x1="205" y1="82.5" x2="205" y2="92.5" fill="none" stroke="#000" stroke-width="0.35"/><line x1="205" y1="85" x2="175" y2="85" fill="none" stroke="#000" stroke-width="0.35"/><circle cx="205" cy="85" r="0.9" fill="#000" stroke="#000" stroke-width="0.35"/><line x1="205" y1="90" x2="175" y2="90" fill="none" stroke="#000" stroke-width="0.35"/><circle cx="205" cy="90" r="0.9" fill="#000" stroke="#000" stroke-width="0.35"/><line x1="205" y1="85" x2="235" y2="85" fill="none" stroke="#000" stroke-width="0.35"/><circle cx="205" cy="85" r="0.9" fill="#000" stroke="#000" stroke-width="0.35"/><line x1="205" y1="90" x2="235" y2="90" fill="none" stroke="#000" stroke-width="0.35"/><circle cx="205" cy="90" r="0.9" fill="#000" stroke="#000" stroke-width="0.35"/></g>
-<g data-model="component:SP-CAN1-L-SPLICE-MOTOR-BAY"><line x1="205" y1="132.5" x2="205" y2="142.5" fill="none" stroke="#000" stroke-width="0.35"/><line x1="205" y1="135" x2="175" y2="135" fill="none" stroke="#000" stroke-width="0.35"/><circle cx="205" cy="135" r="0.9" fill="#000" stroke="#000" stroke-width="0.35"/><line x1="205" y1="140" x2="175" y2="140" fill="none" stroke="#000" stroke-width="0.35"/><circle cx="205" cy="140" r="0.9" fill="#000" stroke="#000" stroke-width="0.35"/><line x1="205" y1="135" x2="235" y2="135" fill="none" stroke="#000" stroke-width="0.35"/><circle cx="205" cy="135" r="0.9" fill="#000" stroke="#000" stroke-width="0.35"/><line x1="205" y1="140" x2="235" y2="140" fill="none" stroke="#000" stroke-width="0.35"/><circle cx="205" cy="140" r="0.9" fill="#000" stroke="#000" stroke-width="0.35"/></g>
-<polyline points="235,85 280,85 280,65 315,65" fill="none" stroke="#000" stroke-width="0.75" stroke-linejoin="round" data-model="conductor:W103"/>
-<polyline points="235,85 280,85 280,65 315,65" fill="none" stroke="#00ff00" stroke-width="0.35" stroke-linejoin="round"/>
-<polyline points="235,135 285,135 285,70 315,70" fill="none" stroke="#000" stroke-width="0.75" stroke-linejoin="round" data-model="conductor:W110"/>
-<polyline points="235,135 285,135 285,70 315,70" fill="none" stroke="#00ff00" stroke-width="0.35" stroke-linejoin="round"/>
-<polyline points="175,85 145,85 145,80 85,80" fill="none" stroke="#000" stroke-width="0.75" stroke-linejoin="round" data-model="conductor:W102"/>
-<polyline points="175,85 145,85 145,80 85,80" fill="none" stroke="#00ff00" stroke-width="0.35" stroke-linejoin="round"/>
-<polyline points="175,135 145,135 145,140 85,140" fill="none" stroke="#000" stroke-width="0.75" stroke-linejoin="round" data-model="conductor:W109"/>
-<polyline points="175,135 145,135 145,140 85,140" fill="none" stroke="#00ff00" stroke-width="0.35" stroke-linejoin="round"/>
-<polyline points="235,90 290,90 290,120 315,120" fill="none" stroke="#000" stroke-width="0.75" stroke-linejoin="round" data-model="conductor:W104"/>
-<polyline points="235,90 290,90 290,120 315,120" fill="none" stroke="#00ff00" stroke-width="0.35" stroke-linejoin="round"/>
-<polyline points="175,90 145,90 145,110 100,110" fill="none" stroke="#000" stroke-width="0.75" stroke-linejoin="round" data-model="conductor:W105"/>
-<polyline points="175,90 145,90 145,110 100,110" fill="none" stroke="#00ff00" stroke-width="0.35" stroke-linejoin="round"/>
-<polyline points="235,140 280,140 280,150 315,150" fill="none" stroke="#000" stroke-width="0.75" stroke-linejoin="round" data-model="conductor:W111"/>
-<polyline points="235,140 280,140 280,150 315,150" fill="none" stroke="#00ff00" stroke-width="0.35" stroke-linejoin="round"/>
-<polyline points="175,140 150,140 150,170 100,170" fill="none" stroke="#000" stroke-width="0.75" stroke-linejoin="round" data-model="conductor:W112"/>
-<polyline points="175,140 150,140 150,170 100,170" fill="none" stroke="#00ff00" stroke-width="0.35" stroke-linejoin="round"/>
-<g data-model="conductor:W102"><rect x="15" y="75" width="70" height="10" fill="#fff" stroke="#000" stroke-width="0.35"/><line x1="22.5" y1="75" x2="22.5" y2="85" fill="none" stroke="#000" stroke-width="0.18"/></g>
-<text x="18.75" y="81.25" font-size="3.436" text-anchor="middle" font-weight="600" data-model="conductor:W102">1</text>
-<text x="53.75" y="79" font-size="3.436" text-anchor="middle" data-model="conductor:W102">continues on sheet 1: Firewall</text>
-<text x="53.75" y="83.5" font-size="3.436" text-anchor="middle" data-model="conductor:W102">connector X-FW, motor side, pin 11</text>
-<g data-model="conductor:W109"><rect x="15" y="135" width="70" height="10" fill="#fff" stroke="#000" stroke-width="0.35"/><line x1="22.5" y1="135" x2="22.5" y2="145" fill="none" stroke="#000" stroke-width="0.18"/></g>
-<text x="18.75" y="141.25" font-size="3.436" text-anchor="middle" font-weight="600" data-model="conductor:W109">1</text>
-<text x="53.75" y="139" font-size="3.436" text-anchor="middle" data-model="conductor:W109">continues on sheet 1: Firewall</text>
-<text x="53.75" y="143.5" font-size="3.436" text-anchor="middle" data-model="conductor:W109">connector X-FW, motor side, pin 12</text>
-<g data-model="conductor:W104"><polygon points="315,120 318,115 397,115 400,120 397,125 318,125" fill="#fff" stroke="#000" stroke-width="0.35" stroke-linejoin="round"/></g>
-<text x="357.5" y="119" font-size="3.436" text-anchor="middle" data-model="conductor:W104">to Battery management system, J1, pin 3</text>
-<text x="357.5" y="123.5" font-size="3.436" text-anchor="middle" data-model="conductor:W104">(drawing BATTERY-MANAGEMENT-SYSTEM)</text>
-<g data-model="conductor:W105"><polygon points="15,110 18,105 97,105 100,110 97,115 18,115" fill="#fff" stroke="#000" stroke-width="0.35" stroke-linejoin="round"/></g>
-<text x="57.5" y="109" font-size="3.436" text-anchor="middle" data-model="conductor:W105">to CAN terminator motor bay, pin 1 (drawing</text>
-<text x="57.5" y="113.5" font-size="3.436" text-anchor="middle" data-model="conductor:W105">CAN-TERMINATOR-MOTOR-BAY)</text>
-<g data-model="conductor:W111"><polygon points="315,150 318,145 397,145 400,150 397,155 318,155" fill="#fff" stroke="#000" stroke-width="0.35" stroke-linejoin="round"/></g>
-<text x="357.5" y="149" font-size="3.436" text-anchor="middle" data-model="conductor:W111">to Battery management system, J1, pin 4</text>
-<text x="357.5" y="153.5" font-size="3.436" text-anchor="middle" data-model="conductor:W111">(drawing BATTERY-MANAGEMENT-SYSTEM)</text>
-<g data-model="conductor:W112"><polygon points="15,170 18,165 97,165 100,170 97,175 18,175" fill="#fff" stroke="#000" stroke-width="0.35" stroke-linejoin="round"/></g>
-<text x="57.5" y="169" font-size="3.436" text-anchor="middle" data-model="conductor:W112">to CAN terminator motor bay, pin 2 (drawing</text>
-<text x="57.5" y="173.5" font-size="3.436" text-anchor="middle" data-model="conductor:W112">CAN-TERMINATOR-MOTOR-BAY)</text>
-<text x="317.5" y="50" font-size="3.436" text-anchor="start" font-weight="600" data-model="component:MOTOR-CONTROLLER">Motor controller</text>
-<text x="387.5" y="50" font-size="3.436" text-anchor="end" data-model="component:MOTOR-CONTROLLER">MOT</text>
-<text x="317.5" y="55" font-size="3.436" text-anchor="start" data-model="component:MOTOR-CONTROLLER">Kestrel 80 kW motor controller (LV side)</text>
-<text x="319" y="61.25" font-size="3.436" text-anchor="start" font-weight="600" data-model="component:MOTOR-CONTROLLER">J1</text>
-<text x="319" y="66.25" font-size="3.436" text-anchor="start" data-model="pin:MOTOR-CONTROLLER/J1/7">7</text>
-<text x="323.2" y="66.25" font-size="3.436" text-anchor="start" data-model="pin:MOTOR-CONTROLLER/J1/7">CAN_H</text>
-<text x="319" y="71.25" font-size="3.436" text-anchor="start" data-model="pin:MOTOR-CONTROLLER/J1/8">8</text>
-<text x="323.2" y="71.25" font-size="3.436" text-anchor="start" data-model="pin:MOTOR-CONTROLLER/J1/8">CAN_L</text>
-<text x="205" y="80" font-size="3.436" text-anchor="middle" font-weight="600" data-model="component:SP-CAN1-H-SPLICE-MOTOR-BAY">SP-CAN1-H-SPLICE-MOTOR-BAY</text>
-<text x="205" y="130" font-size="3.436" text-anchor="middle" font-weight="600" data-model="component:SP-CAN1-L-SPLICE-MOTOR-BAY">SP-CAN1-L-SPLICE-MOTOR-BAY</text>
-<text x="237.5" y="83.75" font-size="3.436" text-anchor="start" data-model="conductor:W103">W103 22 AWG GN</text>
-<text x="237.5" y="133.75" font-size="3.436" text-anchor="start" data-model="conductor:W110">W110 22 AWG GNWH</text>
-<text x="87.5" y="78.75" font-size="3.436" text-anchor="start" data-model="conductor:W102">W102 22 AWG GN</text>
-<text x="87.5" y="138.75" font-size="3.436" text-anchor="start" data-model="conductor:W109">W109 22 AWG GNWH</text>
-<text x="237.5" y="88.75" font-size="3.436" text-anchor="start" data-model="conductor:W104">W104 22 AWG GN</text>
-<text x="102.5" y="108.75" font-size="3.436" text-anchor="start" data-model="conductor:W105">W105 22 AWG GN</text>
-<text x="237.5" y="138.75" font-size="3.436" text-anchor="start" data-model="conductor:W111">W111 22 AWG GNWH</text>
-<text x="102.5" y="168.75" font-size="3.436" text-anchor="start" data-model="conductor:W112">W112 22 AWG GNWH</text>
+<g data-model="component:MOTOR-CONTROLLER"><polygon points="320,85 395,85 393.75,87.5 395,90 393.75,92.5 395,95 393.75,97.5 395,100 393.75,102.5 395,105 393.75,107.5 395,110 393.75,112.5 395,115 320,115" fill="#fff" stroke="#000" stroke-width="0.35" stroke-linejoin="round"/><rect x="322.5" y="97.5" width="70" height="15" fill="#fff" stroke="#000" stroke-width="0.35"/><line x1="322.5" y1="102.5" x2="392.5" y2="102.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="320" y1="105" x2="322.5" y2="105" fill="none" stroke="#000" stroke-width="0.35"/><line x1="320" y1="110" x2="322.5" y2="110" fill="none" stroke="#000" stroke-width="0.35"/></g>
+<g data-model="component:SP-CAN1-H-SPLICE-MOTOR-BAY"><line x1="210" y1="72.5" x2="210" y2="82.5" fill="none" stroke="#000" stroke-width="0.35"/><line x1="210" y1="75" x2="180" y2="75" fill="none" stroke="#000" stroke-width="0.35"/><circle cx="210" cy="75" r="0.9" fill="#000" stroke="#000" stroke-width="0.35"/><line x1="210" y1="80" x2="180" y2="80" fill="none" stroke="#000" stroke-width="0.35"/><circle cx="210" cy="80" r="0.9" fill="#000" stroke="#000" stroke-width="0.35"/><line x1="210" y1="75" x2="240" y2="75" fill="none" stroke="#000" stroke-width="0.35"/><circle cx="210" cy="75" r="0.9" fill="#000" stroke="#000" stroke-width="0.35"/><line x1="210" y1="80" x2="240" y2="80" fill="none" stroke="#000" stroke-width="0.35"/><circle cx="210" cy="80" r="0.9" fill="#000" stroke="#000" stroke-width="0.35"/></g>
+<g data-model="component:SP-CAN1-L-SPLICE-MOTOR-BAY"><line x1="210" y1="132.5" x2="210" y2="142.5" fill="none" stroke="#000" stroke-width="0.35"/><line x1="210" y1="135" x2="180" y2="135" fill="none" stroke="#000" stroke-width="0.35"/><circle cx="210" cy="135" r="0.9" fill="#000" stroke="#000" stroke-width="0.35"/><line x1="210" y1="140" x2="180" y2="140" fill="none" stroke="#000" stroke-width="0.35"/><circle cx="210" cy="140" r="0.9" fill="#000" stroke="#000" stroke-width="0.35"/><line x1="210" y1="135" x2="240" y2="135" fill="none" stroke="#000" stroke-width="0.35"/><circle cx="210" cy="135" r="0.9" fill="#000" stroke="#000" stroke-width="0.35"/><line x1="210" y1="140" x2="240" y2="140" fill="none" stroke="#000" stroke-width="0.35"/><circle cx="210" cy="140" r="0.9" fill="#000" stroke="#000" stroke-width="0.35"/></g>
+<polyline points="240,80 285,80 285,105 320,105" fill="none" stroke="#000" stroke-width="0.75" stroke-linejoin="round" data-model="conductor:W103"/>
+<polyline points="240,80 285,80 285,105 320,105" fill="none" stroke="#00ff00" stroke-width="0.35" stroke-linejoin="round"/>
+<polyline points="240,135 285,135 285,110 320,110" fill="none" stroke="#000" stroke-width="0.75" stroke-linejoin="round" data-model="conductor:W110"/>
+<polyline points="240,135 285,135 285,110 320,110" fill="none" stroke="#00ff00" stroke-width="0.35" stroke-linejoin="round"/>
+<polyline points="180,75 145,75 145,70 85,70" fill="none" stroke="#000" stroke-width="0.75" stroke-linejoin="round" data-model="conductor:W102"/>
+<polyline points="180,75 145,75 145,70 85,70" fill="none" stroke="#00ff00" stroke-width="0.35" stroke-linejoin="round"/>
+<polyline points="180,135 145,135 145,130 85,130" fill="none" stroke="#000" stroke-width="0.75" stroke-linejoin="round" data-model="conductor:W109"/>
+<polyline points="180,135 145,135 145,130 85,130" fill="none" stroke="#00ff00" stroke-width="0.35" stroke-linejoin="round"/>
+<polyline points="240,75 285,75 285,60 320,60" fill="none" stroke="#000" stroke-width="0.75" stroke-linejoin="round" data-model="conductor:W104"/>
+<polyline points="240,75 285,75 285,60 320,60" fill="none" stroke="#00ff00" stroke-width="0.35" stroke-linejoin="round"/>
+<polyline points="180,80 145,80 145,100 100,100" fill="none" stroke="#000" stroke-width="0.75" stroke-linejoin="round" data-model="conductor:W105"/>
+<polyline points="180,80 145,80 145,100 100,100" fill="none" stroke="#00ff00" stroke-width="0.35" stroke-linejoin="round"/>
+<polyline points="240,140 285,140 285,160 320,160" fill="none" stroke="#000" stroke-width="0.75" stroke-linejoin="round" data-model="conductor:W111"/>
+<polyline points="240,140 285,140 285,160 320,160" fill="none" stroke="#00ff00" stroke-width="0.35" stroke-linejoin="round"/>
+<polyline points="180,140 145,140 145,160 100,160" fill="none" stroke="#000" stroke-width="0.75" stroke-linejoin="round" data-model="conductor:W112"/>
+<polyline points="180,140 145,140 145,160 100,160" fill="none" stroke="#00ff00" stroke-width="0.35" stroke-linejoin="round"/>
+<g data-model="conductor:W102"><rect x="15" y="65" width="70" height="10" fill="#fff" stroke="#000" stroke-width="0.35"/><line x1="22.5" y1="65" x2="22.5" y2="75" fill="none" stroke="#000" stroke-width="0.18"/></g>
+<text x="18.75" y="71.25" font-size="3.436" text-anchor="middle" font-weight="600" data-model="conductor:W102">1</text>
+<text x="53.75" y="69" font-size="3.436" text-anchor="middle" data-model="conductor:W102">continues on sheet 1: Firewall</text>
+<text x="53.75" y="73.5" font-size="3.436" text-anchor="middle" data-model="conductor:W102">connector X-FW, motor side, pin 11</text>
+<g data-model="conductor:W109"><rect x="15" y="125" width="70" height="10" fill="#fff" stroke="#000" stroke-width="0.35"/><line x1="22.5" y1="125" x2="22.5" y2="135" fill="none" stroke="#000" stroke-width="0.18"/></g>
+<text x="18.75" y="131.25" font-size="3.436" text-anchor="middle" font-weight="600" data-model="conductor:W109">1</text>
+<text x="53.75" y="129" font-size="3.436" text-anchor="middle" data-model="conductor:W109">continues on sheet 1: Firewall</text>
+<text x="53.75" y="133.5" font-size="3.436" text-anchor="middle" data-model="conductor:W109">connector X-FW, motor side, pin 12</text>
+<g data-model="conductor:W104"><polygon points="320,60 323,55 402,55 405,60 402,65 323,65" fill="#fff" stroke="#000" stroke-width="0.35" stroke-linejoin="round"/></g>
+<text x="362.5" y="59" font-size="3.436" text-anchor="middle" data-model="conductor:W104">to Battery management system, J1, pin 3</text>
+<text x="362.5" y="63.5" font-size="3.436" text-anchor="middle" data-model="conductor:W104">(drawing BATTERY-MANAGEMENT-SYSTEM)</text>
+<g data-model="conductor:W105"><polygon points="15,100 18,95 97,95 100,100 97,105 18,105" fill="#fff" stroke="#000" stroke-width="0.35" stroke-linejoin="round"/></g>
+<text x="57.5" y="99" font-size="3.436" text-anchor="middle" data-model="conductor:W105">to CAN terminator motor bay, pin 1 (drawing</text>
+<text x="57.5" y="103.5" font-size="3.436" text-anchor="middle" data-model="conductor:W105">CAN-TERMINATOR-MOTOR-BAY)</text>
+<g data-model="conductor:W111"><polygon points="320,160 323,155 402,155 405,160 402,165 323,165" fill="#fff" stroke="#000" stroke-width="0.35" stroke-linejoin="round"/></g>
+<text x="362.5" y="159" font-size="3.436" text-anchor="middle" data-model="conductor:W111">to Battery management system, J1, pin 4</text>
+<text x="362.5" y="163.5" font-size="3.436" text-anchor="middle" data-model="conductor:W111">(drawing BATTERY-MANAGEMENT-SYSTEM)</text>
+<g data-model="conductor:W112"><polygon points="15,160 18,155 97,155 100,160 97,165 18,165" fill="#fff" stroke="#000" stroke-width="0.35" stroke-linejoin="round"/></g>
+<text x="57.5" y="159" font-size="3.436" text-anchor="middle" data-model="conductor:W112">to CAN terminator motor bay, pin 2 (drawing</text>
+<text x="57.5" y="163.5" font-size="3.436" text-anchor="middle" data-model="conductor:W112">CAN-TERMINATOR-MOTOR-BAY)</text>
+<text x="322.5" y="90" font-size="3.436" text-anchor="start" font-weight="600" data-model="component:MOTOR-CONTROLLER">Motor controller</text>
+<text x="392.5" y="90" font-size="3.436" text-anchor="end" data-model="component:MOTOR-CONTROLLER">MOT</text>
+<text x="322.5" y="95" font-size="3.436" text-anchor="start" data-model="component:MOTOR-CONTROLLER">Kestrel 80 kW motor controller (LV side)</text>
+<text x="324" y="101.25" font-size="3.436" text-anchor="start" font-weight="600" data-model="component:MOTOR-CONTROLLER">J1</text>
+<text x="324" y="106.25" font-size="3.436" text-anchor="start" data-model="pin:MOTOR-CONTROLLER/J1/7">7</text>
+<text x="328.2" y="106.25" font-size="3.436" text-anchor="start" data-model="pin:MOTOR-CONTROLLER/J1/7">CAN_H</text>
+<text x="324" y="111.25" font-size="3.436" text-anchor="start" data-model="pin:MOTOR-CONTROLLER/J1/8">8</text>
+<text x="328.2" y="111.25" font-size="3.436" text-anchor="start" data-model="pin:MOTOR-CONTROLLER/J1/8">CAN_L</text>
+<text x="210" y="70" font-size="3.436" text-anchor="middle" font-weight="600" data-model="component:SP-CAN1-H-SPLICE-MOTOR-BAY">SP-CAN1-H-SPLICE-MOTOR-BAY</text>
+<text x="210" y="130" font-size="3.436" text-anchor="middle" font-weight="600" data-model="component:SP-CAN1-L-SPLICE-MOTOR-BAY">SP-CAN1-L-SPLICE-MOTOR-BAY</text>
+<text x="242.5" y="78.75" font-size="3.436" text-anchor="start" data-model="conductor:W103">W103 22 AWG GN</text>
+<text x="242.5" y="133.75" font-size="3.436" text-anchor="start" data-model="conductor:W110">W110 22 AWG GNWH</text>
+<text x="87.5" y="68.75" font-size="3.436" text-anchor="start" data-model="conductor:W102">W102 22 AWG GN</text>
+<text x="87.5" y="128.75" font-size="3.436" text-anchor="start" data-model="conductor:W109">W109 22 AWG GNWH</text>
+<text x="242.5" y="73.75" font-size="3.436" text-anchor="start" data-model="conductor:W104">W104 22 AWG GN</text>
+<text x="102.5" y="98.75" font-size="3.436" text-anchor="start" data-model="conductor:W105">W105 22 AWG GN</text>
+<text x="242.5" y="138.75" font-size="3.436" text-anchor="start" data-model="conductor:W111">W111 22 AWG GNWH</text>
+<text x="102.5" y="158.75" font-size="3.436" text-anchor="start" data-model="conductor:W112">W112 22 AWG GNWH</text>
 <text x="23" y="217" font-size="3.436" text-anchor="start" fill="#6b6b6b" data-model="">LABEL</text>
 <text x="41" y="217" font-size="3.436" text-anchor="start" fill="#6b6b6b" data-model="">WIRE</text>
 <text x="93" y="217" font-size="3.436" text-anchor="start" fill="#6b6b6b" data-model="">FROM</text>

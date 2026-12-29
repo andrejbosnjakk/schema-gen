@@ -8,12 +8,11 @@ import { Glyph } from "./ui";
 const GROUPS: [Issue["severity"], string][] = [["error", "Errors"], ["warning", "Warnings"], ["info", "Notes"]];
 
 export function Issues({ issues, loading, sel, onPick, onClose }: { issues: Issue[] | null; loading: boolean; sel: number | null; onPick: (i: Issue) => void; onClose: () => void }) {
-  useEffect(() => { document.querySelector(".issue.sel")?.scrollIntoView({ block: "nearest" }); }, [sel]);
   return (
-    <aside className="issues anim-panel" data-tour="issues" aria-labelledby="issues-h">
+    <aside className="issues anim-pop" aria-labelledby="issues-h">
       <header className="panel-head">
         <h2 id="issues-h">Issues {issues && !loading && <span className="count">{issues.length}</span>}</h2>
-        <button className="btn btn-ghost btn-icon btn-sm" onClick={onClose} aria-label="Hide issues" title="Hide issues"><Glyph name="left" /></button>
+        <button className="btn btn-ghost btn-icon btn-sm" onClick={onClose} aria-label="Hide issues" title="Hide issues"><Glyph name="x" /></button>
       </header>
       <div className="issues-body">
         {loading || !issues ? <SkeletonRows n={6} tall /> : issues.length === 0 ? <p className="empty">Nothing to report. Every rule passed.</p> :
@@ -65,7 +64,6 @@ export function Wires({ wires, legend, open, loading, sel, reveal, onToggle, onP
       if (d) { e.preventDefault(); const v = clampH(h + d); setH(v); saveH(v); }
     },
   };
-  useEffect(() => { if (open) setQ(""); }, [wires]);
   const rows = useMemo(() => {
     const ws = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
     if (!wires || !ws.length) return wires ?? [];

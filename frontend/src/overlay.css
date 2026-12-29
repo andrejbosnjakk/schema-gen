@@ -180,8 +180,6 @@ button.dw-at { cursor: pointer; } button.dw-at:hover { border-color: var(--accen
 .card-place { display: inline-flex; align-items: center; gap: 6px; }
 .sheet-rows { min-width: 0; color: var(--text-2); font-size: var(--fs-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sheet-rows strong { color: var(--text); font-weight: var(--fw-med); }
-.first-line { position: absolute; top: var(--s2); left: var(--first-left, var(--s2)); max-width: calc(100% - 400px); z-index: var(--z-panel); display: flex; align-items: center; gap: var(--s1);
-              padding: 4px 4px 4px 12px; background: var(--surface); border: var(--border-w) solid var(--border); border-radius: var(--radius); color: var(--text-2); line-height: 1.4; }
 
 /* ---- refresh from the sheet ---- */
 .btn.btn-attn { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }

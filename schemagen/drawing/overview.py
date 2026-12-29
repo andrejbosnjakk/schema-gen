@@ -166,7 +166,7 @@ class Env:
         rowwise = it["symbol"] in ("block", "dcdc")
         for k, s_, _, ref in n.ends: sd.setdefault(k if rowwise or it["symbol"] in BARISH else ref, s_)
         multi: dict[str, list[str]] = defaultdict(list)
-        for k, _, wid, ref in sorted(n.ends, key=lambda e: _natural(e[2])):
+        for k, _, wid, ref in sorted(n.ends, key=lambda e: (pos.get(e[0], 0.0), _natural(e[2]))):
             if k != ref and it["symbol"] not in BARISH: multi[ref].append(k)
         n.item2, n.fan, n.taps = None, {}, None
         if multi and rowwise:   # one row per wire at a shared pin
@@ -627,6 +627,21 @@ def _page(sc: Any, kind: str, title: str, meta: dict[str, str], pn: int, of: int
             side = next(s for k, s, wid, _ in n.ends if k == key and wid == w["id"])
             side = n.act.get(key, side)
             n.stub[side] = max(n.stub[side], stub_len(w))
+    def follow() -> None:
+        """The taps of a bus and the pins of a part in the order of the heights their wires go to, so they do not cross in front of it (D144); no box changes its size."""  # noqa: E501
+        far: dict[str, dict[str, float]] = defaultdict(dict)
+        for _, u, ku, v, kv in edges:
+            if u != v: far[u][ku], far[v][kv] = nodes[v].y + nodes[v].off[kv][1], nodes[u].y + nodes[u].off[ku][1]
+        for iid in order:
+            n, to = nodes[iid], far[iid]
+            if len(to) < 2 or n.sym not in (*BARS, "block"): continue
+            was = (n.item, n.w, n.h)
+            if n.sym == "block":
+                ys = {ref: [to[k] for k, _, _, r in n.ends if r == ref and k in to] for _, _, _, ref in n.ends}
+                mid = lambda ps: (not (v := [y for p in ps for y in ys.get(p["anchor"], [])]), sum(v) / max(1, len(v)))  # noqa: E731, B023
+                n.item = dict(n.item, blocks=sorted((dict(b, pins=sorted(b["pins"], key=lambda p: mid([p]))) for b in n.item["blocks"]), key=lambda b: mid(b["pins"])))  # noqa: E501
+            env.build(n, to)
+            if (n.w, n.h) != was[1:]: n.item = was[0]; env.build(n, {})
     pos0 = {i: (lvl[i] * 160.0, 0.0) for i in order}
     set_sides(pos0, False)
     measure()
@@ -665,6 +680,7 @@ def _page(sc: Any, kind: str, title: str, meta: dict[str, str], pn: int, of: int
         x_lo = min(_box(n, 0)[0] for n in ns) - 150; y_lo = min(_box(n, 0)[1] for n in ns) - 150
         x_hi = max(_box(n, 0)[2] for n in ns) + 150; y_hi = max(_box(n, 0)[3] for n in ns) + 150
         x_lo, y_lo = math.floor(x_lo / GRID) * GRID, math.floor(y_lo / GRID) * GRID
+        for _ in range(3 if place else 0): follow()      # the sub-system sheets only: at 500 wires the overview had more crossings with it
         grid = Grid(x_lo, y_lo, x_hi, y_hi)
         for n in ns:
             grid.block(n.x, n.y, n.x + n.w, n.y + n.h)

@@ -29,44 +29,44 @@
 <g data-model="component:SNS-D"><polygon points="370,155 405,155 403.75,157.5 405,160 403.75,162.5 405,165 403.75,167.5 405,170 403.75,172.5 405,175 403.75,177.5 405,180 403.75,182.5 405,185 403.75,187.5 405,190 403.75,192.5 405,195 370,195" fill="#fff" stroke="#000" stroke-width="0.35" stroke-linejoin="round"/><rect x="372.5" y="162.5" width="30" height="30" fill="#fff" stroke="#000" stroke-width="0.35"/><line x1="372.5" y1="167.5" x2="402.5" y2="167.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="370" y1="170" x2="372.5" y2="170" fill="none" stroke="#000" stroke-width="0.35"/><line x1="370" y1="175" x2="372.5" y2="175" fill="none" stroke="#000" stroke-width="0.35"/><line x1="370" y1="180" x2="372.5" y2="180" fill="none" stroke="#000" stroke-width="0.35"/><line x1="370" y1="185" x2="372.5" y2="185" fill="none" stroke="#000" stroke-width="0.35"/><line x1="370" y1="190" x2="372.5" y2="190" fill="none" stroke="#000" stroke-width="0.35"/></g>
 <g data-model="component:SNS-E"><polygon points="370,200 405,200 403.75,202.5 405,205 403.75,207.5 405,210 403.75,212.5 405,215 403.75,217.5 405,220 403.75,222.5 405,225 403.75,227.5 405,230 403.75,232.5 405,235 403.75,237.5 405,240 370,240" fill="#fff" stroke="#000" stroke-width="0.35" stroke-linejoin="round"/><rect x="372.5" y="207.5" width="30" height="30" fill="#fff" stroke="#000" stroke-width="0.35"/><line x1="372.5" y1="212.5" x2="402.5" y2="212.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="370" y1="215" x2="372.5" y2="215" fill="none" stroke="#000" stroke-width="0.35"/><line x1="370" y1="220" x2="372.5" y2="220" fill="none" stroke="#000" stroke-width="0.35"/><line x1="370" y1="225" x2="372.5" y2="225" fill="none" stroke="#000" stroke-width="0.35"/><line x1="370" y1="230" x2="372.5" y2="230" fill="none" stroke="#000" stroke-width="0.35"/><line x1="370" y1="235" x2="372.5" y2="235" fill="none" stroke="#000" stroke-width="0.35"/></g>
 <g data-model="connector:X-25"><rect x="200" y="55" width="50" height="140" fill="#fff" stroke="#000" stroke-width="0.35"/><line x1="200" y1="67.5" x2="250" y2="67.5" fill="none" stroke="#000" stroke-width="0.18"/><line x1="200" y1="61" x2="250" y2="61" fill="none" stroke="#000" stroke-width="0.18"/><line x1="225" y1="61" x2="225" y2="195" fill="none" stroke="#000" stroke-width="0.18"/></g>
-<polyline points="250,70 315,70 315,30 370,30" fill="none" stroke="#000" stroke-width="0.75" stroke-linejoin="round" data-model="conductor:SIG-01-E"/>
-<polyline points="250,70 315,70 315,30 370,30" fill="none" stroke="#0066ff" stroke-width="0.35" stroke-linejoin="round"/>
+<polyline points="250,70 295,70 295,30 370,30" fill="none" stroke="#000" stroke-width="0.75" stroke-linejoin="round" data-model="conductor:SIG-01-E"/>
+<polyline points="250,70 295,70 295,30 370,30" fill="none" stroke="#0066ff" stroke-width="0.35" stroke-linejoin="round"/>
 <polyline points="65,60 165,60 165,70 200,70" fill="none" stroke="#000" stroke-width="0.75" stroke-linejoin="round" data-model="conductor:SIG-01-F"/>
 <polyline points="65,60 165,60 165,70 200,70" fill="none" stroke="#0066ff" stroke-width="0.35" stroke-linejoin="round"/>
-<polyline points="250,75 295,75 295,35 370,35" fill="none" stroke="#000" stroke-width="0.75" stroke-linejoin="round" data-model="conductor:SIG-02-E"/>
-<polyline points="250,75 295,75 295,35 370,35" fill="none" stroke="#0066ff" stroke-width="0.35" stroke-linejoin="round"/>
+<polyline points="250,75 300,75 300,35 370,35" fill="none" stroke="#000" stroke-width="0.75" stroke-linejoin="round" data-model="conductor:SIG-02-E"/>
+<polyline points="250,75 300,75 300,35 370,35" fill="none" stroke="#0066ff" stroke-width="0.35" stroke-linejoin="round"/>
 <polyline points="65,65 160,65 160,75 200,75" fill="none" stroke="#000" stroke-width="0.75" stroke-linejoin="round" data-model="conductor:SIG-02-F"/>
 <polyline points="65,65 160,65 160,75 200,75" fill="none" stroke="#0066ff" stroke-width="0.35" stroke-linejoin="round"/>
-<polyline points="250,80 300,80 300,40 370,40" fill="none" stroke="#000" stroke-width="0.75" stroke-linejoin="round" data-model="conductor:SIG-03-E"/>
-<polyline points="250,80 300,80 300,40 370,40" fill="none" stroke="#0066ff" stroke-width="0.35" stroke-linejoin="round"/>
+<polyline points="250,80 305,80 305,40 370,40" fill="none" stroke="#000" stroke-width="0.75" stroke-linejoin="round" data-model="conductor:SIG-03-E"/>
+<polyline points="250,80 305,80 305,40 370,40" fill="none" stroke="#0066ff" stroke-width="0.35" stroke-linejoin="round"/>
 <polyline points="65,70 155,70 155,80 200,80" fill="none" stroke="#000" stroke-width="0.75" stroke-linejoin="round" data-model="conductor:SIG-03-F"/>
 <polyline points="65,70 155,70 155,80 200,80" fill="none" stroke="#0066ff" stroke-width="0.35" stroke-linejoin="round"/>
-<polyline points="250,85 305,85 305,45 370,45" fill="none" stroke="#000" stroke-width="0.75" stroke-linejoin="round" data-model="conductor:SIG-04-E"/>
-<polyline points="250,85 305,85 305,45 370,45" fill="none" stroke="#0066ff" stroke-width="0.35" stroke-linejoin="round"/>
+<polyline points="250,85 310,85 310,45 370,45" fill="none" stroke="#000" stroke-width="0.75" stroke-linejoin="round" data-model="conductor:SIG-04-E"/>
+<polyline points="250,85 310,85 310,45 370,45" fill="none" stroke="#0066ff" stroke-width="0.35" stroke-linejoin="round"/>
 <polyline points="65,75 150,75 150,85 200,85" fill="none" stroke="#000" stroke-width="0.75" stroke-linejoin="round" data-model="conductor:SIG-04-F"/>
 <polyline points="65,75 150,75 150,85 200,85" fill="none" stroke="#0066ff" stroke-width="0.35" stroke-linejoin="round"/>
-<polyline points="250,90 310,90 310,50 370,50" fill="none" stroke="#000" stroke-width="0.75" stroke-linejoin="round" data-model="conductor:SIG-05-E"/>
-<polyline points="250,90 310,90 310,50 370,50" fill="none" stroke="#0066ff" stroke-width="0.35" stroke-linejoin="round"/>
+<polyline points="250,90 315,90 315,50 370,50" fill="none" stroke="#000" stroke-width="0.75" stroke-linejoin="round" data-model="conductor:SIG-05-E"/>
+<polyline points="250,90 315,90 315,50 370,50" fill="none" stroke="#0066ff" stroke-width="0.35" stroke-linejoin="round"/>
 <polyline points="65,80 145,80 145,90 200,90" fill="none" stroke="#000" stroke-width="0.75" stroke-linejoin="round" data-model="conductor:SIG-05-F"/>
 <polyline points="65,80 145,80 145,90 200,90" fill="none" stroke="#0066ff" stroke-width="0.35" stroke-linejoin="round"/>
-<polyline points="250,95 315,95 315,75 370,75" fill="none" stroke="#000" stroke-width="0.75" stroke-linejoin="round" data-model="conductor:SIG-06-E"/>
-<polyline points="250,95 315,95 315,75 370,75" fill="none" stroke="#0066ff" stroke-width="0.35" stroke-linejoin="round"/>
+<polyline points="250,95 320,95 320,75 370,75" fill="none" stroke="#000" stroke-width="0.75" stroke-linejoin="round" data-model="conductor:SIG-06-E"/>
+<polyline points="250,95 320,95 320,75 370,75" fill="none" stroke="#0066ff" stroke-width="0.35" stroke-linejoin="round"/>
 <polyline points="65,85 140,85 140,95 200,95" fill="none" stroke="#000" stroke-width="0.75" stroke-linejoin="round" data-model="conductor:SIG-06-F"/>
 <polyline points="65,85 140,85 140,95 200,95" fill="none" stroke="#0066ff" stroke-width="0.35" stroke-linejoin="round"/>
-<polyline points="250,100 320,100 320,80 370,80" fill="none" stroke="#000" stroke-width="0.75" stroke-linejoin="round" data-model="conductor:SIG-07-E"/>
-<polyline points="250,100 320,100 320,80 370,80" fill="none" stroke="#0066ff" stroke-width="0.35" stroke-linejoin="round"/>
+<polyline points="250,100 325,100 325,80 370,80" fill="none" stroke="#000" stroke-width="0.75" stroke-linejoin="round" data-model="conductor:SIG-07-E"/>
+<polyline points="250,100 325,100 325,80 370,80" fill="none" stroke="#0066ff" stroke-width="0.35" stroke-linejoin="round"/>
 <polyline points="65,90 135,90 135,100 200,100" fill="none" stroke="#000" stroke-width="0.75" stroke-linejoin="round" data-model="conductor:SIG-07-F"/>
 <polyline points="65,90 135,90 135,100 200,100" fill="none" stroke="#0066ff" stroke-width="0.35" stroke-linejoin="round"/>
-<polyline points="250,105 325,105 325,85 370,85" fill="none" stroke="#000" stroke-width="0.75" stroke-linejoin="round" data-model="conductor:SIG-08-E"/>
-<polyline points="250,105 325,105 325,85 370,85" fill="none" stroke="#0066ff" stroke-width="0.35" stroke-linejoin="round"/>
+<polyline points="250,105 330,105 330,85 370,85" fill="none" stroke="#000" stroke-width="0.75" stroke-linejoin="round" data-model="conductor:SIG-08-E"/>
+<polyline points="250,105 330,105 330,85 370,85" fill="none" stroke="#0066ff" stroke-width="0.35" stroke-linejoin="round"/>
 <polyline points="65,95 130,95 130,105 200,105" fill="none" stroke="#000" stroke-width="0.75" stroke-linejoin="round" data-model="conductor:SIG-08-F"/>
 <polyline points="65,95 130,95 130,105 200,105" fill="none" stroke="#0066ff" stroke-width="0.35" stroke-linejoin="round"/>
-<polyline points="250,110 330,110 330,90 370,90" fill="none" stroke="#000" stroke-width="0.75" stroke-linejoin="round" data-model="conductor:SIG-09-E"/>
-<polyline points="250,110 330,110 330,90 370,90" fill="none" stroke="#0066ff" stroke-width="0.35" stroke-linejoin="round"/>
+<polyline points="250,110 335,110 335,90 370,90" fill="none" stroke="#000" stroke-width="0.75" stroke-linejoin="round" data-model="conductor:SIG-09-E"/>
+<polyline points="250,110 335,110 335,90 370,90" fill="none" stroke="#0066ff" stroke-width="0.35" stroke-linejoin="round"/>
 <polyline points="65,100 125,100 125,110 200,110" fill="none" stroke="#000" stroke-width="0.75" stroke-linejoin="round" data-model="conductor:SIG-09-F"/>
 <polyline points="65,100 125,100 125,110 200,110" fill="none" stroke="#0066ff" stroke-width="0.35" stroke-linejoin="round"/>
-<polyline points="250,115 335,115 335,95 370,95" fill="none" stroke="#000" stroke-width="0.75" stroke-linejoin="round" data-model="conductor:SIG-10-E"/>
-<polyline points="250,115 335,115 335,95 370,95" fill="none" stroke="#0066ff" stroke-width="0.35" stroke-linejoin="round"/>
+<polyline points="250,115 340,115 340,95 370,95" fill="none" stroke="#000" stroke-width="0.75" stroke-linejoin="round" data-model="conductor:SIG-10-E"/>
+<polyline points="250,115 340,115 340,95 370,95" fill="none" stroke="#0066ff" stroke-width="0.35" stroke-linejoin="round"/>
 <polyline points="65,105 120,105 120,115 200,115" fill="none" stroke="#000" stroke-width="0.75" stroke-linejoin="round" data-model="conductor:SIG-10-F"/>
 <polyline points="65,105 120,105 120,115 200,115" fill="none" stroke="#0066ff" stroke-width="0.35" stroke-linejoin="round"/>
 <polyline points="250,120 370,120" fill="none" stroke="#000" stroke-width="0.75" stroke-linejoin="round" data-model="conductor:SIG-11-E"/>
@@ -261,16 +261,16 @@
 <text x="248" y="186.25" font-size="3.436" text-anchor="end" data-model="pin:X-25/Engine half/24">24</text>
 <text x="248" y="191.25" font-size="3.436" text-anchor="end" data-model="pin:X-25/Engine half/25">25</text>
 <text x="252.5" y="68.75" font-size="3.436" text-anchor="start" data-model="conductor:SIG-01-E">SIG-01-E 22 AWG BU</text>
-<text x="317.5" y="28.75" font-size="3.436" text-anchor="start" data-model="conductor:SIG-01-E">SIG-01-E 22 AWG BU</text>
+<text x="297.5" y="28.75" font-size="3.436" text-anchor="start" data-model="conductor:SIG-01-E">SIG-01-E 22 AWG BU</text>
 <text x="67.5" y="58.75" font-size="3.436" text-anchor="start" data-model="conductor:SIG-01-F">SIG-01-F 22 AWG BU</text>
 <text x="252.5" y="73.75" font-size="3.436" text-anchor="start" data-model="conductor:SIG-02-E">SIG-02-E 22 AWG BU</text>
-<text x="317.5" y="33.75" font-size="3.436" text-anchor="start" data-model="conductor:SIG-02-E">SIG-02-E 22 AWG BU</text>
+<text x="302.5" y="33.75" font-size="3.436" text-anchor="start" data-model="conductor:SIG-02-E">SIG-02-E 22 AWG BU</text>
 <text x="67.5" y="63.75" font-size="3.436" text-anchor="start" data-model="conductor:SIG-02-F">SIG-02-F 22 AWG BU</text>
 <text x="252.5" y="78.75" font-size="3.436" text-anchor="start" data-model="conductor:SIG-03-E">SIG-03-E 22 AWG BU</text>
-<text x="317.5" y="38.75" font-size="3.436" text-anchor="start" data-model="conductor:SIG-03-E">SIG-03-E 22 AWG BU</text>
+<text x="307.5" y="38.75" font-size="3.436" text-anchor="start" data-model="conductor:SIG-03-E">SIG-03-E 22 AWG BU</text>
 <text x="67.5" y="68.75" font-size="3.436" text-anchor="start" data-model="conductor:SIG-03-F">SIG-03-F 22 AWG BU</text>
 <text x="252.5" y="83.75" font-size="3.436" text-anchor="start" data-model="conductor:SIG-04-E">SIG-04-E 22 AWG BU</text>
-<text x="317.5" y="43.75" font-size="3.436" text-anchor="start" data-model="conductor:SIG-04-E">SIG-04-E 22 AWG BU</text>
+<text x="312.5" y="43.75" font-size="3.436" text-anchor="start" data-model="conductor:SIG-04-E">SIG-04-E 22 AWG BU</text>
 <text x="67.5" y="73.75" font-size="3.436" text-anchor="start" data-model="conductor:SIG-04-F">SIG-04-F 22 AWG BU</text>
 <text x="252.5" y="88.75" font-size="3.436" text-anchor="start" data-model="conductor:SIG-05-E">SIG-05-E 22 AWG BU</text>
 <text x="317.5" y="48.75" font-size="3.436" text-anchor="start" data-model="conductor:SIG-05-E">SIG-05-E 22 AWG BU</text>

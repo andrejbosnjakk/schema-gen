@@ -1,13 +1,13 @@
 // The review fixes (tour, selection, wire rows, toasts, cards, + Source and edge paths, export menu, back to the start screen, fit padding)
 // against the in-memory mock. SHOTS=<dir> also writes screenshots there.
 import { expect, test, type Page } from "@playwright/test";
-import { issues, lookup, parts, wires } from "./open";
 import fs from "node:fs";
 import path from "node:path";
+import { showIssues, showWires } from "./panels";
 
 const shot = async (p: Page, name: string) => { const d = process.env.SHOTS; if (d) { fs.mkdirSync(d, { recursive: true }); await p.screenshot({ path: path.join(d, `${name}.png`) }); } };
 const node = (p: Page, id: string) => p.locator(`.node-card[data-tour-node="${id}"]`);
-const open = async (p: Page, q = "") => { await p.goto(`/?mock=1&open=1${q}`); await parts(p); await expect(p.locator(".node-card").first()).toBeVisible(); await p.waitForTimeout(700); };
+const open = async (p: Page, q = "") => { await p.goto(`/?mock=1&open=1${q}`); await expect(p.locator(".node-card").first()).toBeVisible(); await p.waitForTimeout(700); };
 const theme = (p: Page, t: string) => p.evaluate((x) => { document.documentElement.dataset.theme = x; }, t);
 const hit = (a: { x: number; y: number; width: number; height: number }, b: { x: number; y: number; width: number; height: number }) =>
   a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
@@ -18,13 +18,13 @@ const pop = (p: Page) => p.locator(".driver-popover.sg-tour");
 const title = (p: Page) => pop(p).locator(".driver-popover-title");
 const count = (p: Page) => pop(p).locator(".sg-tour-count");
 
-test("A: the tour is five steps starting with the lookup; cards close between steps; Simulate has two phases", async ({ page }) => {
+test("A: the tour is the five steps of the first-open line; cards close between steps; Simulate has two phases", async ({ page }) => {
   await open(page);
   await page.getByRole("button", { name: "Help" }).click();
   await page.getByRole("menuitem", { name: "Replay the tour" }).click();
-  await expect(title(page)).toHaveText("Find the wiring between two parts");
+  await expect(title(page)).toHaveText("Colour by sub-system or zone");
   await expect(count(page)).toHaveText("1 of 5");
-  await lookup(page);
+  await page.getByRole("group", { name: "Colour the map by" }).getByRole("button", { name: "Zone", exact: true }).click();
   await expect(title(page)).toHaveText("Click a part for its details");
   await node(page, "CB-XPDR").click();
   await expect(title(page)).toHaveText("Everything about one part");
@@ -38,7 +38,7 @@ test("A: the tour is five steps starting with the lookup; cards close between st
   await expect(count(page)).toHaveText("4 of 5");
   const sim = page.locator("[data-tour=simulate]"), w0 = (await sim.boundingBox())!.width;
   await sim.click();
-  const busyWidth = (await sim.boundingBox())!.width;
+  expect((await sim.boundingBox())!.width).toBe(w0);                  // "Simulating…" keeps the button, and so the spotlight, the same size
   await expect(title(page)).toHaveText("What the simulation shows");
   await expect(pop(page)).toContainText("Grey parts have no power");
   await page.waitForTimeout(1500);
@@ -47,27 +47,30 @@ test("A: the tour is five steps starting with the lookup; cards close between st
   expect(hit(p, s), "popover over the summary").toBe(false);
   await shot(page, "tour-sim-result");
   await pop(page).getByRole("button", { name: "Next" }).click();
-  await expect(title(page)).toHaveText("Export the wiring manual");
+  await expect(title(page)).toHaveText("Export the wiring diagrams");
   await expect(count(page)).toHaveText("5 of 5");
   await pop(page).getByRole("button", { name: "Done" }).click();
   await expect(pop(page)).toHaveCount(0);
-  expect(busyWidth).toBe(w0);  // the spotlight should still fit while Simulate runs
 });
 
 // ---- B and C: selection ----
 test("B: Esc, a click on empty canvas and the same issue again clear the selection; opening a project clears it", async ({ page }) => {
   await open(page);
   const dimmed = () => page.locator(".bundle.dim, .bundle.hl, .node-card.hl").count();
-  await issues(page);
+  await showIssues(page);
   const issue = page.locator(".issue:not([disabled])").first();
   await issue.click();
   await expect(issue).toHaveClass(/sel/);
-  await wires(page);
+  await showWires(page);
   await page.locator("[role=row][data-id]").nth(3).click();
   await expect(page.locator(".node-card.hl")).toHaveCount(2);
   expect(await page.locator(".bundle.dim").count()).toBeGreaterThan(0);
+  await page.keyboard.press("Escape");                       // first the pop-up with the issues, then the selection
+  await expect(issue).toHaveCount(0);
+  await expect(page.locator(".node-card.hl")).toHaveCount(2);
   await page.keyboard.press("Escape");
   await expect.poll(dimmed).toBe(0);
+  await showIssues(page);
   await page.locator("[role=row][data-id]").nth(3).click();
   await expect(page.locator(".node-card.hl")).toHaveCount(2);
   const blank = await page.evaluate(() => {
@@ -79,25 +82,21 @@ test("B: Esc, a click on empty canvas and the same issue again clear the selecti
   expect(blank).not.toBeNull();
   await page.mouse.click(blank!.x, blank!.y);
   await expect.poll(dimmed).toBe(0);
-  await issues(page);
   await issue.click(); await expect(issue).toHaveClass(/sel/);
   await issue.click(); await expect(issue).not.toHaveClass(/sel/);    // the same issue again
-  await wires(page);
   await page.locator("[role=row][data-id]").nth(3).click();
   await expect(page.locator(".node-card.hl")).toHaveCount(2);
   await page.getByRole("button", { name: "Back to the start screen" }).click();
   await page.getByRole("button", { name: "Open the example project" }).click();
-  await parts(page);
   await expect(page.locator(".node-card").first()).toBeVisible();
   await page.mouse.move(2, 2);   // the pointer is left where the button was, possibly over a card, whose hover marks its circuit
   await expect.poll(dimmed).toBe(0);
-  await issues(page);
   await expect(page.locator(".issue.sel")).toHaveCount(0);
 });
 
 test("B: Esc with a menu or a dialog open closes that, not the selection", async ({ page }) => {
   await open(page);
-  await wires(page);
+  await showWires(page);
   await page.locator("[role=row][data-id]").nth(3).click();
   await page.getByRole("button", { name: "Export" }).click();
   await page.keyboard.press("Escape");
@@ -107,7 +106,7 @@ test("B: Esc with a menu or a dialog open closes that, not the selection", async
 
 test("C: a wire row selects and zooms; its label opens the card, nothing else does", async ({ page }) => {
   await open(page);
-  await wires(page);
+  await showWires(page);
   const row = page.locator("[role=row][data-id]").nth(4), before = await page.locator(".react-flow__viewport").getAttribute("style");
   await row.click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -122,22 +121,20 @@ test("C: a wire row selects and zooms; its label opens the card, nothing else do
 });
 
 // ---- D: toasts ----
-test("D: toasts sit below the drawer, never over the top bar or menus; they expire; at most 3; a project clears them", async ({ page }) => {
+test("D: toasts sit bottom right above the drawer, never over the top bar or menus; they expire; at most 3; a project clears them", async ({ page }) => {
   await open(page);
-  await wires(page);
   await page.getByRole("button", { name: "Export" }).click();
-  await page.getByRole("menuitem", { name: /Fault sweep/ }).click();
+  await page.getByRole("menuitem", { name: /Sub-system wiring diagrams/ }).click();
   const t = page.locator(".toast.ok");
   await expect(t).toBeVisible();
-  await t.evaluate((e) => Promise.all(e.getAnimations().map((x) => x.finished)));   // it slides in by 2 px: measure where it comes to rest
   const b = (await t.boundingBox())!, top = (await page.locator(".topbar").boundingBox())!, drawer = (await page.locator(".wires").boundingBox())!, v = page.viewportSize()!;
-  expect(b.y).toBeGreaterThan(top.y + top.height); expect(b.y).toBeGreaterThanOrEqual(drawer.y + drawer.height); expect(b.x + b.width).toBeLessThanOrEqual(v.width);
-  expect(b.x).toBeGreaterThanOrEqual(0); expect(b.y + b.height).toBeLessThanOrEqual(v.height);
-  await expect(t).toContainText("Fault sweep: 2 files saved.");
+  expect(b.y).toBeGreaterThan(top.y + top.height); expect(b.y + b.height).toBeLessThanOrEqual(drawer.y); expect(b.x + b.width).toBeLessThanOrEqual(v.width);
+  expect(b.x).toBeGreaterThan(v.width / 2);
+  await expect(t).toContainText("Sub-system wiring diagrams: 1 file saved.");
   await page.getByRole("button", { name: "Export" }).click();         // the menu is not covered
-  await page.getByRole("menuitem", { name: /Wiring checklist/ }).click();
+  await page.getByRole("menuitem", { name: /Whole-project overview/ }).click();
   await expect(page.locator(".toast.ok")).toHaveCount(2);
-  for (let i = 0; i < 3; i++) { await page.getByRole("button", { name: "Export" }).click(); await page.getByRole("menuitem", { name: /Wire sheet/ }).click(); }
+  for (let i = 0; i < 3; i++) { await page.getByRole("button", { name: "Export" }).click(); await page.getByRole("menuitem", { name: /Review edition/ }).click(); }
   expect(await page.locator(".toast").count()).toBeLessThanOrEqual(3);
   await shot(page, "toasts-light");
   await theme(page, "dark"); await page.waitForTimeout(300); await shot(page, "toasts-dark");
@@ -145,7 +142,7 @@ test("D: toasts sit below the drawer, never over the top bar or menus; they expi
   await expect(page.locator(".toast.ok")).not.toHaveCount(0);        // with an action: still there at 6 s
   await expect(page.locator(".toast.ok")).toHaveCount(0, { timeout: 5000 });   // gone by 8 s
   await page.getByRole("button", { name: "Export" }).click();
-  await page.getByRole("menuitem", { name: /Fault sweep/ }).click();
+  await page.getByRole("menuitem", { name: /Sub-system wiring diagrams/ }).click();
   await expect(page.locator(".toast")).not.toHaveCount(0);
   await page.getByRole("button", { name: "Back to the start screen" }).click();
   await expect(page.locator(".toast")).toHaveCount(0);
@@ -160,7 +157,6 @@ test("D: an error with Retry stays until closed, and does not survive into the n
   await expect(t).toBeVisible();
   await page.getByRole("button", { name: /Remove .* from the list/ }).count();
   await page.getByRole("button", { name: "Open the example project" }).click();
-  await parts(page);
   await expect(page.locator(".node-card").first()).toBeVisible();
   await expect(page.locator(".toast")).toHaveCount(0);
 });
@@ -175,10 +171,7 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) for (const t of ["light", "dar
     const dlg = page.getByRole("dialog");
     await expect(dlg.locator(".pin").first()).toBeVisible();
     const b = (await dlg.boundingBox())!;
-    const body = (await page.locator(".body").boundingBox())!;
-    expect(b.width).toBeCloseTo(Math.min(w * 0.48, 760), 0);
-    expect(b.x + b.width).toBeCloseTo(w, 0);
-    expect(b.height).toBeCloseTo(body.height, 0);
+    expect(b.width).toBeGreaterThan(700); expect(b.width).toBeLessThanOrEqual(Math.min(920, w - 32) + 1); expect(b.height).toBeLessThanOrEqual(h * 0.85 + 1);
     await expect(dlg.locator(".dw-group")).toHaveText("J1");              // the connector is the heading over its runs
     await expect(dlg.locator(".dw-row .dw-pin strong").first()).toHaveText("1");
     await expect(dlg.locator(".dw-row .dw-wire").first()).toBeVisible(); // the run: pin, wire, where it lands
@@ -205,7 +198,7 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) for (const t of ["light", "dar
     await expect(page.getByRole("dialog").locator(".pin").first()).toBeVisible();
     await shot(page, `card-device-${w}-${t}`);
     await page.keyboard.press("Escape");
-    await wires(page);
+    await showWires(page);
     await page.getByLabel("Filter wires").fill("W045");
     await page.locator("[role=row][data-id=W045]").locator(".link").click();   // a wire: facts first
     const wd = page.getByRole("dialog");
@@ -229,7 +222,6 @@ test("F: no edge path has NaN, in the example, in 8 copies of it, and after addi
   await open(page);
   expect(await noNaN(page)).toBe(0);
   await page.goto("/?mock=1&open=1&wires=1000");
-  await parts(page);
   await expect(page.locator(".node-card").first()).toBeVisible();
   await page.waitForTimeout(800);
   expect(await page.locator(".bundle").count()).toBeGreaterThan(50);
@@ -265,11 +257,10 @@ test("F: + Source lands near its bus, clear of cards and labels, with its edge d
 });
 
 // ---- G: export menu ----
-test("G: the Export menu has one way to get the drawings: no set of component diagrams, no overview of its own (D140)", async ({ page }) => {
+test("G: the Export menu has the sub-system diagrams, the overview and the review edition, nothing else (D143)", async ({ page }) => {
   await open(page);
   await page.getByRole("button", { name: "Export" }).click();
-  await expect(page.getByRole("menuitem")).toHaveCount(5);
-  await expect(page.getByRole("menuitem", { name: /Component diagrams|^Overview/ })).toHaveCount(0);
+  await expect(page.getByRole("menuitem")).toHaveCount(3);
   await shot(page, "export-menu");
 });
 
@@ -308,7 +299,7 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) test(`I: after fit to screen n
   await open(page);
   await page.locator("[data-tour=fit]").click();
   await page.waitForTimeout(900);
-  const tools = [(await page.locator("[data-tour=add-source]").boundingBox())!, (await page.locator(".zoom-controls").boundingBox())!];
+  const tools = [(await page.locator(".canvas-tools").boundingBox())!, (await page.locator(".zoom-controls").boundingBox())!];
   for (const c of await page.locator(".node-card").all()) { const b = await c.boundingBox(); if (b) for (const t of tools) expect(hit(b, t), await c.innerText()).toBe(false); }
   await shot(page, `fit-${w}`);
 });

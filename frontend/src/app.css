@@ -93,7 +93,9 @@ body { overflow: hidden; }
 .canvas { position: relative; flex: 1; min-width: 0; background: var(--canvas); }
 
 /* issues */
-.issues { width: 300px; flex: none; display: flex; flex-direction: column; min-height: 0; background: var(--bg); border-right: var(--border-w) solid var(--border); z-index: var(--z-panel); }
+/* a pop-up under its button: the map keeps its size */
+.issues { position: absolute; top: calc(var(--s2) + var(--control-h) + var(--s1)); left: var(--s2); width: 340px; max-width: calc(100% - 2 * var(--s2)); max-height: calc(100% - 2 * var(--s2) - var(--control-h) - var(--s1));
+          display: flex; flex-direction: column; background: var(--bg); border: var(--border-w) solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-pop); z-index: var(--z-drawer); }
 .panel-head { display: flex; align-items: center; justify-content: space-between; height: 44px; padding: 0 var(--s1) 0 var(--s2); flex: none; }
 .panel-head h2 { font-size: var(--fs); font-weight: var(--fw-bold); }
 .issues-body { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 0 var(--s1) var(--s2); }
@@ -165,7 +167,7 @@ body { overflow: hidden; }
 .node-card .port { width: 0; height: 0; min-width: 0; min-height: 0; border: 0; background: none; opacity: 0; pointer-events: none; }
 .react-flow__node.zone-node { pointer-events: none; }
 .zone { border-radius: calc(var(--radius) * 2); background: color-mix(in srgb, var(--surface-2) 55%, transparent); border: var(--border-w) solid var(--border); }
-.zone-name { position: absolute; top: 7px; left: 12px; color: var(--text-2); font-size: var(--fs-xs); font-weight: var(--fw-med); text-transform: uppercase; letter-spacing: 0.06em; }
+.zone-name { position: absolute; top: 9px; left: 14px; right: 14px; line-height: 15px; color: var(--text-2); font-size: var(--fs-xs); font-weight: var(--fw-med); text-transform: uppercase; letter-spacing: 0.06em; }
 .bundle { fill: none; stroke: var(--c, var(--text-3)); stroke-width: calc(var(--w, 1.5) * 1px); stroke-linecap: round; stroke-linejoin: round; opacity: 0.55;
           transition: opacity var(--dur-fast) var(--ease), stroke-width var(--dur-fast) var(--ease); }
 .bundle.ground { opacity: 0.4; }
@@ -175,7 +177,7 @@ body { overflow: hidden; }
 .bundle-hit { fill: none; stroke: transparent; stroke-width: 14; pointer-events: stroke; }
 .elabel { position: absolute; padding: 0 6px; height: 20px; line-height: 18px; font-size: var(--fs-xs); font-weight: var(--fw-med); color: var(--text-2); white-space: nowrap;
           background: var(--surface); border: var(--border-w) solid var(--border); border-radius: var(--radius-sm); pointer-events: none; font-variant-numeric: tabular-nums; }
-.elabel.dim { opacity: 0.25; }
+.elabel.dim { visibility: hidden; }   /* beside a selection: faded it could not be read */
 .elabel.pinned { z-index: 5; color: var(--text); border-color: var(--border-strong); }
 .flow[data-far] .elabel:not(.pinned) { display: none; }
 .legend { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px 12px; margin: 0; padding: 0; list-style: none; color: var(--text-2); font-size: var(--fs-xs); }
@@ -188,3 +190,17 @@ body { overflow: hidden; }
 .skel-card { width: 160px; height: 44px; border-radius: var(--radius); }
 
 .node-card .dot { position: absolute; top: -3px; right: -3px; box-shadow: 0 0 0 2px var(--canvas); }
+
+/* find a part, in the top bar */
+.find { position: relative; flex: 0 1 280px; min-width: 120px; display: flex; align-items: center; gap: 6px; height: var(--control-h); margin: 0 var(--s2) 0 auto; padding: 0 10px; color: var(--text-2);
+        border: var(--border-w) solid var(--border-strong); border-radius: var(--radius); background: var(--surface); }
+.find:focus-within { border-color: var(--accent); box-shadow: 0 0 0 2px var(--focus); }
+.find input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--text); font: inherit; }
+.find input::placeholder { color: var(--text-2); }
+.find-list { position: absolute; top: calc(100% + 4px); left: 0; z-index: var(--z-menu); width: max(100%, 360px); padding: 4px; background: var(--surface); border: var(--border-w) solid var(--border);
+             border-radius: var(--radius); box-shadow: var(--shadow-pop); }
+.find-row { display: flex; align-items: center; gap: var(--s1); min-height: var(--control-h); padding: 0 var(--s1); color: var(--text); border-radius: var(--radius-sm); cursor: pointer; }
+.find-row[aria-selected=true] { background: var(--accent-soft); }
+.find-row span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.find-row small { margin-left: auto; flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); font-size: var(--fs-xs); }
+.find-list p { margin: 0; padding: 6px var(--s1); color: var(--text-2); font-size: var(--fs-sm); }

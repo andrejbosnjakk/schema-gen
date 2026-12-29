@@ -43,9 +43,8 @@ export function useCard<T>(path: string) {
   return [s.data, s.err, () => bump((x) => x + 1)] as const;
 }
 
-function Status({ sim, stale, assumed, issues }: { issues: Issue[]; sim?: OverlayItem; stale: boolean; assumed?: boolean }) {
-  if (!sim || (!stale && !assumed && sim.reason && issues.some(i =>
-    i.title === sim.reason || i.message.startsWith(sim.reason)))) return null;
+function Status({ sim, stale, assumed }: { sim?: OverlayItem; stale: boolean; assumed?: boolean }) {
+  if (!sim) return null;
   return <p className={`card-status ${sim.status}${stale ? " stale" : ""}`} role="status">
     <span className={`dot ${sim.status === "error" ? "error" : sim.status === "warn" ? "warning" : sim.status === "off" ? "off" : ""}`} aria-hidden="true" />
     <span>{sim.reason}{stale && " (out of date)"}{assumed && <span className="tag" title="The battery voltages come from the sheet, not from part data">assumed</span>}</span></p>;
@@ -96,13 +95,13 @@ function ComponentView(p: Props) {
   const [ch] = useCard<Chapter>(`/api/chapter/${encodeURIComponent(target.id)}`);   // the manual's chapter that draws it (none: no link)
   const rows = c ? c.connectors.flatMap((k) => k.pins.map((x) => x.wire_label)) : [];
   return <Shell title={c ? c.name || c.id : titleSkel} footer={c && <><SheetRows labels={rows} /><span className="spacer" />
-    {ch && <button className="btn" onClick={() => onDiagram(ch.scope, ch.sheet)} title={`${ch.title}, sheet ${ch.sheet} of ${ch.sheets}`}>Open its chapter in the manual (sheet {ch.sheet})</button>}
+    {ch && <button className="btn" onClick={() => onDiagram(ch.scope, ch.sheet)} title={`${ch.title}, sheet ${ch.sheet} of ${ch.sheets}`}>Open its sub-system diagram (sheet {ch.sheet})</button>}
     {d && <button className="btn" onClick={() => onDiagram(`component:${target.id}`)} title="This component and everything wired to it">Wiring diagram</button>}</>}>
     {err ? <Failed err={err} retry={reload} /> : !c ? <div className="card-skel" aria-busy="true"><SkeletonRows n={3} /><SkeletonRows n={5} /></div> : <>
       <p className="card-kind"><span className="kind-chip"><KindIcon kind={c.kind} size={14} />{c.kind}</span>
         <span className="faint">{c.id}</span></p>
       <Places ws={ws} id={c.id} />
-      <Status issues={c.issues} sim={c.sim} stale={stale} assumed={p.assumed} />
+      <Status sim={c.sim} stale={stale} assumed={p.assumed} />
       <Issues list={c.issues} />
       {d ? <DrawingRows d={d} onSwitch={onSwitch} /> : <SkeletonRows n={5} />}
     </>}
@@ -121,7 +120,7 @@ function WireView(p: Props) {
     footer={c && <SheetRows labels={[c.label || c.id]} />}>
     {err ? <Failed err={err} retry={reload} /> : !c ? <div className="card-skel" aria-busy="true"><SkeletonRows n={3} /><SkeletonRows n={5} /></div> : <>
       <p className="card-kind"><span className="kind-chip">wire</span><span className="faint">{c.id}{c.colour ? ` · ${c.colour}` : ""}</span></p>
-      <Status issues={c.issues} sim={c.sim} stale={stale} assumed={p.assumed} />
+      <Status sim={c.sim} stale={stale} assumed={p.assumed} />
       <dl className="meta">{meta.map(([k, v]) => <div key={k} className={k === "Notes" ? "wide" : undefined}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
       <Issues list={c.issues} />
       {ends.length > 0 && <p className="card-ends"><span className="faint">Ends</span>{ends.map((id) => <button key={id} className="link" onClick={() => onSwitch({ type: "component", id })}>

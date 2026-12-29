@@ -2,12 +2,12 @@
 // tests, so these run in order: start screen, example, imports.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { issues, parts, wires } from "./open";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { PYTHON, ROOT, serverEnv } from "./server";
+import { showIssues, showWires } from "./panels";
 
 test.describe.configure({ mode: "serial" });
 
@@ -24,15 +24,13 @@ test("start screen: no project yet, one primary button, no sideways scroll", asy
 });
 
 test("open the example: diagram, issues and wires; readable at fit-to-screen", async ({ page }) => {
-  await page.request.post("/api/settings", { data: { tour_done: true } });
+  await page.request.post("/api/settings", { data: { tour_done: true } });      // the tour of the first open would lie over the buttons
   await page.goto("/");
   await page.getByRole("button", { name: "Open the example project" }).click();
-  await parts(page);
   await expect(page.locator("[data-tour=diagram] .node-card").first()).toBeVisible({ timeout: 20_000 });
-  await issues(page);
+  await showIssues(page);
   await expect(page.locator(".issue").first()).toBeVisible();
-  expect(await noSideScroll(page, ".issues-body")).toBe(true);
-  await wires(page);
+  await showWires(page);
   await expect(page.locator("[role=row][data-id]").first()).toBeVisible();
   await page.waitForTimeout(600);  // fitView settles
   const z = await zoomOf(page);
@@ -40,7 +38,7 @@ test("open the example: diagram, issues and wires; readable at fit-to-screen", a
   // 81 cards since 1.3 (61 when 0.8 was set): at 0.8 this canvas has room for 5 columns of 16 without zone headings, so no layout reaches it. app.spec.ts holds 0.8 and 11 px
   expect(z).toBeGreaterThanOrEqual(0.7);
   expect(await cardFontPx(page)).toBeGreaterThanOrEqual(9);
-  for (const sel of ["html", ".tbody", ".topbar"]) expect(await noSideScroll(page, sel), sel).toBe(true);
+  for (const sel of ["html", ".tbody", ".issues-body", ".topbar"]) expect(await noSideScroll(page, sel), sel).toBe(true);
   expect(await page.locator(".tr.th > [role=columnheader]").count()).toBeLessThanOrEqual(7);
   const h = (await page.locator(".wires").boundingBox())!.height;
   expect(h).toBeLessThanOrEqual(768 * 0.28);
@@ -49,19 +47,17 @@ test("open the example: diagram, issues and wires; readable at fit-to-screen", a
 
 test("a reload opens the project again; wire row click and issue click work on real data", async ({ page }) => {
   await page.goto("/");
-  await parts(page);
   await expect(page.locator(".node-card").first()).toBeVisible({ timeout: 20_000 });
-  await wires(page);
+  await showWires(page);
   await page.locator("[role=row][data-id]").nth(2).click();
   await expect(page.locator(".node-card.hl")).toHaveCount(2);
-  await issues(page);
+  await showIssues(page);
   await page.locator(".issue:not([disabled])").first().click();
   await expect(page.locator(".node-card.anim-pulse").first()).toBeVisible();
 });
 
 test("axe on the real main screen, light and dark", async ({ page }) => {
   await page.goto("/");
-  await parts(page);
   await expect(page.locator(".node-card").first()).toBeVisible({ timeout: 20_000 });
   for (const t of ["light", "dark"]) {
     await page.evaluate((x) => { document.documentElement.dataset.theme = x; }, t);
@@ -78,39 +74,33 @@ test.describe("import", () => {
 
   test("a readable sheet from synth: diagram, issues, wires, no sideways scroll", async ({ page }) => {
     await page.goto("/");
-    await parts(page);
     await expect(page.locator(".node-card").first()).toBeVisible({ timeout: 20_000 });
     await page.locator("input[type=file]").setInputFiles(csv);
     await page.getByRole("button", { name: "Open as a new project" }).click();   // a project is open: the app asks
     await expect(page.locator(".importbar")).toHaveCount(0, { timeout: 30_000 });
-    await parts(page);
     await expect(page.locator(".node-card").first()).toBeVisible();
-    await issues(page);
+    await showIssues(page);
     await expect(page.locator(".issue").first()).toBeVisible();
-    expect(await noSideScroll(page, ".issues-body")).toBe(true);
-    await wires(page);
+    await showWires(page);
     await expect(page.locator("[role=row][data-id]").first()).toBeVisible();
-    for (const sel of ["html", ".tbody"]) expect(await noSideScroll(page, sel), sel).toBe(true);
+    for (const sel of ["html", ".tbody", ".issues-body"]) expect(await noSideScroll(page, sel), sel).toBe(true);
     await expect(page.locator(".toast.err")).toHaveCount(0);
   });
 
   test("the example workbook imports", async ({ page }) => {
     await page.goto("/");
-    await parts(page);
     await expect(page.locator(".node-card").first()).toBeVisible({ timeout: 20_000 });
     await page.locator("input[type=file]").setInputFiles(path.join(ROOT, "examples", "aircraft", "wires.xlsx"));
     await page.getByRole("button", { name: "Open as a new project" }).click();   // a project is open: the app asks
     await expect(page.locator(".importbar")).toHaveCount(0, { timeout: 30_000 });
-    await parts(page);
     await expect(page.locator(".node-card").first()).toBeVisible();
-    await wires(page);
+    await showWires(page);
     await expect(page.locator("[role=row][data-id]").first()).toBeVisible();
     await expect(page.locator(".toast.err")).toHaveCount(0);
   });
 
   test("a file that is not a sheet gives a plain message, never a raw error", async ({ page }) => {
     await page.goto("/");
-    await parts(page);
     await expect(page.locator(".node-card").first()).toBeVisible({ timeout: 20_000 });
     await page.locator("input[type=file]").setInputFiles({ name: "broken.xlsx", mimeType: "application/octet-stream", buffer: Buffer.from("this is not a workbook") });
     await page.getByRole("button", { name: "Open as a new project" }).click();   // a project is open: the app asks

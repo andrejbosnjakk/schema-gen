@@ -180,8 +180,8 @@ def test_a_lost_page_or_chapter_does_not_lose_the_book(app, monkeypatch):
     def no(*a, **k): raise overview.NoRoute("no way")
     monkeypatch.setattr(overview, "_page", no)
     c, d = app
-    j = export(c, kind="manual")
-    assert j["state"] == "done" and "wiring-manual.pdf" in j["files"] and any("all wires" in f for f in j["failed"]) and j["check"]["ok"] is False
+    j = export(c, kind="overview")
+    assert j["state"] == "done" and "whole-project-overview.pdf" in j["files"] and any("all wires" in f for f in j["failed"]) and j["check"]["ok"] is False
     monkeypatch.setattr(summary, "draw", no)
     j = export(c, kind="review")
     assert j["state"] == "done" and j["failed"] == ["Lighting"] and j["check"]["ok"] is False and "Could not be drawn: Lighting" in j["check"]["text"]

@@ -1,4 +1,4 @@
-"""The wiring manual's books, `wiring-manual.pdf` and the review edition: each is cut into its chapters by the title blocks, and every chapter is checked like a
+"""The wiring manual's books, `subsystem-wiring-diagrams.pdf` and the review edition: each is cut into its chapters by the title blocks, and every chapter is checked like a
 drawing of its own (check.check_drawing), so a book is judged by its own pages, not by the PDFs beside it. Then the book as a whole: a chapter per sub-system,
 every wire of the list in a chapter and in the one of its sub-system, contents and page numbers right. Nothing of the engine."""
 from __future__ import annotations
@@ -14,7 +14,7 @@ from .parse import split_label, title_fields
 from .pdfread import Sheet, read
 from .toc import entries
 
-BOOKS = ("wiring-manual.pdf", "wiring-manual-review.pdf")
+BOOKS = ("subsystem-wiring-diagrams.pdf", "wiring-manual-review.pdf")
 
 
 def chapters(path: Path, ex: X.Expected) -> tuple[dict[str, Drawing], list[tuple[int, Sheet]], list[dict[str, Any]]]:

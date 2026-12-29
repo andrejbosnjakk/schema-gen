@@ -61,8 +61,8 @@ def draw_manual(config, output=None):
     t = time.perf_counter()
     files, failed = export_manual(st, out, lambda n, N, cur: print(f'{n}/{N} {cur}', file=sys.stderr) if not n % 10 else None)
     import re
-    pages = max(map(int, re.findall(rb"/Count (\d+)", (out / "wiring-manual.pdf").read_bytes())), default=0)  # the page tree (an outline counts less)
-    print(f"wiring manual: {len(manual_scopes(st))} sub-system drawing(s), {pages} pages, {time.perf_counter() - t:.0f} s -> {out / 'wiring-manual.pdf'}")
+    pages = max(map(int, re.findall(rb"/Count (\d+)", (out / "subsystem-wiring-diagrams.pdf").read_bytes())), default=0)  # the page tree (an outline counts less)
+    print(f"wiring manual: {len(manual_scopes(st))} sub-system drawing(s), {pages} pages, {time.perf_counter() - t:.0f} s -> {out / 'subsystem-wiring-diagrams.pdf'}")  # noqa: E501
     for f in failed: print("could not be drawn:", f, file=sys.stderr)
     return 1 if failed or _faults(st) else 0
 

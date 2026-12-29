@@ -52,13 +52,13 @@ def cover(st: Any, info: dict[str, str], parts: list[tuple[str, int]]) -> Page:
     return _page(info, "Wiring manual, review edition", B.texts, B.prims)
 
 
-def reading(st: Any, info: dict[str, str]) -> Page:
+def reading(st: Any, info: dict[str, str], title: str = "How to read this manual") -> Page:
     """One page: every symbol in a sentence (left), then the conventions of the manual (right): line weights and colours, the Wire ID, flags,
     zones and their boundaries, disconnects and pass-throughs, the title block."""
     from ..exporters.palette import entries, words
     ax, ay, aw, _ = areas("A3")["area"]
     B = S._B({"model": ""}, 0, 0)
-    B.text("How to read this manual", ax, ay + 2.5, "left", "title", S.SIZE_TITLE)
+    B.text(title, ax, ay + 2.5, "left", "title", S.SIZE_TITLE)
     y = ay + 12
     for k, t in [("block", "A part of the sub-system, one row per connection with the connector or pin it is at."),
                  ("partial", "Broken edge: a part of another sub-system; the text says which."),
@@ -106,7 +106,7 @@ def reading(st: Any, info: dict[str, str]) -> Page:
             ("Title block", "SHEET is the sheet of this chapter, PAGE the page of this book. REV, DATE and SOURCE say which wire list the sheet was "
              "generated from.")):
         B.text(head, x, y, "left", "name"); y = _para(B, body, x, y + 5, w)
-    return _page(info, "How to read this manual", B.texts, B.prims, wires)
+    return _page(info, title, B.texts, B.prims, wires)
 
 
 def _labels(st: Any, objects: list[str]) -> str:

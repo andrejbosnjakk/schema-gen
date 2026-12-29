@@ -92,7 +92,7 @@ export function Dialog({ title, onClose, children, footer, tour, className = "",
     const prev = document.activeElement as HTMLElement | null;
     const key = (e: KeyboardEvent) => {
       if (e.key === "Escape") { e.stopPropagation(); done.current(); return; }
-      if (tour === "card" || e.key !== "Tab") return;
+      if (e.key !== "Tab") return;
       const its = [...(box.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])];
       if (!its.length) return;
       const first = its[0], last = its[its.length - 1], a = document.activeElement;
@@ -105,7 +105,7 @@ export function Dialog({ title, onClose, children, footer, tour, className = "",
   }, []);
   useEffect(() => { (focus && box.current?.querySelector<HTMLElement>(focus) || close.current)?.focus(); }, [focusKey]);  // eslint-disable-line react-hooks/exhaustive-deps
   return <div className="scrim" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-    <div className={`dialog anim-pop ${className}`} ref={box} role="dialog" aria-modal={tour !== "card"} aria-labelledby={id} data-tour={tour}>
+    <div className={`dialog anim-pop ${className}`} ref={box} role="dialog" aria-modal="true" aria-labelledby={id} data-tour={tour}>
       <header><h2 id={id} ref={setT}>{title}</h2><button ref={close} className="btn btn-ghost btn-icon btn-sm" onClick={onClose} aria-label="Close"><Glyph name="x" /></button></header>
       <Slots.Provider value={{ title: tEl, footer: fEl }}><section>{children}</section></Slots.Provider>
       <footer ref={setF}>{footer}</footer>

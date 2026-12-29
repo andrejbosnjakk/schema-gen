@@ -2,23 +2,17 @@
 
 ## 1.5.0 (not released yet): drawings you can rely on, in half a minute
 
-A main screen that starts with your question (D142):
-
-- Type a part's name or ID in From and To, and the screen shows every wire and part between them, with the pins at both ends of each wire. `Wiring diagram` draws
-  exactly that, and `Save as PDF` saves it.
-- When there are several routes they are drawn as one tree; click a branch to see it. A shared ground is not shown as a route, and neither is the way from a relay's coil
-  to its contacts: the screen says so instead. Problems on the wiring you found stand right under it.
-- `All wiring diagrams · PDF` is on the first screen. It saves the wiring manual, which is also still in the Export menu.
-- The project opens as one block per sub-system with the number of wires between them. Click a block for its parts, or `Parts` for the map with every part.
-- Issues, wires and the simulation are closed until you open them, one at a time. The number of errors is always in the top bar.
-- Colours by sub-system or zone are off until you choose one.
-
 A manual you can follow (D140):
 
 - Each sub-system starts with its parts on a few sheets and one line per connection, then the tables with every wire: both pins, gauge and colour. The sheets with one splice or
   one connector each are gone from the manual and the review edition; so is the PDF per component from the Export menu. A component's own diagram is still on its card.
 - The wires of a drawing are listed under it, so sheets are no longer half empty; the zone pages share one page (D141).
-- The Export menu has five entries; the overview comes with the wiring manual.
+- The Export menu has three entries: the sub-system wiring diagrams, the overview of the whole project (a PDF of its own now) and the review edition. Wire sheet, wiring checklist and
+  fault sweep are gone from it (D143).
+- The map has the screen: the wire list starts closed, and the issues open as a pop-up from their button (D143). Parts have more room, and the
+  name of a group is no longer half under its parts.
+- Far fewer wires cross in the drawings: the pins of a part and the taps of a bus are listed in the order their wires arrive (D144).
+- Find a part: a search field in the top bar goes to the part on the map; Shift-Enter also selects it.
 - The check reads the new sheets and tables.
 
 Exports in half a minute:

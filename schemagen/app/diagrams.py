@@ -86,18 +86,18 @@ def _chapter(st: Any, sc: str, failed: list[str]) -> Any:
 
 
 def export_overview(st: Any, out: Path, progress: Callable[[int, int, str], None] = lambda n, N, cur: None) -> tuple[list[str], list[str]]:
-    """Writes `<out>/overview.pdf`: three pages (power distribution, CAN network, all wires) drawn by the overview engine. Returns (the file's name, the pages that
-    could not be drawn)."""
+    """Writes `<out>/whole-project-overview.pdf`: three pages (power distribution, CAN network, all wires) drawn by the overview engine. Returns (the file's name, the pages that
+    could not be drawn)."""  # noqa: E501
     from ..drawing.overview import draw as overview
     progress(0, 1, "overview")
     stage = Path(tempfile.mkdtemp(prefix="schemagen-overview-"))
     try:
         g = overview(st, meta(st.cfg))
-        export(g, stage / "overview.pdf")
+        export(g, stage / "whole-project-overview.pdf")
         out.mkdir(parents=True, exist_ok=True)
-        shutil.move(str(stage / "overview.pdf"), str(out / "overview.pdf"))
+        shutil.move(str(stage / "whole-project-overview.pdf"), str(out / "whole-project-overview.pdf"))
     finally: shutil.rmtree(stage, ignore_errors=True)
-    return ["overview.pdf"], lost(g)
+    return ["whole-project-overview.pdf"], lost(g)
 
 
 def _zone_front(st: Any, info: dict[str, Any]) -> list[tuple[str, list[Any]]]:
@@ -146,8 +146,8 @@ def chapter(st: Any, cid: str) -> dict[str, Any] | None:
 
 
 def export_manual(st: Any, out: Path, progress: Callable[[int, int, str], None] = lambda n, N, cur: None) -> tuple[list[str], list[str]]:
-    """`<out>/wiring-manual.pdf`: the symbol sheet, the contents, then a chapter per sub-system in key order (its sheets and wire tables, D140), bookmarked, and `overview.pdf`."""  # noqa: E501
-    return export_all(st, out, progress, manual_scopes(st), "wiring-manual.pdf", by_key=True)
+    """`<out>/subsystem-wiring-diagrams.pdf`: the symbol sheet, the contents, then a chapter per sub-system in key order (its sheets and wire tables, D140), bookmarked. The overview of the whole project is an export of its own (D143)."""  # noqa: E501
+    return export_all(st, out, progress, manual_scopes(st), "subsystem-wiring-diagrams.pdf", by_key=True)
 
 
 def export_review(st: Any, out: Path, progress: Callable[[int, int, str], None] = lambda n, N, cur: None, failed: list[str] | None = None) -> tuple[Path, int]:
@@ -209,7 +209,7 @@ def export_all(st: Any, out: Path, progress: Callable[[int, int, str], None] = l
     nothing in `out`. A drawing that cannot be drawn is logged and left out; returns (files, ids of the components that failed). Only when none could be
     drawn is it an error. progress(n, N, id) is called before each drawing."""
     stage = Path(tempfile.mkdtemp(prefix="schemagen-drawings-"))
-    next_door = aside.start(st)        # a big overview is drawn meanwhile
+    next_door = None if by_key else aside.start(st)        # a big overview is drawn meanwhile
     try:
         cs = scopes or [f"component:{c.id}" for c in sorted(st.m.components, key=lambda c: _natural(c.id)) if c.kind != "splice"]  # a splice is drawn inside its runs  # noqa: E501
         info: dict[str, Any] = {}
@@ -232,10 +232,10 @@ def export_all(st: Any, out: Path, progress: Callable[[int, int, str], None] = l
             if (stage / "drawings").exists(): shutil.rmtree(stage / "drawings")
             if not by_key: (stage / "drawings").mkdir()
             order = [(t, i, k) for i, (t, k) in sorted(count.items(), key=lambda x: _natural(x[0]) if x[0] != "unassigned" else ["~"])] if by_key                 else toc.order([(t, i, k) for i, (t, k) in count.items()])  # noqa: E501
-            book = Book(stage / book_name, symbol_sheet()["drawing"].get("title", ""), meta(st.cfg)["date"])
+            book = Book(stage / book_name, f"{info.get('project', '')}: sub-system wiring diagrams" if by_key else symbol_sheet()["drawing"].get("title", ""), meta(st.cfg)["date"])  # noqa: E501
             if by_key:
                 from ..drawing import review as R
-                guide: Any = dict(version=1, drawing=info, sheets=[R.reading(st, info)])      # only what these chapters use
+                guide: Any = dict(version=1, drawing=info, sheets=[R.reading(st, info, "Sub-system wiring diagrams: how to read them")])      # only what these chapters use  # noqa: E501
             else: guide = symbol_sheet()
             book.add(guide)
             front = _zone_front(st, info) if by_key else []   # the manual: zone map and disconnect table after the contents (1.3b)
@@ -260,19 +260,20 @@ def export_all(st: Any, out: Path, progress: Callable[[int, int, str], None] = l
                     failed.append(cid)
             if actual == count or attempt: break
             count = actual
-        progress(2 * len(cs), 2 * len(cs), "overview")
+        if not by_key: progress(2 * len(cs), 2 * len(cs), "overview")
         if done:
-            from ..drawing.overview import draw as overview
-            try:       # a book is not lost to an overview that cannot be drawn
-                gone = next_door.take(st, stage / "overview.pdf") if next_door else None
-                if gone is None:
-                    g = overview(st, meta(st.cfg))
-                    export(g, stage / "overview.pdf")
-                    gone = lost(g)
-                failed += gone
-            except Exception:
-                userdata.log().exception("the overview could not be drawn")
-                failed.append("overview")
+            if not by_key:       # the sub-system diagrams and the overview are two exports (D143)
+                from ..drawing.overview import draw as overview
+                try:       # a book is not lost to an overview that cannot be drawn
+                    gone = next_door.take(st, stage / "whole-project-overview.pdf") if next_door else None
+                    if gone is None:
+                        g = overview(st, meta(st.cfg))
+                        export(g, stage / "whole-project-overview.pdf")
+                        gone = lost(g)
+                    failed += gone
+                except Exception:
+                    userdata.log().exception("the overview could not be drawn")
+                    failed.append("overview")
             from ..exporters.assurance import report, to_html
             (stage / "assurance.html").write_text(to_html(report(st.L)), encoding="utf-8")     # is the wiring sound, layer by layer (D118)
         if not done: raise AppError("bad-request", "No component has wires to draw." if not failed else f"None of the {len(failed)} wiring diagrams could be drawn.")

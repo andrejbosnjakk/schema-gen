@@ -64,7 +64,7 @@ def _findings(st: Any, folder: Path) -> tuple[list[dict[str, Any]], bool]:
         d = check_pdf(pdfs[0], ex)
         known = ex.scope(d.scope) is not None
         return (list(d.findings) if known else []), known
-    ov = aside.checked(st, folder / "overview.pdf")              # the overview was read back where it was drawn (aside.py)
+    ov = aside.checked(st, folder / "whole-project-overview.pdf")              # the overview was read back where it was drawn (aside.py)
     r = check_drawings(st.cfg.root, folder, overview=ov is None)
     return r["findings"] + (ov or []), bool(r["drawings"]) or ov is not None
 

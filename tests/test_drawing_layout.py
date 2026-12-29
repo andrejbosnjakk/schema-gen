@@ -139,3 +139,33 @@ def test_speed(states):
     for c in st.m.components: draw(st, f"component:{c.id}")
     assert one <= 0.3, one
     assert time.perf_counter() - t <= 30
+
+
+def test_pins_follow_their_wires(tmp_path):
+    """A part whose pins stand in another order than the connector its wires come from is listed in the order of the wires: nothing crosses (D144)."""
+    from openpyxl import Workbook
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Wires"
+    ws.append(["Label", "Name", "From", "From connector / pin", "To", "To connector / pin", "Voltage", "Current (A)", "Gauge", "Length (m)", "Weight (g)"])
+    far = ["delta", "alpha", "echo", "bravo", "foxtrot", "charlie", "golf"]          # the order of the connector is not the order of the names
+    for i, pin in enumerate(far):
+        ws.append([f"A{i + 1:02d}", "Test box", "Box one", f"J9, pin {i + 1}", "Bulkhead connector X-T", f"near side, pin {i + 1}", "14 V", 1, 20, 1, 1])
+        ws.append([f"B{i + 1:02d}", "Test box", "Bulkhead connector X-T", f"far side, pin {i + 1}", "Box two", f"{'P1' if i > 2 else 'P2'}, pin {pin}", "14 V", 1, 20, 1, 1])  # noqa: E501
+    wb.save(tmp_path / "wires.xlsx")
+    (tmp_path / "schemagen.yml").write_text("source: {path: wires.xlsx, format: readable}\nout: out\nreadable:\n  sides: {far side: far}\n", encoding="utf-8")
+    st = State(tmp_path)
+    for k in ["selection:" + ",".join(c.id for c in st.m.components), *(f"component:{c.id}" for c in st.m.components)]:
+        g = draw(st, k)
+        assert checks.crossings(g) == 0 and not roundtrip(st, scene(st, k), g), k
+        assert all(len(w["points"]) <= 4 for sh in g["sheets"] for w in sh["wires"]), k          # no wire goes a way round
+
+
+def test_few_crossings(states):
+    """The sub-system drawings and the manual's sheets of the example aircraft: what is left cannot be drawn without (two CAN lines to the same three parts)."""
+    from schemagen.drawing import summary
+    st = states["aircraft"]
+    keys = sorted({c.key for c in st.m.components if c.key})
+    n = {k: checks.crossings(draw(st, f"subsystem:{k}")) for k in keys}
+    m = {k: checks.crossings(summary.draw(st, k)) for k in keys}
+    assert sum(n.values()) <= 16 and sum(m.values()) <= 6, (n, m)

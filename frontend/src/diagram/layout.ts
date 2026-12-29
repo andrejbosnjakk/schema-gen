@@ -5,25 +5,38 @@
 import type { Edge, Node, Zone } from "../types";
 
 export const CW = 204, CH = 30;           // card size (fixed: the edge geometry depends on it)
-const GX = 28, GY = 6;                    // gap between columns (the edge channel), between rows
-export const HEAD = 28, PAD = 8, GB = 10; // zone label room, zone padding, gap between zone blocks
+const GX = 44, GY = 12;                   // gap between columns (the edge channel), between rows
+export const PAD = 14, GB = 22;           // zone padding, gap between zone blocks
+const LINE = 15, CHAR = 9.4;              // a line of a zone's name (.zone-name), and room for one of its capitals
+
+/** The height of a zone's heading: its whole name, on as many lines as the width of the zone needs. */
+export function headOf(name: string, w: number): number {
+  const most = Math.max(1, Math.floor((w - 2 * PAD) / CHAR));
+  let lines = 1, used = 0;
+  for (const word of name.split(/\s+/)) {
+    if (used && used + 1 + word.length > most) { lines++; used = 0; }
+    lines += Math.floor(Math.max(0, word.length - 1) / most);
+    used += (used ? 1 : 0) + word.length;
+  }
+  return lines * LINE + 2 * 9;
+}
 export type XY = { x: number; y: number };
 
-interface Block { members: string[]; groups: string[][]; key: number; w: number; h: number; x: number; y: number; rows: number; R: number; local: [string, number, number][] }
+interface Block { name: string; head: number; members: string[]; groups: string[][]; key: number; w: number; h: number; x: number; y: number; rows: number; R: number; local: [string, number, number][] }
 
 /** Top-left position of every card, before any user-dragged position is applied. `view` is the canvas size in px (its aspect and size steer the packing). */
 export function layout(nodes: Node[], edges: Edge[], zones: Zone[], view = { w: 1066, h: 520 }): Map<string, XY> {
   const byId = new Map(nodes.map((n) => [n.id, n]));
   const ranks = [...new Set(nodes.map((n) => n.rank))].sort((a, b) => a - b);
   const seen = new Set<string>(), blocks: Block[] = [];
-  const mk = (ids: string[]) => {
+  const mk = (ids: string[], name = "") => {
     const ms = ids.filter((id) => byId.has(id) && !seen.has(id));
     ms.forEach((id) => seen.add(id));
     if (!ms.length) return;
     const groups = ranks.map((r) => ms.filter((id) => byId.get(id)!.rank === r).sort((a, b) => byId.get(a)!.name.localeCompare(byId.get(b)!.name)));
-    blocks.push({ members: ms, groups, key: Math.min(...ms.map((id) => byId.get(id)!.rank)), w: 0, h: 0, x: 0, y: 0, rows: 0, R: 1, local: [] });
+    blocks.push({ name, head: 0, members: ms, groups, key: Math.min(...ms.map((id) => byId.get(id)!.rank)), w: 0, h: 0, x: 0, y: 0, rows: 0, R: 1, local: [] });
   };
-  for (const z of zones) mk(z.members);
+  for (const z of zones) mk(z.members, z.name);
   mk(nodes.map((n) => n.id));  // components in no zone
   const adj = new Map<string, string[]>(nodes.map((n) => [n.id, []]));
   for (const e of edges) if (byId.has(e.a) && byId.has(e.b) && e.a !== e.b) { adj.get(e.a)!.push(e.b); adj.get(e.b)!.push(e.a); }
@@ -43,7 +56,7 @@ export function layout(nodes: Node[], edges: Edge[], zones: Zone[], view = { w: 
       }
       b.local = cols.flatMap((c, x) => c.map((id, r): [string, number, number] => [id, x * (CW + GX), r]));
       b.rows = Math.max(...cols.map((c) => c.length));
-      b.w = cols.length * CW + (cols.length - 1) * GX + 2 * PAD; b.h = b.rows * (CH + GY) - GY + HEAD + PAD;
+      b.w = cols.length * CW + (cols.length - 1) * GX + 2 * PAD; b.head = headOf(b.name, b.w); b.h = b.rows * (CH + GY) - GY + b.head + PAD;
     }
   };
   /** Skyline-style packing into a strip of width W: each block goes to the lowest, then leftmost, free spot. Returns the used box. */
@@ -64,7 +77,7 @@ export function layout(nodes: Node[], edges: Edge[], zones: Zone[], view = { w: 
     }
     return { w: bw, h: bh };
   };
-  const zoomOf = (w: number, h: number) => Math.min((view.w - 76) / w, (view.h - 32) / h);
+  const zoomOf = (w: number, h: number) => Math.min((view.w - 76) / w, (view.h - 62) / h);
 
   // the row limit (first one for all blocks, then per block) and strip width whose packed box has the largest fit zoom (then the smaller area)
   const maxG = Math.max(1, ...blocks.flatMap((b) => b.groups.map((g) => g.length)));
@@ -97,7 +110,7 @@ export function layout(nodes: Node[], edges: Edge[], zones: Zone[], view = { w: 
 
   // barycentre sweeps: order cards in each column by their neighbours' height
   const pos = new Map<string, XY>();
-  const set = () => { for (const b of blocks) for (const [id, lx, r] of b.local) pos.set(id, { x: b.x + PAD + lx, y: b.y + HEAD + r * (CH + GY) }); };
+  const set = () => { for (const b of blocks) for (const [id, lx, r] of b.local) pos.set(id, { x: b.x + PAD + lx, y: b.y + b.head + r * (CH + GY) }); };
   for (let it = 0; it < 5; it++) {
     set();
     const bc = (id: string) => { const ns = adj.get(id)!; return ns.length ? ns.reduce((s, m) => s + pos.get(m)!.y, 0) / ns.length : pos.get(id)!.y; };
@@ -110,12 +123,13 @@ export function layout(nodes: Node[], edges: Edge[], zones: Zone[], view = { w: 
 
 /** Soft background regions: each zone's bounding box with padding and room for its label. */
 export function regions(zones: Zone[], pos: Map<string, XY>) {
-  const out: { id: string; name: string; x: number; y: number; w: number; h: number }[] = [];
+  const out: { id: string; name: string; x: number; y: number; w: number; h: number; head: number }[] = [];
   for (const z of zones) {
     const ps = z.members.map((m) => pos.get(m)).filter((p): p is XY => !!p);
     if (!ps.length) continue;
-    const x0 = Math.min(...ps.map((p) => p.x)) - PAD, y0 = Math.min(...ps.map((p) => p.y)) - HEAD;
-    out.push({ id: z.id, name: z.name, x: x0, y: y0, w: Math.max(...ps.map((p) => p.x)) + CW + PAD - x0, h: Math.max(...ps.map((p) => p.y)) + CH + PAD - y0 });
+    const x0 = Math.min(...ps.map((p) => p.x)) - PAD, w = Math.max(...ps.map((p) => p.x)) + CW + PAD - x0;
+    const head = headOf(z.name, w), y0 = Math.min(...ps.map((p) => p.y)) - head;
+    out.push({ id: z.id, name: z.name, x: x0, y: y0, w, head, h: Math.max(...ps.map((p) => p.y)) + CH + PAD - y0 });
   }
   return out;
 }
@@ -154,7 +168,7 @@ export const labelSize = (s: string) => ({ w: 14 + s.length * 6.4, h: 20 });
 
 const TS = [0.5, 0.42, 0.58, 0.34, 0.66, 0.26, 0.74, 0.18, 0.82];
 /** Where along its route each bundle's label sits (t), or null when every spot would overlap a card or another label. */
-export function placeLabels(edges: Edge[], pos: Map<string, XY>, zones: { x: number; y: number; w: number }[] = []): Map<string, number | null> {
+export function placeLabels(edges: Edge[], pos: Map<string, XY>, zones: { x: number; y: number; w: number; head: number }[] = []): Map<string, number | null> {
   const CELL = 160, grid = new Map<string, number[][]>();
   const cells = (x0: number, y0: number, x1: number, y1: number) => {
     const ks: string[] = [];
@@ -164,7 +178,7 @@ export function placeLabels(edges: Edge[], pos: Map<string, XY>, zones: { x: num
   const put = (r: number[]) => { for (const k of cells(r[0], r[1], r[2], r[3])) { const l = grid.get(k); if (l) l.push(r); else grid.set(k, [r]); } };
   const free = (r: number[]) => cells(r[0], r[1], r[2], r[3]).every((k) => !(grid.get(k) ?? []).some((o) => r[0] < o[2] && r[2] > o[0] && r[1] < o[3] && r[3] > o[1]));
   for (const p of pos.values()) put([p.x - 4, p.y - 4, p.x + CW + 4, p.y + CH + 4]);
-  for (const z of zones) put([z.x, z.y, z.x + z.w, z.y + HEAD - 4]);  // zone names stay readable
+  for (const z of zones) put([z.x, z.y, z.x + z.w, z.y + z.head - 4]);  // zone names stay readable
   const out = new Map<string, number | null>();
   for (const e of [...edges].sort((p, q) => q.wires.length - p.wires.length)) {
     const a = pos.get(e.a), b = pos.get(e.b);
@@ -180,7 +194,7 @@ export function placeLabels(edges: Edge[], pos: Map<string, XY>, zones: { x: num
 }
 
 /** Rectangles of the labels as they are placed now (the new card must keep clear of them). */
-function labelRects(edges: Edge[], pos: Map<string, XY>, zones: { x: number; y: number; w: number }[]) {
+function labelRects(edges: Edge[], pos: Map<string, XY>, zones: { x: number; y: number; w: number; head: number }[]) {
   const t = placeLabels(edges, pos, zones), out: number[][] = [];
   for (const e of edges) {
     const a = pos.get(e.a), b = pos.get(e.b), f = t.get(e.id);
@@ -193,10 +207,10 @@ function labelRects(edges: Edge[], pos: Map<string, XY>, zones: { x: number; y: 
 
 /** Where a new card goes next to the card `base` it is wired to: the free spot nearest to it (a little further when it would sit on another zone's
  *  box or to its right), clear of every card, label and zone heading. Left at the same height is the usual answer when there is room. */
-export function placeBeside(base: XY, own: string | undefined, pos: Map<string, XY>, edges: Edge[], zones: { id: string; x: number; y: number; w: number; h: number }[]): XY {
+export function placeBeside(base: XY, own: string | undefined, pos: Map<string, XY>, edges: Edge[], zones: { id: string; x: number; y: number; w: number; h: number; head: number }[]): XY {
   const cards = [...pos.values()].map((p) => [p.x - 6, p.y - 6, p.x + CW + 6, p.y + CH + 6]), labels = labelRects(edges, pos, zones);
   const hit = (r: number[], o: number[]) => r[0] < o[2] && r[2] > o[0] && r[1] < o[3] && r[3] > o[1];
-  const heads = zones.map((z) => [z.x, z.y, z.x + z.w, z.y + HEAD - 4]), obstacles = [...cards, ...labels, ...heads];
+  const heads = zones.map((z) => [z.x, z.y, z.x + z.w, z.y + z.head - 4]), obstacles = [...cards, ...labels, ...heads];
   let best: XY | null = null, bestCost = Infinity;
   for (let dx = -3 * (CW + GX); dx <= 3 * (CW + GX); dx += 16) for (let dy = -16 * (CH + GY); dy <= 16 * (CH + GY); dy += (CH + GY) / 2) {
     const x = base.x + dx, y = base.y + dy, r = [x, y, x + CW, y + CH];
