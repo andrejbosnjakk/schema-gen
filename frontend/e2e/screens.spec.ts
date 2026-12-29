@@ -1,7 +1,7 @@
 // Screenshots of steps 1 to 3 from a real `schemagen app`, at two sizes in both themes:
 // docs/screens/1-start, 2-import (progress and drop overlay), 3-main. Each test starts its own server (fresh home, no project).
 import { test, expect } from "@playwright/test";
-import { issues, parts } from "./open";
+import { issues, lookup, parts } from "./open";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -36,6 +36,11 @@ for (const [w, h] of SIZES) for (const theme of ["light", "dark"]) {
       await page.mouse.move(150, 520);  // off the diagram, so no card is hovered
       await page.waitForTimeout(1200);
       await shot("3-main");
+      await lookup(page);
+      await expect(page.locator(".wire-entry .pins").first()).toBeVisible();
+      await page.waitForTimeout(500);
+      await shot("8-route");
+      await page.getByRole("button", { name: "Clear", exact: true }).click();
       await parts(page);
       await expect(page.locator(".node-card").first()).toBeVisible({ timeout: 20_000 });
 

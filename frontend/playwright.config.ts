@@ -17,7 +17,7 @@ export default defineConfig({
   timeout: 60_000,
   workers: 1,
   fullyParallel: false,
-  reporter: [["list"]],
+  reporter: process.env.CI ? [["list"], ["github"]] : [["list"]],   // github: a failure stands on the run's page, readable without the log
   use: { browserName: "chromium", viewport: { width: 1366, height: 768 },
          launchOptions: { ...(exe ? { executablePath: exe } : {}), args: ["--disable-background-networking", "--disable-component-update", "--no-pings"] } },
   projects: smoke ? [{ name: "smoke", testMatch: "smoke.spec.ts" }] : [
