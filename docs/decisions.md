@@ -1121,5 +1121,6 @@ may show again next launch. Replay from the help menu works at any time and reco
   cross, first for parts drawn in part, last for a part the drawing is about. A harness connector keeps the order of its pins: both halves are read across.
 - The rows are also tried by the heights of the far ends and not only by the place of the box, so a tall part no longer lands on the wrong side of its neighbour.
 - `route.tracks` moves a wire past those it never meets; before, it stopped at the first neighbour that made no difference, and wires in the right order still crossed.
-- The overview and the sub-system sheets do the same with the taps of a bus and the pins of a part (`overview.follow`). No box changes its size.
+- The sub-system sheets do the same with the taps of a bus and the pins of a part (`overview.follow`). No box changes its size. Not the overview: at 500 wires more wires
+  crossed with it, and on a real sheet two labels overlapped.
 - Crossings on a project of 500 wires: sub-system sheets of the manual 178 to 11, sub-system and selection drawings 252 to 47. Example aircraft: 35 to 4 and 41 to 20.

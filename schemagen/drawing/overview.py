@@ -680,7 +680,7 @@ def _page(sc: Any, kind: str, title: str, meta: dict[str, str], pn: int, of: int
         x_lo = min(_box(n, 0)[0] for n in ns) - 150; y_lo = min(_box(n, 0)[1] for n in ns) - 150
         x_hi = max(_box(n, 0)[2] for n in ns) + 150; y_hi = max(_box(n, 0)[3] for n in ns) + 150
         x_lo, y_lo = math.floor(x_lo / GRID) * GRID, math.floor(y_lo / GRID) * GRID
-        for _ in range(3): follow()
+        for _ in range(3 if place else 0): follow()      # the sub-system sheets only: at 500 wires the overview had more crossings with it
         grid = Grid(x_lo, y_lo, x_hi, y_hi)
         for n in ns:
             grid.block(n.x, n.y, n.x + n.w, n.y + n.h)
