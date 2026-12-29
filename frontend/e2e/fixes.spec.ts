@@ -129,6 +129,7 @@ test("D: toasts sit below the drawer, never over the top bar or menus; they expi
   await page.getByRole("menuitem", { name: /Fault sweep/ }).click();
   const t = page.locator(".toast.ok");
   await expect(t).toBeVisible();
+  await t.evaluate((e) => Promise.all(e.getAnimations().map((x) => x.finished)));   // it slides in by 2 px: measure where it comes to rest
   const b = (await t.boundingBox())!, top = (await page.locator(".topbar").boundingBox())!, drawer = (await page.locator(".wires").boundingBox())!, v = page.viewportSize()!;
   expect(b.y).toBeGreaterThan(top.y + top.height); expect(b.y).toBeGreaterThanOrEqual(drawer.y + drawer.height); expect(b.x + b.width).toBeLessThanOrEqual(v.width);
   expect(b.x).toBeGreaterThanOrEqual(0); expect(b.y + b.height).toBeLessThanOrEqual(v.height);
