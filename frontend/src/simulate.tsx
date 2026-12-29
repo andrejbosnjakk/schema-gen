@@ -1,4 +1,3 @@
-import { createPortal } from "react-dom";
 // The simulation overlay's summary (top of the canvas) and what the diagram needs from the result.
 import { useMemo } from "react";
 import type { NeedSource, Overlay, SimGroup } from "./types";
@@ -44,7 +43,7 @@ export function useSim(o: Overlay | null) {
 export const voltText = fmtV;
 
 /** The summary: a chip in the top bar next to Simulate (problem count, error dot, chevron, Clear); open, its list drops down over the canvas. */
-export function SimSummary({ o, stale, open, onOpen, onGroup, onFlip, onClear, dock }: { dock: HTMLElement | null; o: Overlay; stale: boolean; open: boolean; onOpen: (v: boolean) => void; onGroup: (g: SimGroup) => void;
+export function SimSummary({ o, stale, open, onOpen, onGroup, onFlip, onClear }: { o: Overlay; stale: boolean; open: boolean; onOpen: (v: boolean) => void; onGroup: (g: SimGroup) => void;
   onFlip: (id: string, closed: boolean) => void; onClear: () => void }) {
   const groups = o.summary.groups ?? [], n = o.summary.problems ?? groups.filter((g) => g.status !== "off").length;
   const chip = (n ? `${n} problem${n === 1 ? "" : "s"}` : "No problems") + (o.summary.off ? ` · ${o.summary.off} unpowered` : "") + (o.assumed ? " · assumed" : "") + (stale ? " (out of date)" : "");
@@ -55,16 +54,16 @@ export function SimSummary({ o, stale, open, onOpen, onGroup, onFlip, onClear, d
       </button>
       <button className="btn btn-ghost btn-sm" onClick={onClear}><Glyph name="x" size={14} />Clear</button>
     </header>
-    {open && dock && createPortal(<div className="sim-summary sim-panel anim-slide"><button className="btn btn-ghost btn-icon btn-sm" aria-label="Close simulation results" onClick={() => onOpen(false)}><Glyph name="x" /></button>
+    {open && <div className="sim-panel anim-slide">
       <p className="sim-text">{o.summary.text || (o.ok ? "No problems" : "Problems found")}</p>
       {stale && <p className="sim-stale" role="status">Results are out of date, simulate again</p>}
       {o.assumed && <p className="sim-assumed"><span className="tag">assumed</span>The battery voltages come from the sheet, not from part data.</p>}
       {groups.length > 0 && <ul>{groups.map((g, i) => <li key={`${i}-${g.title}`}>
         <button className="sim-group" onClick={() => onGroup(g)} disabled={!g.objects.length} title="Highlight these on the map">
           <span className={`dot ${g.status === "error" ? "error" : g.status === "warn" ? "warning" : "off"}`} aria-hidden="true" /><span>{g.title}</span></button></li>)}</ul>}
-      {(o.switches ?? []).length > 0 && <details className="sim-switches" open><summary>Switches and relays ({o.switches.filter((s) => s.closed).length} of {o.switches.length} closed)</summary>
+      {(o.switches ?? []).length > 0 && <details className="sim-switches"><summary>Switches and relays ({o.switches.filter((s) => s.closed).length} of {o.switches.length} closed)</summary>
         <ul>{o.switches.map((s) => <li key={s.id}><span className="sw-name">{s.name}</span><span className="faint">{s.why === "set" ? "set by you" : s.why === "assumed" ? "assumed" : "from part data"}</span>
           <button className="btn btn-sm" aria-pressed={s.closed} onClick={() => onFlip(s.id, s.closed)} title={s.closed ? "Open it and simulate again" : "Close it and simulate again"}>{s.closed ? "Closed" : "Open"}</button></li>)}</ul></details>}
-    </div>, dock)}
+    </div>}
   </section>;
 }

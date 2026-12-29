@@ -116,24 +116,6 @@ far end(s), without codes ("Breaker 'DCDC' 30 A LINE"; several ends joined by ";
 
 An unknown scope or component is `bad-request` with a plain sentence. The SVG uses the page's Inter font; it embeds no font.
 
-## Routes (the wiring between two parts, D142)
-
-| method | path | returns |
-|---|---|---|
-| GET | `/api/routes?a={id}&b={id}` | `Routes`: the chains of parts that join the two, shortest first; `not-found` for an unknown part or the same part twice |
-
-```ts
-interface Routes { a: string; b: string; routes: Route[];   // at most 8
-  more: boolean;        // there are more than these
-  other: boolean;       // there are also ways through other equipment (not breakers, fuses, switches, relays, buses, batteries or converters)
-  equipment: boolean;   // these routes run through such equipment: there is no other way
-  coils: string[];      // no route: the wiring from one part ends at the coil of these relays, whose contacts lead to the other
-  ground: boolean }     // no route: only ground joins them
-interface Route { parts: string[]; unsure: string[];   // unsure: parts on it whose joined terminals the sheet does not tell
-  hops: {a: string; b: string; via: string[];          // via: harness connectors passed
-         wires: {id: string; from: string; to: string}[]}[] }   // the terminals in the direction of the route
-```
-
 ## Drawing (inside a card)
 
 | method | path | returns |

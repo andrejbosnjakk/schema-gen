@@ -12,22 +12,22 @@ interface Phase { targets: string[]; text: string; title?: string; on: string[];
 interface Step { id: string; title: string; phases: Phase[]; later?: boolean; reveal?: boolean }
 const fit = () => document.querySelector<HTMLElement>("[data-tour=fit]")?.click();
 
-// Five steps: the lookup, a card, shift-click, Simulate, Export.
+// Five steps, the same five as the first-open line (1.3e): colour, a card, shift-click, Simulate, Export.
 const STEPS: Step[] = [
-  { id: "lookup", title: "Find the wiring between two parts", phases: [{ targets: ["[data-tour=lookup]"], on: ["route"], enter: () => tourDo("overview"),
-    text: "Type main battery in From, press Enter, then transponder in To. You see every wire and part between them, with the pins. Wiring diagram draws exactly that." }] },
+  { id: "colour", title: "Colour by sub-system or zone", phases: [{ targets: ["[data-tour=colour-by]"], on: ["colour-zone", "colour-subsystem"],
+    text: "This is the Kestrel E2's wiring, coloured by sub-system; Key, beside it, names the colours. Click Zone to see where each part sits in the aircraft." }] },
   { id: "node", reveal: true, title: "Click a part for its details", phases: [
-    { targets: ['[data-tour-node="CB-XPDR"]', "[data-tour=node]"], on: ["card-open"], enter: () => tourDo("parts"), text: "Click the XPDR breaker." },
+    { targets: ['[data-tour-node="CB-XPDR"]', "[data-tour=node]"], on: ["card-open"], text: "Click the XPDR breaker." },
     { targets: ["[data-tour=card]"], on: ["card-close"], title: "Everything about one part",
       text: "Its card shows what is wrong with it and how it is wired. The footer names the rows to change in your wire sheet. Close it when you are done." }] },
-  { id: "shift", reveal: true, title: "Shift-click to follow a circuit", phases: [{ targets: ['[data-tour-node="MAIN-BATTERY"]', "[data-tour=node]"], on: ["shift-pick"], enter: () => tourDo("parts"),
-    text: "Hold Shift and click the main battery. The parts wired to it light up; Shift-click one to follow the circuit, then open its wiring diagram from the bar above." }] },
+  { id: "shift", reveal: true, title: "Shift-click to follow a circuit", phases: [{ targets: ['[data-tour-node="MAIN-BATTERY"]', "[data-tour=node]"], on: ["shift-pick"],
+    text: "Hold Shift and click the main battery. The parts wired to it light up; Shift-click one to follow the circuit, then open its wiring diagram from the bar below." }] },
   { id: "simulate", title: "Simulate to check power", phases: [
-    { targets: ["[data-tour=simulate]"], on: ["simulate-done"], delay: 350, text: "Press Simulate to switch the power on.", enter: () => { tourDo("overview"); fit(); } },
+    { targets: ["[data-tour=simulate]"], on: ["simulate-done"], delay: 350, text: "Press Simulate to switch the power on.", enter: () => { tourDo("clear"); fit(); } },
     { targets: ["[data-tour=sim-summary]"], on: [], read: true, enter: () => tourDo("sim-collapse"), title: "What the simulation shows",
       text: "Red marks a real fault: here a wire too thin and a breaker too big. Grey parts have no power: nothing feeds the cabin bus, so its loads stay off. Press Next." }] },
   { id: "export", title: "Export the wiring manual", phases: [{ targets: ["[data-tour=export]"], on: [], read: true,
-    text: "All wiring diagrams saves one PDF by sub-system. Export offers the manual and other formats. Import your own wire sheet to do the same with your wiring. Replay this tour from the Help menu." }] },
+    text: "Export, then Wiring manual, writes the drawings as one PDF by sub-system. Import your own wire sheet to do the same with your wiring. Replay this tour from the Help menu." }] },
 ];
 
 interface Run { d: Driver; steps: Step[]; i: number; p: number; timer: number; gen: number }
@@ -87,7 +87,7 @@ async function go(i: number, p = 0) {
     const el = st.later || p > 0 ? await waitFor(ph, g) : find(ph);
     if (g !== gen) return;
     if (!el) { if (p > 0) { void go(i + 1); return; } continue; }
-    if (st.reveal && el.closest("[data-tour=diagram]")) {  // a part may be off screen: fit the view first (an open card stands beside the map)
+    if (st.reveal) {  // the card may be off screen: fit the view first
       const a = el.getBoundingClientRect(), b = document.querySelector("[data-tour=diagram]")?.getBoundingClientRect();
       if (b && (a.left < b.left || a.right > b.right || a.top < b.top || a.bottom > b.bottom)) {
         document.querySelector<HTMLElement>("[data-tour=fit]")?.click(); await wait(reduced() ? 100 : 600); if (g !== gen) return;

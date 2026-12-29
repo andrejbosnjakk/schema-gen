@@ -237,19 +237,6 @@ export function install(q: URLSearchParams) {
       return ok({ workspace: ws, changes: { added: [line(b)], removed: [line(c)], changed: [{ ...line(a), fields: [{ field: "Gauge", old: a.gauge, new: "18" }] }], parts: { added: [], removed: [] },
         issues: { new: ws.issues.length ? [0] : [], fixed: 1 } } }, 200);
     }
-    if (path.startsWith("/api/routes") && ws) {   // the shortest ways over the map's lines, ground left out (the real server follows the terminals)
-      const u = new URLSearchParams(path.split("?")[1]), a = u.get("a")!, b = u.get("b")!, all = ws, by = new Map(ws.conductors.map((w) => [w.id, w]));
-      const on = (x: string, ground: boolean) => all.edges.flatMap((e) => (e.a === x || e.b === x) && e.wires.length && (ground || e.cls.some((c) => !/^GND/i.test(c))) ? [{ to: e.a === x ? e.b : e.a, wires: e.wires }] : []);
-      const find = (ground: boolean) => {
-        const found: string[][] = []; let level = [[a]];
-        while (level.length && !found.length) { const next: string[][] = [], seen = new Set<string>(); for (const p of level) for (const s of on(p[p.length - 1], ground)) { if (p.includes(s.to)) continue; if (s.to === b) found.push([...p, b]); else if (!seen.has(s.to)) { seen.add(s.to); next.push([...p, s.to]); } } level = level[0].length > 12 ? [] : next; }
-        return found.slice(0, 8);
-      };
-      const pin = (w: Wire, x: string) => (w.a === x ? w.from : w.to).split(" ").pop()!;
-      const routes = find(false).map((parts) => ({ parts, unsure: [], hops: parts.slice(1).map((y, i) => ({ a: parts[i], b: y, via: [],
-        wires: on(parts[i], true).find((s) => s.to === y)!.wires.map((id) => ({ id, from: pin(by.get(id)!, parts[i]), to: pin(by.get(id)!, y) })) })) }));
-      return ok({ a, b, routes, more: false, other: false, equipment: false, coils: [], ground: !routes.length && find(true).length > 0 });
-    }
     if (path === "/api/workspace") return ws ? ok(ws) : err(409, "no-project", "No project is open.");
     if (path === "/api/view") { if (!ws) return err(409, "no-project", "No project is open."); ws.view = { ...ws.view, ...(body as object) }; views.set(ws.project.name, ws.view); return ok(ws.view, 20); }
     if (path === "/api/positions") { if (ws) Object.assign(ws.positions, (body as { positions: object }).positions); return ok({ ok: true }, 20); }

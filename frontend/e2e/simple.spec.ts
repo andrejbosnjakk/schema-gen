@@ -1,22 +1,19 @@
 // Round 1.3e, a simpler app, against the in-memory mock: colour by sub-system or zone, the Simulate pre-flight, read-only cards,
-// the Export menu, the first open.
+// the Export menu, the first-open line.
 import { expect, test, type Page } from "@playwright/test";
-import { issues, key, parts } from "./open";
 
 const node = (p: Page, id: string) => p.locator(`.node-card[data-tour-node="${id}"]`);
-const open = async (p: Page, q = "") => { await p.goto(`/?mock=1&open=1${q}`); await parts(p); await expect(p.locator(".node-card").first()).toBeVisible(); await p.waitForTimeout(500); };
+const open = async (p: Page, q = "") => { await p.goto(`/?mock=1&open=1${q}`); await expect(p.locator(".node-card").first()).toBeVisible(); await p.waitForTimeout(500); };
 const seg = (p: Page, name: string) => p.getByRole("group", { name: "Colour the map by" }).getByRole("button", { name, exact: true });
 const legend = (p: Page) => p.locator(".cat-legend");
 
 test("A: colour by sub-system or zone, the legend highlights a row, the choice is kept per project", async ({ page }) => {
   await open(page);
-  await expect(seg(page, "Off")).toHaveAttribute("aria-pressed", "true");
-  await seg(page, "Sub-system").click();
   await expect(seg(page, "Sub-system")).toHaveAttribute("aria-pressed", "true");
   await expect(node(page, "EFIS")).toHaveClass(/\bcat\b/);
   await expect(node(page, "X-FW")).toHaveClass(/cat-none/);                     // a harness connector has no sub-system: grey, dashed
   await expect(legend(page)).toHaveCount(0);                                      // closed at first: it covers no card
-  await key(page);
+  await page.getByRole("button", { name: "Key" }).click();
   await expect(legend(page)).toContainText("Electrical power");
   const efis = await node(page, "EFIS").evaluate((e) => getComputedStyle(e).borderLeftColor);
   const bat = await node(page, "MAIN-BATTERY").evaluate((e) => getComputedStyle(e).borderLeftColor);
@@ -44,12 +41,10 @@ test("A: colour by sub-system or zone, the legend highlights a row, the choice i
 
 test("A: while a simulation is shown the category is only the stripe", async ({ page }) => {
   await open(page);
-  await seg(page, "Sub-system").click();
   const bg = () => node(page, "EFIS").evaluate((e) => getComputedStyle(e).backgroundColor);
   const tinted = await bg();
   await page.getByRole("button", { name: "Simulate" }).click();
   await expect(page.locator(".flow.simulated")).toBeVisible();
-  await page.getByLabel("Close simulation results").click();
   expect(await bg()).not.toBe(tinted);
   expect(await node(page, "EFIS").evaluate((e) => getComputedStyle(e).borderLeftWidth)).toBe("4px");
 });
@@ -61,7 +56,6 @@ const importSheet = async (p: Page) => {
   const chooser = p.waitForEvent("filechooser");
   await p.getByRole("button", { name: /Import your wire sheet/ }).click();
   (await chooser).setFiles({ name: "no-source.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
-  await parts(p);
   await expect(p.locator(".node-card").first()).toBeVisible();
 };
 const dialog = (p: Page) => p.getByRole("dialog", { name: "Nothing can power this system yet" });
@@ -79,7 +73,7 @@ test("B: no usable source: Simulate asks first, and nothing turns red", async ({
 
   await page.getByRole("button", { name: "Simulate" }).click();                       // Add a source: + Source mode, batteries and buses hinted
   await dialog(page).getByRole("button", { name: "Add a source" }).click();
-  await expect(page.getByText("Choose a part to attach the source")).toBeVisible();
+  await expect(page.getByText("Click a bus or component to attach the source")).toBeVisible();
   await expect(node(page, "BAT")).toHaveClass(/\bhl\b/);
   await page.keyboard.press("Escape");
   await expect(page.locator(".node-card.hl")).toHaveCount(0);
@@ -90,20 +84,18 @@ test("B: use the batteries in the sheet: results marked assumed; unpowered is gr
   await page.getByRole("button", { name: "Simulate" }).click();
   await dialog(page).getByRole("button", { name: "Use the batteries in the sheet" }).click();
   const sum = page.getByRole("region", { name: "Simulation results" });
-  await expect(page.locator(".sim-panel .sim-text")).toContainText("voltage assumed from the sheet");
+  await expect(sum.locator(".sim-text")).toContainText("voltage assumed from the sheet");
   await expect(sum.locator(".sim-chip")).toContainText("assumed");
-  await expect(page.locator(".sim-panel .sim-assumed .tag")).toHaveText("assumed");
-  const sw = page.locator(".sim-panel .sim-switches");
+  await expect(sum.locator(".sim-assumed .tag")).toHaveText("assumed");
+  const sw = sum.locator(".sim-switches");
   await sw.locator("summary").click();
-  await expect(sw).not.toHaveAttribute("open", "");
-  await sw.locator("summary").click();
-  const av = () => page.locator(".sim-panel .sim-switches li", { hasText: "Avionics switch" });
+  const av = () => sum.locator(".sim-switches li", { hasText: "Avionics switch" });
   await expect(av().getByRole("button")).toHaveText("Closed");
   await expect(av()).toContainText("assumed");
   await av().getByRole("button").click();                                               // open it: simulate again with it open
   await expect(av().getByRole("button")).toHaveText("Open");
   await expect(av()).toContainText("set by you");
-  const g = page.locator(".sim-panel .sim-group", { hasText: "unpowered: the Avionics switch is open" });
+  const g = sum.locator(".sim-group", { hasText: "unpowered: the Avionics switch is open" });
   await expect(g).toHaveCount(1);
   await expect(g.locator(".dot.off")).toHaveCount(1);
   await g.click();
@@ -137,30 +129,28 @@ test("D: a component card opens its chapter of the manual at its sheet", async (
 
 test("D: an issue that names only wires zooms to them", async ({ page }) => {
   await open(page);
-  await issues(page);
   const before = await page.locator(".react-flow__viewport").getAttribute("style");
   await page.locator(".issue", { hasText: "Signal wires whose direction" }).click();
   await expect(page.locator(".node-card.anim-pulse").first()).toBeVisible();
   await expect.poll(() => page.locator(".react-flow__viewport").getAttribute("style")).not.toBe(before);
 });
 
-test("D: first open and reopen show the lookup and map tips", async ({ page }) => {
-  await page.goto("/?mock=1&open=1&first=1");
-  const check = async () => {
-    await expect(page.locator(".map-tip")).toHaveText("Open a block for parts · Line counts show wires");
-    await expect(page.locator(".lookup .kbd")).toHaveText("Ctrl K");
-    await parts(page);
-    await expect(page.locator(".node-card").first()).toBeVisible();
-    await expect(page.locator(".map-tip")).toHaveCount(0);
-  };
-  await check();
+test("D: the first open shows one line, once per project; the shift-click tip comes with the first card, once", async ({ page }) => {
+  await open(page, "&first=1");
+  const line = page.getByRole("note", { name: "How to start" });
+  await expect(line).toHaveText("Colour by sub-system or zone · Click a part for its details · Shift-click to follow a circuit · Simulate to check power · Export the wiring manual");
+  await line.getByRole("button", { name: "Dismiss" }).click();
+  await expect(line).toHaveCount(0);
+  const tip = page.locator(".toast", { hasText: "Shift-click a part" });
   await node(page, "EFIS").click();
-  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(tip).toHaveCount(1);
   await page.keyboard.press("Escape");
   await node(page, "CB-XPDR").click();
-  await expect(page.getByRole("dialog")).toBeVisible();
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "Back to the start screen" }).click();
+  await expect(tip).toHaveCount(1);                                                    // not a second time
+  await page.getByRole("button", { name: "Back to the start screen" }).click();      // the same project again: no line
   await page.getByRole("button", { name: "Open the example project" }).click();
-  await check();
+  await expect(page.locator(".node-card").first()).toBeVisible();
+  await page.waitForTimeout(400);
+  await expect(line).toHaveCount(0);
 });

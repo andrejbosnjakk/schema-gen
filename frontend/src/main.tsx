@@ -4,7 +4,6 @@ import { App } from "./App";
 import "./theme";
 import "./app.css";
 import "./overlay.css";
-import "./diagram/ask.css";
 
 const q = new URLSearchParams(location.search);
 // the in-memory server exists only in dev and `--mode mock` builds (the e2e tests); a production build has no mock
