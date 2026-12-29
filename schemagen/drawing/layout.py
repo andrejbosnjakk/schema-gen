@@ -47,6 +47,7 @@ class Node:
         s.taps: list[dict[str, str]] | None = None
         s.act: dict[str, str] = {}                     # the side each anchor really has in the symbol
         s.sides: dict[str, str] = {}
+        s.rank: dict[str, float] = {}                  # a part whose pins follow its wires (`follow`): the row each wire comes from
 
     def at(s, key: str) -> float:
         return s.y + s.off[key][1]
@@ -233,7 +234,7 @@ def place(page: Elem, size: str = "A3", fside: dict[str, str] | None = None, spr
         rowwise = it["symbol"] in ("block", "harness", "dcdc")
         for k, s_, _, ref in n.ends: sd.setdefault(k if rowwise or it["symbol"] in BARS else ref, s_)
         multi: dict[str, list[str]] = defaultdict(list)
-        for k, _, _, ref in sorted(n.ends, key=lambda e: _nat(e[2]["id"])):
+        for k, _, _, ref in sorted(n.ends, key=lambda e: (n.rank.get(e[0], 0.0), _nat(e[2]["id"]))):
             if k != ref and it["symbol"] not in BARS: multi[ref].append(k)
         n.item2, n.fan = None, {}
         if multi and rowwise:   # one row per wire at a shared pin
@@ -284,11 +285,12 @@ def place(page: Elem, size: str = "A3", fside: dict[str, str] | None = None, spr
     focus = [n for n in nodes.values() if n.kind == "item" and n.item and n.item["role"] == "in_scope"] or [n for n in nodes.values() if n.kind == "item"]
     c0 = max(focus, key=lambda n: (len(nb[n.id]), -n.col)).col if focus else 0
     ypos: dict[str, float] = {}
+    loose: set[str] = set()                                       # parts whose pins have no order yet: their wires leave from the middle
 
-    def want(n: Node, toward: int) -> float | None:
-        """Row the node would like: the mean of where its wires' other ends are, less its own anchor offsets (toward: the side to prefer)."""
+    def want(n: Node, toward: int, level: bool = False) -> float | None:
+        """Row the node would like: the mean of where its wires' other ends are, less its own anchor offsets (toward: the side to prefer; level: the ends' mean itself)."""  # noqa: E501
         ref = [(ka, m, kb) for ka, m, kb in nb[n.id] if m.id in ypos and (m.col - n.col) * toward > 0] or [(ka, m, kb) for ka, m, kb in nb[n.id] if m.id in ypos]
-        return sum(ypos[m.id] + m.off[kb][1] - n.off[ka][1] for ka, m, kb in ref) / len(ref) if ref else None
+        return sum(ypos[m.id] + (m.h / 2 if m.id in loose else m.off[kb][1]) - (0.0 if level else n.off[ka][1]) for ka, m, kb in ref) / len(ref) if ref else None
 
     def stack(ns: list[Node], wants: list[float | None]) -> None:
         """Rows with the least total displacement from `wants` that keep the order and the gaps (pool adjacent violators), on the grid."""
@@ -314,30 +316,80 @@ def place(page: Elem, size: str = "A3", fside: dict[str, str] | None = None, spr
             n += sum((a[0] - b[0]) * (a[1] - b[1]) < 0 for i, a in enumerate(hs) for b in hs[i + 1:])
         return n
 
-    def settle(c: int, toward: int, reorder: bool) -> None:
+    def settle(c: int, toward: int, reorder: bool, level: bool = False) -> None:
         ns = cols[c]
         for n in ns:
             if n.kind == "item" and n.item["symbol"] in BARS and any(m.id in ypos for _, m, _ in nb[n.id]):  # type: ignore[index]
                 build(n, {ka: ypos[m.id] + m.off[kb][1] for ka, m, kb in nb[n.id] if m.id in ypos})
         ws = [want(n, toward) for n in ns]
         if reorder:
-            order = sorted(range(len(ns)), key=lambda i: (ws[i] is None, ws[i] if ws[i] is not None else ypos.get(ns[i].id, 0.0), ns[i].kind != "item", _nat(ns[i].id)))  # noqa: E501
+            by = [want(n, toward, True) for n in ns] if level else ws
+            order = sorted(range(len(ns)), key=lambda i: (by[i] is None, by[i] if by[i] is not None else ypos.get(ns[i].id, 0.0), ns[i].kind != "item", _nat(ns[i].id)))  # noqa: E501
             ns[:] = [ns[i] for i in order]; ws = [ws[i] for i in order]
         stack(ns, ws)
     for npass in range(2):                                        # outwards from the focus column: the first pass orders, the second refines
         for c in [c0] + [c for d in range(1, ncol) for c in (c0 + d, c0 - d) if 0 <= c < ncol]:
             settle(c, 0 if c == c0 else -1 if c > c0 else 1, npass == 0 and c != c0)
     best = (crossings(), {c: list(v) for c, v in cols.items()}, dict(ypos))
-    for _ in range(8):                                            # barycentre sweeps to the right and to the left; keep the fewest crossings
-        for seq in (range(1, ncol), range(ncol - 2, -1, -1)):
-            for c in seq: settle(c, -1 if seq.step > 0 else 1, True)
-            x = crossings()
-            if x < best[0]: best = (x, {c: list(v) for c, v in cols.items()}, dict(ypos))
-    for c, v in best[1].items(): cols[c][:] = v
-    ypos.update(best[2])
+
+    def sweep(times: int) -> None:
+        """Barycentre sweeps to the right and to the left, ordered by the rows wanted and by the heights of the far ends in turn; keeps the fewest crossings."""
+        nonlocal best
+        for level in (False, True):
+            for _ in range(times):
+                for seq in (range(1, ncol), range(ncol - 2, -1, -1)):
+                    for c in seq: settle(c, -1 if seq.step > 0 else 1, True, level)
+                    x = crossings()
+                    if x < best[0]: best = (x, {c: list(v) for c, v in cols.items()}, dict(ypos))
+                if not best[0]: return
+    sweep(8)
+
     def rebar() -> None:
         for n in nodes.values():
             if n.kind == "item" and n.item["symbol"] in BARS: build(n, {ka: ypos[m.id] + m.off[kb][1] for ka, m, kb in nb[n.id]})  # type: ignore[index]
+
+    def restore() -> None:
+        for c, v in best[1].items(): cols[c][:] = v
+        ypos.update(best[2])
+    restore()
+
+    def follow(n: Node) -> bool:
+        """Lists the pins of a part in the order its wires arrive (D144), connector by connector, spare pins last; False when they are already so."""
+        it = n.item
+        assert it is not None
+        far: dict[str, list[float]] = defaultdict(list)
+        n.rank = {ka: ypos[m.id] + m.off[kb][1] for ka, m, kb in nb[n.id]}
+        for k, _, _, ref in n.ends: far[ref].append(n.rank[k])
+        at = lambda ps: [y for p in ps for y in far.get(p["anchor"], [])]  # noqa: E731
+        mid = lambda ps: (not at(ps), sum(at(ps)) / max(1, len(at(ps))))  # noqa: E731
+        blocks = sorted((dict(b, pins=sorted(b["pins"], key=lambda p: (p["spare"], *mid([p])))) for b in it["blocks"]), key=lambda b: mid(b["pins"]))
+        same = blocks == it["blocks"] and len(far) == len(n.ends)
+        n.item = dict(it, blocks=blocks)
+        return not same
+    # wires that still cross: the pins of a part are listed as its wires come, first of parts drawn in part, a part of the drawing itself last
+    free = sorted((n for n in nodes.values() if n.kind == "item" and n.item and n.item["symbol"] == "block" and len(n.ends) > 1),
+                  key=lambda n: (n.item["role"] == "in_scope", not n.item["partial"], len(n.ends), _nat(n.id)))  # type: ignore[index]
+    def attempt(ns: list[Node], seq: range | None) -> None:
+        """The pins of these parts as their wires come, and the rows again; undone when no wire less crosses. seq: first the columns in this order as if the
+        pins of the parts had no order."""
+        was, had = [(n, n.item, n.rank) for n in ns], best[0]
+        if seq is not None:
+            loose.update(n.id for n in ns)
+            for c in seq: settle(c, -1 if seq.step > 0 else 1, True, True)
+            loose.clear()
+        if any([follow(n) for n in ns]):
+            for n in ns: build(n, {})
+            sweep(2)
+        if best[0] == had:
+            for n, it, rank in was: n.item, n.rank = it, rank; build(n, {})
+        restore(); rebar()
+    for _ in range(3):
+        before = best[0]
+        for seq in (range(ncol - 2, -1, -1), range(1, ncol)):
+            if best[0] and free: attempt(free, seq)
+        for n in free:
+            if best[0]: attempt([n], None)
+        if best[0] in (0, before): break
 
     def extent() -> tuple[float, float]:
         return min(ypos[n.id] for n in nodes.values()), max(ypos[n.id] + n.h for n in nodes.values())
@@ -358,6 +410,12 @@ def place(page: Elem, size: str = "A3", fside: dict[str, str] | None = None, spr
             if (x := crossings()) < pick[0] or (x == pick[0] and pick[1] == 1.0): pick = (x, f, dict(ypos))
         ypos.update(pick[2]); rebar()
         stretched = pick[1] > 1.0
+    for n in free:               # the rows are final: a last look at the pins of every part, its size and place unchanged
+        if not (x := crossings()): break
+        was, rank, size0 = n.item, n.rank, (n.w, n.h)
+        if follow(n): build(n, {})
+        if (n.w, n.h) != size0 or crossings() >= x: n.item, n.rank = was, rank; build(n, {})
+    rebar()
     for n in nodes.values(): n.y = ypos[n.id]
     # ---- channels: tracks and widths
     tr: dict[tuple[int, str], int] = {}

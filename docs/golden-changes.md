@@ -50,6 +50,7 @@ The demo also gained P (ratings, panel labels), D and O tables.
 | docs/screens/drawings/01-contactor-circuit.svg, 03-controller-40-pin-*.svg, 06-multi-sheet-*.svg (D126) | a long breaker name goes on to a second line; a breaker drawn with both sides: its line side is a flag to the bus that feeds it (`to Main bus (drawing BB-MAIN-BUS)`); the wire table and flags below move down; one more ground wire behind the summary flag (the example's panel light) | a breaker on a load's sheet led nowhere; the expert review follows power back to its bus |
 | docs/screens/drawings/01-contactor-circuit.*, 06-multi-sheet.* (1.3d example) | one more wire behind the ground bus summary flag; the EFIS drawing has the battery temperature sensor's wires (W146, W147) | the example aircraft's 1.3d planted cases |
 | docs/screens/drawings/01-contactor-circuit.* (D132) | the note says contacts are drawn at rest | normally closed contacts are now drawn closed, so "switches open" was no longer true |
+| docs/screens/drawings/02-harness-25-pin-1, 04-can-bus, 05-can-pair-* (D144) | rows and tracks in another order | no wire crosses another on them any more |
 
 ## 1.3.0: a test limit lowered
 

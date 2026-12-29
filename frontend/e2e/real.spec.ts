@@ -24,6 +24,7 @@ test("start screen: no project yet, one primary button, no sideways scroll", asy
 });
 
 test("open the example: diagram, issues and wires; readable at fit-to-screen", async ({ page }) => {
+  await page.request.post("/api/settings", { data: { tour_done: true } });      // the tour of the first open would lie over the buttons
   await page.goto("/");
   await page.getByRole("button", { name: "Open the example project" }).click();
   await expect(page.locator("[data-tour=diagram] .node-card").first()).toBeVisible({ timeout: 20_000 });

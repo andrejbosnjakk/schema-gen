@@ -139,12 +139,9 @@ test("D: an issue that names only wires zooms to them", async ({ page }) => {
   await expect.poll(() => page.locator(".react-flow__viewport").getAttribute("style")).not.toBe(before);
 });
 
-test("D: the first open shows one line, once per project; the shift-click tip comes with the first card, once", async ({ page }) => {
+test("no line of hints over the map; the tip about Shift-click comes once (D143)", async ({ page }) => {
   await open(page, "&first=1");
-  const line = page.getByRole("note", { name: "How to start" });
-  await expect(line).toHaveText("Colour by sub-system or zone · Click a part for its details · Shift-click to follow a circuit · Simulate to check power · Export the wiring diagrams");
-  await line.getByRole("button", { name: "Dismiss" }).click();
-  await expect(line).toHaveCount(0);
+  await expect(page.getByRole("note", { name: "How to start" })).toHaveCount(0);
   const tip = page.locator(".toast", { hasText: "Shift-click a part" });
   await node(page, "EFIS").click();
   await expect(tip).toHaveCount(1);
@@ -152,11 +149,6 @@ test("D: the first open shows one line, once per project; the shift-click tip co
   await node(page, "CB-XPDR").click();
   await page.keyboard.press("Escape");
   await expect(tip).toHaveCount(1);                                                    // not a second time
-  await page.getByRole("button", { name: "Back to the start screen" }).click();      // the same project again: no line
-  await page.getByRole("button", { name: "Open the example project" }).click();
-  await expect(page.locator(".node-card").first()).toBeVisible();
-  await page.waitForTimeout(400);
-  await expect(line).toHaveCount(0);
 });
 
 test("the search in the top bar finds a part, goes to it, and Shift-Enter adds it to the selection (D143)", async ({ page }) => {

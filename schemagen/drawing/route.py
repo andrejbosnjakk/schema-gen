@@ -38,10 +38,20 @@ def _tracks(jog: list[tuple[str, float, float]]) -> tuple[dict[str, int], list[t
         w = min(ready, key=lambda p: (sum(cost(p, q) - cost(q, p) for q in rest if q != p), ends[p][0] + ends[p][1], p))
         order.append(w)
         for q in must[w]: pending[q] -= 1
-    for _ in range(len(order) ** 2 + 1):           # then adjacent swaps that lower the cost
-        for i in range(len(order) - 1):
-            if cost(order[i + 1], order[i]) < cost(order[i], order[i + 1]): order[i], order[i + 1] = order[i + 1], order[i]; break
-        else: break
+    for _ in range(len(order) + 1):                # then every wire to the place that costs least, past those it does not meet, until none moves
+        moved = False
+        for w in sorted(order):
+            i = order.index(w)
+            rest = order[:i] + order[i + 1:]
+            c = at = sum(cost(w, q) for q in rest)          # left of all; then one further to the right at a time
+            best, here = (c, 0), 0
+            for k, q in enumerate(rest, 1):
+                at += cost(q, w) - cost(w, q)
+                if k == i: here = at
+                if at < best[0]: best = (at, k)
+            if i == 0: here = c
+            if best[0] < here: order = rest[:best[1]] + [w] + rest[best[1]:]; moved = True
+        if not moved: break
     t: dict[str, int] = {}
     for i, w in enumerate(order):
         t[w] = 1 + max((t[u] for u in order[:i] if span[u][0] <= span[w][1] and span[w][0] <= span[u][1]), default=-1)

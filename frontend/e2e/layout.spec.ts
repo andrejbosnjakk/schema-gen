@@ -65,3 +65,28 @@ test("the summary collapses while a source is being placed and opens again on th
   await page.locator("[data-tour=simulate]").click();
   await expect(sum.locator(".sim-group").first()).toBeVisible({ timeout: 30_000 });
 });
+
+test("the name of a group is shown whole, above its parts, also a long one; parts keep their distance (D143)", async ({ page }) => {
+  await ready(page);
+  const got = await (await page.request.get(srv.url + "api/workspace")).json(), was = (got.workspace ?? got).positions ?? {};                 // an earlier test may have pinned the cards
+  await page.request.post(srv.url + "api/positions", { data: { positions: Object.fromEntries(Object.keys(was).map((k) => [k, null])) } });
+  const long = ["A long name for a group of parts, for this test only", "Another long name, with a comma, and one more comma", "The longest of them all: a name that needs three lines or more in a narrow group", "Short name"];
+  await page.route("**/api/**", async (r) => {
+    const a = await r.fetch(), type = a.headers()["content-type"] ?? "";
+    if (!type.includes("json")) return r.fulfill({ response: a });
+    const j = await a.json(), ws = j?.zones ? j : j?.workspace;
+    if (ws?.zones) ws.zones.forEach((z: { name: string }, i: number) => { z.name = long[i % long.length]; });
+    return r.fulfill({ response: a, json: j });
+  });
+  await ready(page);
+  const m = await page.evaluate(() => {
+    const box = (e: Element) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, r: r.right, b: r.bottom }; };
+    const k = new DOMMatrix(getComputedStyle(document.querySelector(".react-flow__viewport")!).transform).a;
+    return { k, names: [...document.querySelectorAll(".zone-name")].map((e) => ({ text: e.textContent!, cut: e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1, ...box(e) })), cards: [...document.querySelectorAll(".node-card")].map(box) };
+  });
+  expect(m.names.some((n) => long.includes(n.text))).toBe(true);
+  for (const b of await page.locator(".issues-chip, button:has-text('Source')").all()) { const r = (await b.boundingBox())!; for (const n of m.names) expect(n.y, n.text).toBeGreaterThanOrEqual(r.y + r.height); }   // not under the buttons over the map either
+  const hit = (a: typeof m.cards[0], b: typeof m.cards[0], d = 0) => a.x < b.r + d && a.r + d > b.x && a.y < b.b + d && a.b + d > b.y;
+  for (const n of m.names) { expect(n.cut, n.text).toBe(false); expect(m.cards.filter((c) => hit(n, c, 3 * m.k)).length, n.text).toBe(0); }
+  for (const [i, c] of m.cards.entries()) for (const o of m.cards.slice(i + 1)) expect(hit(c, o, 11 * m.k)).toBe(false);
+});

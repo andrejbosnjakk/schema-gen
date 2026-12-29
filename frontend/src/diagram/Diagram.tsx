@@ -13,7 +13,7 @@ import { categories, stripe, type Cat, type ColourBy } from "./category";
 import { Glyph } from "../ui";
 
 type CardData = { n: Node; hl?: boolean; pulse?: boolean; sel?: boolean; hint?: boolean; dim?: boolean; first?: boolean; sim?: CardSim; cat?: string | null };   // cat: stripe colour, null: no category
-const FIT = { top: "28px", left: "12px", bottom: "4px", right: "64px" } as const;  // room for + Source (top right) and the zoom buttons (right)
+const FIT = { top: "56px", left: "12px", bottom: "6px", right: "64px" } as const;  // under the row of buttons over the map (Issues, Colour, Source), left of the zoom buttons
 const NEAR = 0.9;  // below this zoom bundle labels are hidden (they would be unreadable)
 type ZoneData = { name: string; w: number; h: number };
 type EdgeData = { label: string; n: number; colour: string; ground: boolean; t: number | null; hl?: boolean; sel?: boolean; dim?: boolean; sim?: "warn" | "error"; pick?: (id: string, x: number, y: number) => void };

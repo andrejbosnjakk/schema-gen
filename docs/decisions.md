@@ -12,7 +12,7 @@ were written, so an early one may have been changed by a later one. Find the sub
 | Readable sheet, component list | D36 D123 D124 D131 D136 D137 |
 | Rules and checks | D9 D11 D12 D13 D32 D33 D35 D40 D97 D98 D99 |
 | Sub-systems, owners, zones, Wire IDs | D120 D121 D122 D125 D126 D128 D129 D130 |
-| Drawing engine | D106 D108 D109 D110 D111 D112 D114 D115 D116 D119 D132 D134 D138 D139 D140 D141 D143 |
+| Drawing engine | D106 D108 D109 D110 D111 D112 D114 D115 D116 D119 D132 D134 D138 D139 D140 D141 D143 D144 |
 | What a drawing or manual shows | D113 D117 D120 D125 D126 D127 D130 |
 | Contacts of switches and relays | D132 |
 | The verifier (`check-drawings`) | D110 D133 D135 D138 D139 D140 D141 |
@@ -1111,5 +1111,15 @@ may show again next launch. Replay from the help menu works at any time and reco
   found it more cluttered than the map, so it was taken back. What he uses is the list of parts and Shift-click. Its search for routes, terminal by terminal, is in the history.
 - Kept from it: finding a part. One field in the top bar goes to the part on the map; with Shift it also adds it to the selection. It opens nothing.
 - The map has the screen: the wire list is closed when a project opens, and the issues are a pop-up under their button, which always shows how many there are. Neither opens by itself.
+  The line of hints of the first open is gone. The name of a group on the map has as many lines as it needs, above its parts.
 - The Export menu has `Sub-system wiring diagrams` (`subsystem-wiring-diagrams.pdf`, was `wiring-manual.pdf`), `Whole-project overview` (`whole-project-overview.pdf`, was `overview.pdf`,
   no longer written with the first) and the review edition. Wire sheet, Wiring checklist and Fault sweep left the menu, nobody used them; the server still makes them.
+
+## D144. The pins of a part are listed in the order its wires arrive, where that saves a crossing
+- Why: wires from a connector to a part crossed each other, some going round the others, only because the part's pins stood in another order than the connector's.
+- `layout.place`: when wires still cross after the rows are ordered, the pins of a part, and its connectors, are put in the order of the far ends; kept only when fewer wires
+  cross, first for parts drawn in part, last for a part the drawing is about. A harness connector keeps the order of its pins: both halves are read across.
+- The rows are also tried by the heights of the far ends and not only by the place of the box, so a tall part no longer lands on the wrong side of its neighbour.
+- `route.tracks` moves a wire past those it never meets; before, it stopped at the first neighbour that made no difference, and wires in the right order still crossed.
+- The overview and the sub-system sheets do the same with the taps of a bus and the pins of a part (`overview.follow`). No box changes its size.
+- Crossings on a project of 500 wires: sub-system sheets of the manual 178 to 11, sub-system and selection drawings 252 to 47. Example aircraft: 35 to 4 and 41 to 20.

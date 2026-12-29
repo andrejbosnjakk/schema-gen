@@ -167,7 +167,7 @@ body { overflow: hidden; }
 .node-card .port { width: 0; height: 0; min-width: 0; min-height: 0; border: 0; background: none; opacity: 0; pointer-events: none; }
 .react-flow__node.zone-node { pointer-events: none; }
 .zone { border-radius: calc(var(--radius) * 2); background: color-mix(in srgb, var(--surface-2) 55%, transparent); border: var(--border-w) solid var(--border); }
-.zone-name { position: absolute; top: 7px; left: 12px; color: var(--text-2); font-size: var(--fs-xs); font-weight: var(--fw-med); text-transform: uppercase; letter-spacing: 0.06em; }
+.zone-name { position: absolute; top: 9px; left: 14px; right: 14px; line-height: 15px; color: var(--text-2); font-size: var(--fs-xs); font-weight: var(--fw-med); text-transform: uppercase; letter-spacing: 0.06em; }
 .bundle { fill: none; stroke: var(--c, var(--text-3)); stroke-width: calc(var(--w, 1.5) * 1px); stroke-linecap: round; stroke-linejoin: round; opacity: 0.55;
           transition: opacity var(--dur-fast) var(--ease), stroke-width var(--dur-fast) var(--ease); }
 .bundle.ground { opacity: 0.4; }

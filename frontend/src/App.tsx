@@ -56,10 +56,7 @@ export function App() {
 
   const applyTheme = (t: Theme) => { setTheme(t); document.documentElement.dataset.theme = t; };
   const clearSel = () => { setSelWire(null); setSelIssue(null); setFocus(null); setPicked([]); setMark(null); };
-  const [firstLine, setFirstLine] = useState(false);              // the one line shown the first time a project opens (view.hint)
   const show = (w: Workspace) => {
-    setFirstLine(!w.view.hint);
-    if (!w.view.hint) post("/api/view", { hint: true }).catch(() => { /* shown again next time */ });
     setWs(w); clearSel(); setToasts([]); setIssuesOpen(false); setWiresOpen(false); setSim(null); setCard(null); setDiagram(null); setPick(false); setSrcAt(null); setNeed(null); setAsked(null); setChanges(null); simOpt.current = {}; };
   /** An edit came back as a Workspace: swap it in without touching the view, and the simulation no longer matches it. */
   const edited = useCallback((w: Workspace) => { setWs(w); setSim((s) => s && { ...s, stale: true }); }, []);
@@ -321,9 +318,6 @@ export function App() {
             return picked.length === 1 ? `${nm}: all wires · shift-click a highlighted component to narrow; keep going along the chain` : `${nm} to ${picked.length - 1} ${picked.length === 2 ? "component" : "components"}`; })()}</span>
           <button className="btn btn-primary btn-sm" onClick={() => openDiagram(picked.length === 1 ? `component:${picked[0]}` : `selection:${picked.join(",")}`)}>Wiring diagram</button>
           <button className="btn btn-sm" onClick={() => setPicked([])} title="Clear the selection">Clear</button></div>}
-        {firstLine && ws && !busy && !pick && !picked.length && <div className="first-line anim-pop" role="note" aria-label="How to start">
-          <span>Colour by sub-system or zone · Click a part for its details · Shift-click to follow a circuit · Simulate to check power · Export the wiring diagrams</span>
-          <button className="btn btn-ghost btn-icon btn-sm" onClick={() => setFirstLine(false)} aria-label="Dismiss" title="Dismiss"><Glyph name="x" size={14} /></button></div>}
         {pick && <div className="pick-hint anim-pop" role="status"><Glyph name="plus" size={14} />Click a bus or component to attach the source<span className="kbd">Esc</span></div>}
       </main>
     </div>
