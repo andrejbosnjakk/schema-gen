@@ -4,7 +4,7 @@
 .ask .topbar { min-height: var(--s6); padding: var(--s-half) var(--s2); }
 .ask .actions { gap: var(--s-half); }
 .ask .actions > .btn:not(.issue-toggle), .ask .menu-wrap > .btn { border-color: transparent; padding-inline: var(--s1); }
-.ask [data-tour=simulate] { min-width: auto; }
+.ask [data-tour=simulate] { min-width: 120px; }
 .ask .project { font-size: var(--fs-md); }
 .issue-toggle { margin-left: var(--s1); padding-inline: var(--s1); }
 .error-count { border-radius: var(--radius-sm); color: var(--err); background: var(--err-soft); padding: 2px var(--s1); font-size: var(--fs-sm); font-weight: var(--fw-bold); }

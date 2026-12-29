@@ -124,13 +124,12 @@ function Flow({ paint, colourBy, mark, ws, focus, selWire, picked, onPick, onCar
   }, [ids]);  // eslint-disable-line react-hooks/exhaustive-deps
 
   const firstId = ws.components.length ? [...auto].sort((a, b) => a[1].x - b[1].x || a[1].y - b[1].y)[0][0] : "";
-  const [cards, setCards, onCardsChange] = useNodesState<RFNode<CardData>>([]);
-  useEffect(() => {
-    // an edit gives new names and severities: the cards keep the position they have now (drags move them through onNodesChange)
-    setCards((old) => { const at = new Map(old.map((c) => [c.id, c.position]));
-      return ws.components.filter((n) => pos.has(n.id)).map((n) => ({ id: n.id, type: "card", position: at.get(n.id) ?? pos.get(n.id)!, data: { n, first: n.id === firstId },
-        width: CW, height: CH, draggable: true, selectable: false, ariaLabel: `${n.name}, ${n.kind}` })); });
-  }, [ws.components, ids]);  // eslint-disable-line react-hooks/exhaustive-deps
+  // an edit gives new names and severities: the cards keep the position they have now (drags move them through onNodesChange)
+  const toCards = (old: RFNode<CardData>[]): RFNode<CardData>[] => { const at = new Map(old.map((c) => [c.id, c.position]));
+    return ws.components.filter((n) => pos.has(n.id)).map((n) => ({ id: n.id, type: "card", position: at.get(n.id) ?? pos.get(n.id)!, data: { n, first: n.id === firstId },
+      width: CW, height: CH, draggable: true, selectable: false, ariaLabel: `${n.name}, ${n.kind}` })); };
+  const [cards, setCards, onCardsChange] = useNodesState<RFNode<CardData>>(toCards([]));   // there from the first draw: the first fit counts every card, also one above the zones
+  useEffect(() => { setCards(toCards); }, [ws.components, ids]);  // eslint-disable-line react-hooks/exhaustive-deps
 
   // stored positions and labels update when a drag ends (never per frame)
   const zones = useMemo(() => regions(ws.zones, pos), [ws.zones, pos]);

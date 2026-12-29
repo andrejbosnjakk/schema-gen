@@ -87,7 +87,7 @@ async function go(i: number, p = 0) {
     const el = st.later || p > 0 ? await waitFor(ph, g) : find(ph);
     if (g !== gen) return;
     if (!el) { if (p > 0) { void go(i + 1); return; } continue; }
-    if (st.reveal) {  // the card may be off screen: fit the view first
+    if (st.reveal && el.closest("[data-tour=diagram]")) {  // a part may be off screen: fit the view first (an open card stands beside the map)
       const a = el.getBoundingClientRect(), b = document.querySelector("[data-tour=diagram]")?.getBoundingClientRect();
       if (b && (a.left < b.left || a.right > b.right || a.top < b.top || a.bottom > b.bottom)) {
         document.querySelector<HTMLElement>("[data-tour=fit]")?.click(); await wait(reduced() ? 100 : 600); if (g !== gen) return;

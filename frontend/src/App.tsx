@@ -228,7 +228,9 @@ export function App() {
     setPicked([...picked, n.id]);
   }, [pick, picked, toast]);
   const openDiagram = (scope: string, sheet = 1) => { setPanel(null); setCard(null); setDiagram({ scope, sheet }); };
-  const closeCard = useCallback(() => { setCard(null); act("card-close"); }, []);
+  const closeCard = useCallback(() => { setCard(null); act("card-close");
+    // a card opened from the wire list closed that list: the keyboard goes on at the button that opens it again
+    requestAnimationFrame(() => { if (document.activeElement === document.body) document.querySelector<HTMLElement>(".drawer-handle")?.focus(); }); }, []);
   const saved = useCallback((w: Workspace, what: string) => { edited(w); setCard(null); act("card-close"); toast({ tone: "ok", text: what.startsWith("Removed") ? `${what}.` : `Saved ${what}.` }); }, [edited, toast]);
   const sourceAdded = useCallback((w: Workspace) => { edited(w); setSrcAt(null); act("source-added"); }, [edited]);
   const picking = pick || srcAt !== null;  // the tour steps aside while a source is being placed (docs/tour.md)
