@@ -206,7 +206,7 @@ the project folder and survives reloads) and used by `/api/simulate`. It appears
 
 | method | path | body | returns |
 |---|---|---|---|
-| POST | `/api/export` | `{kind: "diagram", scope}`, or `{kind: "manual"\|"review"\|"drawings"\|"overview"\|"pinout"\|"faults"\|"wirelist"}` (`manual` writes `wiring-manual.pdf`, `review` `wiring-manual-review.pdf`; `overview` writes `overview.pdf`, three pages; `drawings` writes it too) | 202 `ExportStatus` of the new job (a bad request is refused at once; `busy` 409 while another export runs) |
+| POST | `/api/export` | `{kind: "diagram", scope}`, or `{kind: "manual"\|"review"\|"drawings"\|"overview"\|"pinout"\|"faults"\|"wirelist"}` (`manual` writes `subsystem-wiring-diagrams.pdf`, `review` `wiring-manual-review.pdf`; `overview` writes `whole-project-overview.pdf`, three pages; `drawings` writes it too, `manual` does not) | 202 `ExportStatus` of the new job (a bad request is refused at once; `busy` 409 while another export runs) |
 | GET | `/api/export/{job}` | | `ExportStatus` |
 | POST | `/api/export/{job}/cancel` | | `ExportStatus`: the job stops within a moment and writes nothing |
 | POST | `/api/reveal` | `{path}` | `{ok}`: opens the folder in the file manager |

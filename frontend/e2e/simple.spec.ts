@@ -105,22 +105,24 @@ test("B: use the batteries in the sheet: results marked assumed; unpowered is gr
   await expect(page.getByRole("dialog").locator(".card-status .tag")).toHaveText("assumed");
 });
 
-test("D: the Export menu, in order, each with one plain line; the wiring manual exports", async ({ page }) => {
+test("D: the Export menu, in order, each with one plain line; the diagrams and the overview are two exports (D143)", async ({ page }) => {
   await open(page);
   await page.getByRole("button", { name: "Export" }).click();
   const items = page.getByRole("menu", { name: "Export" }).getByRole("menuitem");
-  await expect(items.locator("span:first-child")).toHaveText(["Wiring manual", "Review edition", "Wire sheet", "Wiring checklist", "Fault sweep"]);
-  await expect(items.locator(".menu-hint")).toHaveText(["PDF: every sub-system with its wire tables, and the overview", "PDF with cover and open findings, to send for review", "your sheet written back",
-    "print for reintegration: each wire under both ends", "what breaks if one part fails"]);
+  await expect(items.locator("span:first-child")).toHaveText(["Sub-system wiring diagrams", "Whole-project overview", "Review edition"]);
+  await expect(items.locator(".menu-hint")).toHaveText(["PDF: a chapter per sub-system, every wire with its pins", "PDF of three large pages: power, CAN and all wires", "the sub-system diagrams with a cover and the open findings"]);
   await items.first().click();
-  await expect(page.locator(".toast", { hasText: "wiring-manual.pdf" }).or(page.locator(".toast", { hasText: "Wiring manual" })).first()).toBeVisible();
+  await expect(page.locator(".toast.ok", { hasText: "Sub-system wiring diagrams: 1 file saved" })).toBeVisible();
+  await page.getByRole("button", { name: "Export" }).click();
+  await items.nth(1).click();
+  await expect(page.locator(".toast.ok", { hasText: "Whole-project overview: 1 file saved" })).toBeVisible();
 });
 
 test("D: a component card opens its chapter of the manual at its sheet", async ({ page }) => {
   await open(page);
   await node(page, "CB-XPDR").click();
   const dlg = page.getByRole("dialog");
-  const ch = dlg.getByRole("button", { name: "Open its chapter in the manual (sheet 2)" });
+  const ch = dlg.getByRole("button", { name: "Open its sub-system diagram (sheet 2)" });
   await expect(ch).toBeVisible();
   await expect(dlg.getByRole("button", { name: "Wiring diagram" })).toBeVisible();
   await ch.click();
@@ -138,7 +140,7 @@ test("D: an issue that names only wires zooms to them", async ({ page }) => {
 test("D: the first open shows one line, once per project; the shift-click tip comes with the first card, once", async ({ page }) => {
   await open(page, "&first=1");
   const line = page.getByRole("note", { name: "How to start" });
-  await expect(line).toHaveText("Colour by sub-system or zone · Click a part for its details · Shift-click to follow a circuit · Simulate to check power · Export the wiring manual");
+  await expect(line).toHaveText("Colour by sub-system or zone · Click a part for its details · Shift-click to follow a circuit · Simulate to check power · Export the wiring diagrams");
   await line.getByRole("button", { name: "Dismiss" }).click();
   await expect(line).toHaveCount(0);
   const tip = page.locator(".toast", { hasText: "Shift-click a part" });
@@ -153,4 +155,23 @@ test("D: the first open shows one line, once per project; the shift-click tip co
   await expect(page.locator(".node-card").first()).toBeVisible();
   await page.waitForTimeout(400);
   await expect(line).toHaveCount(0);
+});
+
+test("the search in the top bar finds a part, goes to it, and Shift-Enter adds it to the selection (D143)", async ({ page }) => {
+  await open(page);
+  const box = page.getByRole("combobox", { name: "Find a part" }), view = page.locator(".react-flow__viewport");
+  const before = await view.getAttribute("style");
+  await page.keyboard.press("Control+k");
+  await expect(box).toBeFocused();
+  await box.fill("xpdr");
+  await expect(page.getByRole("option").first()).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("option")).toHaveCount(0);
+  await expect.poll(() => view.getAttribute("style")).not.toBe(before);
+  await expect(page.getByRole("dialog")).toHaveCount(0);              // it shows the part; the card opens on a click
+  await expect(page.locator(".sel-bar")).toHaveCount(0);
+  await box.fill("CB-XPDR"); await page.keyboard.press("Shift+Enter");
+  await expect(page.locator(".sel-bar")).toContainText("all wires");
+  await box.fill("no such part");
+  await expect(page.getByText("No part has this in its name or ID.")).toBeVisible();
 });

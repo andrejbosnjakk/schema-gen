@@ -33,7 +33,7 @@ also has Next / Skip tour. The texts promise only what the screen shows.
 | 3 | `[data-tour-node="MAIN-BATTERY"]` | Shift-click to follow a circuit | Hold Shift and click the main battery. The parts wired to it light up; Shift-click one to follow the circuit, then open its wiring diagram from the bar below. | `shift-pick` |
 | 4a | `simulate` | Simulate to check power | Press Simulate to switch the power on. | `simulate-done` (then 4b) |
 | 4b | `sim-summary` | What the simulation shows | Red marks a real fault: here a wire too thin and a breaker too big. Grey parts have no power: nothing feeds the cabin bus, so its loads stay off. Press Next. | Next only |
-| 5 | `export` | Export the wiring manual | Export, then Wiring manual, writes the drawings as one PDF by sub-system. Import your own wire sheet to do the same with your wiring. Replay this tour from the Help menu. | Done |
+| 5 | `export` | Export the wiring diagrams | Export, then Sub-system wiring diagrams, writes one PDF with a chapter per sub-system. Whole-project overview is a PDF of its own. Import your own wire sheet to do the same with your wiring. Replay this tour from the Help menu. | Done |
 
 - Steps 2 and 4 have phases inside one step: the counter stays "2 of 5" / "4 of 5", the popover re-anchors when a phase's
   action arrives, and the last phase waits for Next. Next in an earlier phase skips to the next step.

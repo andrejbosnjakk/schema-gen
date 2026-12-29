@@ -212,7 +212,7 @@ def test_export_drawings(ac):
 def test_export_manual_and_review(ac):
     """1.3e: the Export menu's first two items, the wiring manual and its review edition."""
     c, d = ac
-    for kind, name in (("manual", "wiring-manual.pdf"), ("review", "wiring-manual-review.pdf")):
+    for kind, name in (("manual", "subsystem-wiring-diagrams.pdf"), ("review", "wiring-manual-review.pdf")):
         r = run_export(c, kind=kind)
         assert r.status_code == 200, r.text
         assert name in r.json()["files"] and (d / "out" / name).stat().st_size > 10_000

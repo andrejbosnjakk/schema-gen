@@ -223,7 +223,7 @@ def test_the_manual_and_both_books_are_clean_and_complete(world, books):
 @pytest.mark.slow
 def test_a_book_with_wrong_pages_is_found(world, books, tmp_path):
     """A page left out, two pages exchanged, the last chapters left out: each is found from the book alone."""
-    for name in ("wiring-manual.pdf", "wiring-manual-review.pdf"):
+    for name in ("subsystem-wiring-diagrams.pdf", "wiring-manual-review.pdf"):
         p = list(range(len(PdfDocument(str(books / name)))))
         for how, order in (("dropped", p[:12] + p[13:]), ("exchanged", [*p[:12], p[13], p[12], *p[14:]]), ("cut", p[:18]), ("same", p)):
             d = tmp_path / f"{how}-{name[:-4]}"
@@ -237,7 +237,7 @@ def test_a_book_with_wrong_pages_is_found(world, books, tmp_path):
 def test_a_wrong_line_is_found_in_the_book_itself(world, books, tmp_path, monkeypatch):
     """The review edition is judged by its own pages: the manual beside it is right."""
     (tmp_path / "o").mkdir()
-    shutil.copy(books / "wiring-manual.pdf", tmp_path / "o" / "wiring-manual.pdf")
+    shutil.copy(books / "subsystem-wiring-diagrams.pdf", tmp_path / "o" / "subsystem-wiring-diagrams.pdf")
     real = summary.words
     monkeypatch.setattr(summary, "words", lambda x: real(x).replace("W140", "W141"))
     export_review(State(world[2] / "ac"), tmp_path / "o")

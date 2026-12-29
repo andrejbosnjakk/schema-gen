@@ -11,6 +11,7 @@ from schemagen import synth_readable
 from schemagen.app import aside, checked, diagrams as D
 from schemagen.app.server import State
 from schemagen.drawing import engine, overview
+from schemagen.verify import check_drawings
 
 
 @pytest.fixture(scope="module")
@@ -25,12 +26,12 @@ def test_the_overview_drawn_next_door_is_the_same_file_and_is_checked(big, tmp_p
     monkeypatch.setattr(aside, "_cores", lambda: 2)
     a = aside.start(st)
     assert a is not None
-    try: assert a.take(st, tmp_path / "overview.pdf") == []
+    try: assert a.take(st, tmp_path / "whole-project-overview.pdf") == []
     finally: a.stop()
     assert not a.folder.exists()
     engine.export(overview.draw(st, engine.meta(st.cfg)), tmp_path / "here.pdf")
-    assert (tmp_path / "overview.pdf").read_bytes() == (tmp_path / "here.pdf").read_bytes()
-    assert aside.checked(st, tmp_path / "overview.pdf") is not None
+    assert (tmp_path / "whole-project-overview.pdf").read_bytes() == (tmp_path / "here.pdf").read_bytes()
+    assert aside.checked(st, tmp_path / "whole-project-overview.pdf") is not None
     (tmp_path / "here.pdf").write_bytes(b"%PDF another file")
     assert aside.checked(st, tmp_path / "here.pdf") is None            # what was said of one file is not said of another
 
@@ -44,8 +45,10 @@ def test_an_overview_that_does_not_come_is_drawn_here(big, tmp_path, monkeypatch
     a.stop()
     monkeypatch.setattr(aside.subprocess, "Popen", lambda *a, **k: (_ for _ in ()).throw(OSError("no")))
     st = State(big)
-    files, failed, v = checked.run(st, tmp_path / "out", lambda to: D.export_manual(st, to))
-    assert not failed and v["ok"] is True and "overview.pdf" in files
+    files, failed = D.export_all(st, tmp_path / "out", scopes=[f"component:{st.m.components[0].id}"])
+    assert not failed and "whole-project-overview.pdf" in files
+    (tmp_path / "ov").mkdir(); (tmp_path / "out" / "whole-project-overview.pdf").rename(tmp_path / "ov" / "whole-project-overview.pdf")
+    assert check_drawings(big, tmp_path / "ov")["ok"]
 
 
 def test_a_cancelled_export_ends_the_second_process(big, tmp_path, monkeypatch):
@@ -53,7 +56,7 @@ def test_a_cancelled_export_ends_the_second_process(big, tmp_path, monkeypatch):
     monkeypatch.setattr(aside, "_cores", lambda: 2)
     start = aside.start
     monkeypatch.setattr(aside, "start", lambda s: kept.append(start(s)) or kept[-1])
-    job = D.Job(lambda j: D.export_manual(st, tmp_path, j.progress), tmp_path)
+    job = D.Job(lambda j: D.export_all(st, tmp_path, j.progress), tmp_path)
     while not kept: time.sleep(0.01)
     job.cancel(); job.thread.join(timeout=30)
     assert job.state == "cancelled" and kept[0].proc.poll() is not None and not kept[0].folder.exists()

@@ -46,7 +46,7 @@ async function walk(page: Page, shot?: (n: number) => Promise<void>) {
   await expect(count(page)).toHaveText("4 of 5");
   if (shot) await shot(5);
   await pop(page).getByRole("button", { name: "Next" }).click();
-  await at("Export the wiring manual");
+  await at("Export the wiring diagrams");
   return seen;
 }
 

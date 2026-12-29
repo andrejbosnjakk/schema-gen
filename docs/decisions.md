@@ -12,7 +12,7 @@ were written, so an early one may have been changed by a later one. Find the sub
 | Readable sheet, component list | D36 D123 D124 D131 D136 D137 |
 | Rules and checks | D9 D11 D12 D13 D32 D33 D35 D40 D97 D98 D99 |
 | Sub-systems, owners, zones, Wire IDs | D120 D121 D122 D125 D126 D128 D129 D130 |
-| Drawing engine | D106 D108 D109 D110 D111 D112 D114 D115 D116 D119 D132 D134 D138 D139 D140 D141 |
+| Drawing engine | D106 D108 D109 D110 D111 D112 D114 D115 D116 D119 D132 D134 D138 D139 D140 D141 D143 |
 | What a drawing or manual shows | D113 D117 D120 D125 D126 D127 D130 |
 | Contacts of switches and relays | D132 |
 | The verifier (`check-drawings`) | D110 D133 D135 D138 D139 D140 D141 |
@@ -1105,3 +1105,10 @@ may show again next launch. Replay from the help menu works at any time and reco
 - The fewest pages are chosen: with wires of later drawings in the room that is left, or with A3 sheets made as large as the largest (printed on A3 at 84 %), only when that saves one.
 - Zone map, disconnects, pass-throughs and zone crossings share a page when they fit.
 - The verifier reads a sheet with a drawing and a table, and holds the sheet number a row stands under against the lines on that sheet.
+
+## D143. The main screen stays the map of all parts; the sub-system diagrams and the overview are two exports
+- D142 was another main screen: two search fields, a block per sub-system, an answer page per part. It was on `main` for a day (6cb3a36). The owner used it on his own project and
+  found it more cluttered than the map, so it was taken back. What he uses is the list of parts and Shift-click. Its search for routes, terminal by terminal, is in the history.
+- Kept from it: finding a part. One field in the top bar goes to the part on the map; with Shift it also adds it to the selection. It opens nothing.
+- The Export menu has `Sub-system wiring diagrams` (`subsystem-wiring-diagrams.pdf`, was `wiring-manual.pdf`), `Whole-project overview` (`whole-project-overview.pdf`, was `overview.pdf`,
+  no longer written with the first) and the review edition. Wire sheet, Wiring checklist and Fault sweep left the menu, nobody used them; the server still makes them.

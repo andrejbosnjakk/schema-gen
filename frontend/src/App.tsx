@@ -11,6 +11,7 @@ import { classVoltage, SourceDialog } from "./source";
 import { Logo } from "./theme/icons";
 import { startTour, stopTour, Tour } from "./tour";
 import type { CardTarget, Changes, ExportStatus, Issue, NeedSource, Node, Overlay, Refreshed, Session, SimGroup, Wire, Workspace } from "./types";
+import { Find } from "./find";
 import { ExportProgress, Glyph, MenuButton, Toasts, type Toast } from "./ui";
 import { DiagramViewer } from "./viewer";
 
@@ -283,17 +284,16 @@ export function App() {
   return <div className="main">
     <header className="topbar">
       <div className="brand"><button className="btn btn-ghost btn-icon logo-btn" onClick={closeProject} aria-label="Back to the start screen" title="Back to the start screen"><Logo size={20} /></button><h1 className="project" title={ws?.project.root}>{ws ? ws.project.name : <span className="skeleton" style={{ width: 160, height: 14, display: "inline-block" }} />}</h1></div>
+      {ws && !busy && <Find parts={ws.components} onFind={(n) => { setCard(null); setSelIssue(null); setSelWire(null); setFocus({ ids: [n.id], nonce: Date.now() }); }} onPick={togglePicked} />}
       <div className="actions">
         {ws && <button className={`btn${sheet?.changed ? " btn-attn" : ""}`} onClick={refresh} disabled={refreshing || busy} aria-busy={refreshing}
           title={sheet?.changed ? `${sheet.name} was saved again since it was read` : `Read ${sheet?.name ?? "the wire sheet"} again and see what changed`}>
           <Glyph name="refresh" />{refreshing ? "Reading…" : sheet?.changed ? "Sheet changed: refresh" : "Refresh"}</button>}
         <button className="btn" data-tour="import" onClick={() => picker.current?.click()} title="Import your wire sheet (.xlsx or .csv)"><Glyph name="upload" />Import</button>
-        <MenuButton label="Export" tour="export" tip="Save the wiring manual, the lists and the drawings as files" items={[
-          { label: "Wiring manual", hint: "PDF: every sub-system with its wire tables, and the overview", run: () => exportAs("manual", "Wiring manual") },
-          { label: "Review edition", hint: "PDF with cover and open findings, to send for review", run: () => exportAs("review", "Review edition") },
-          { label: "Wire sheet", hint: "your sheet written back", run: () => exportAs("wirelist", "Wire sheet") },
-          { label: "Wiring checklist", hint: "print for reintegration: each wire under both ends", run: () => exportAs("pinout", "Wiring checklist") },
-          { label: "Fault sweep", hint: "what breaks if one part fails", run: () => exportAs("faults", "Fault sweep") }]} />
+        <MenuButton label="Export" tour="export" tip="Save the wiring diagrams or the overview as a PDF" items={[
+          { label: "Sub-system wiring diagrams", hint: "PDF: a chapter per sub-system, every wire with its pins", run: () => exportAs("manual", "Sub-system wiring diagrams") },
+          { label: "Whole-project overview", hint: "PDF of three large pages: power, CAN and all wires", run: () => exportAs("overview", "Whole-project overview") },
+          { label: "Review edition", hint: "the sub-system diagrams with a cover and the open findings", run: () => exportAs("review", "Review edition") }]} />
         <button className="btn btn-primary" data-tour="simulate" onClick={() => simulate()} disabled={!ws || simulating} aria-busy={simulating} title="Switch the power on and check every wire, breaker and bus">
           <Glyph name="play" />{simulating ? "Simulating…" : "Simulate"}</button>
         {sim && <SimSummary o={sim.o} stale={sim.stale} open={simOpen} onOpen={setSimOpen} onGroup={pickGroup} onFlip={flip} onClear={clearSim} />}
@@ -321,7 +321,7 @@ export function App() {
           <button className="btn btn-primary btn-sm" onClick={() => openDiagram(picked.length === 1 ? `component:${picked[0]}` : `selection:${picked.join(",")}`)}>Wiring diagram</button>
           <button className="btn btn-sm" onClick={() => setPicked([])} title="Clear the selection">Clear</button></div>}
         {firstLine && ws && !busy && !pick && !picked.length && <div className="first-line anim-pop" role="note" aria-label="How to start" style={issuesOpen ? undefined : { "--first-left": "136px" } as React.CSSProperties}>
-          <span>Colour by sub-system or zone · Click a part for its details · Shift-click to follow a circuit · Simulate to check power · Export the wiring manual</span>
+          <span>Colour by sub-system or zone · Click a part for its details · Shift-click to follow a circuit · Simulate to check power · Export the wiring diagrams</span>
           <button className="btn btn-ghost btn-icon btn-sm" onClick={() => setFirstLine(false)} aria-label="Dismiss" title="Dismiss"><Glyph name="x" size={14} /></button></div>}
         {pick && <div className="pick-hint anim-pop" role="status"><Glyph name="plus" size={14} />Click a bus or component to attach the source<span className="kbd">Esc</span></div>}
       </main>

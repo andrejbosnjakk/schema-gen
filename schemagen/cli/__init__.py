@@ -46,7 +46,7 @@ def main(argv=None):
     d.add_argument("--no-render", action="store_true", help="skip WireViz (YAML, CSV and checks only)")
     d.add_argument("--no-interfaces", action="store_true", help="no interface drawings for conductors outside the harness drawings")
     d.add_argument("--scope", help="one drawing of a scope with the built-in engine (no WireViz): component:ID, connection:A~B, harness:ID, selection:A,B, subsystem:NAME, system")  # noqa: E501
-    d.add_argument("--manual", action="store_true", help="the wiring manual: a drawing per sub-system in one bookmarked PDF (<out>/wiring-manual.pdf)")
+    d.add_argument("--manual", action="store_true", help="the wiring manual: a drawing per sub-system in one bookmarked PDF (<out>/subsystem-wiring-diagrams.pdf)")
     d.add_argument("--edition", choices=["review"], help="with --manual: the review edition (<out>/wiring-manual-review.pdf): cover, how to read, zones, "
                    "the sub-system chapters, what is to be assigned and the open findings around the same sheets")
     d.add_argument("--sheet", choices=["A3", "A4"], default="A3", help="with --scope: sheet size (landscape)")

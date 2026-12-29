@@ -1,4 +1,4 @@
-"""The overview PDF against the wire list: `overview.pdf` has one page per selection (power distribution, CAN network, all wires). Each page is read like any
+"""The overview PDF against the wire list: `whole-project-overview.pdf` has one page per selection (power distribution, CAN network, all wires). Each page is read like any
 drawing (parse), and the set of wires it shows must be exactly the set the wire list puts on that page: label, both ends (part, connector, pin), gauge and
 colour of every conductor; dots join, crossings do not; the legibility rules apply. Imports nothing of schemagen.drawing."""
 from __future__ import annotations

@@ -46,7 +46,7 @@ test("A: the tour is the five steps of the first-open line; cards close between 
   expect(hit(p, s), "popover over the summary").toBe(false);
   await shot(page, "tour-sim-result");
   await pop(page).getByRole("button", { name: "Next" }).click();
-  await expect(title(page)).toHaveText("Export the wiring manual");
+  await expect(title(page)).toHaveText("Export the wiring diagrams");
   await expect(count(page)).toHaveText("5 of 5");
   await pop(page).getByRole("button", { name: "Done" }).click();
   await expect(pop(page)).toHaveCount(0);
@@ -115,17 +115,17 @@ test("C: a wire row selects and zooms; its label opens the card, nothing else do
 test("D: toasts sit bottom right above the drawer, never over the top bar or menus; they expire; at most 3; a project clears them", async ({ page }) => {
   await open(page);
   await page.getByRole("button", { name: "Export" }).click();
-  await page.getByRole("menuitem", { name: /Fault sweep/ }).click();
+  await page.getByRole("menuitem", { name: /Sub-system wiring diagrams/ }).click();
   const t = page.locator(".toast.ok");
   await expect(t).toBeVisible();
   const b = (await t.boundingBox())!, top = (await page.locator(".topbar").boundingBox())!, drawer = (await page.locator(".wires").boundingBox())!, v = page.viewportSize()!;
   expect(b.y).toBeGreaterThan(top.y + top.height); expect(b.y + b.height).toBeLessThanOrEqual(drawer.y); expect(b.x + b.width).toBeLessThanOrEqual(v.width);
   expect(b.x).toBeGreaterThan(v.width / 2);
-  await expect(t).toContainText("Fault sweep: 2 files saved.");
+  await expect(t).toContainText("Sub-system wiring diagrams: 1 file saved.");
   await page.getByRole("button", { name: "Export" }).click();         // the menu is not covered
-  await page.getByRole("menuitem", { name: /Wiring checklist/ }).click();
+  await page.getByRole("menuitem", { name: /Whole-project overview/ }).click();
   await expect(page.locator(".toast.ok")).toHaveCount(2);
-  for (let i = 0; i < 3; i++) { await page.getByRole("button", { name: "Export" }).click(); await page.getByRole("menuitem", { name: /Wire sheet/ }).click(); }
+  for (let i = 0; i < 3; i++) { await page.getByRole("button", { name: "Export" }).click(); await page.getByRole("menuitem", { name: /Review edition/ }).click(); }
   expect(await page.locator(".toast").count()).toBeLessThanOrEqual(3);
   await shot(page, "toasts-light");
   await theme(page, "dark"); await page.waitForTimeout(300); await shot(page, "toasts-dark");
@@ -133,7 +133,7 @@ test("D: toasts sit bottom right above the drawer, never over the top bar or men
   await expect(page.locator(".toast.ok")).not.toHaveCount(0);        // with an action: still there at 6 s
   await expect(page.locator(".toast.ok")).toHaveCount(0, { timeout: 5000 });   // gone by 8 s
   await page.getByRole("button", { name: "Export" }).click();
-  await page.getByRole("menuitem", { name: /Fault sweep/ }).click();
+  await page.getByRole("menuitem", { name: /Sub-system wiring diagrams/ }).click();
   await expect(page.locator(".toast")).not.toHaveCount(0);
   await page.getByRole("button", { name: "Back to the start screen" }).click();
   await expect(page.locator(".toast")).toHaveCount(0);
@@ -247,11 +247,10 @@ test("F: + Source lands near its bus, clear of cards and labels, with its edge d
 });
 
 // ---- G: export menu ----
-test("G: the Export menu has one way to get the drawings: no set of component diagrams, no overview of its own (D140)", async ({ page }) => {
+test("G: the Export menu has the sub-system diagrams, the overview and the review edition, nothing else (D143)", async ({ page }) => {
   await open(page);
   await page.getByRole("button", { name: "Export" }).click();
-  await expect(page.getByRole("menuitem")).toHaveCount(5);
-  await expect(page.getByRole("menuitem", { name: /Component diagrams|^Overview/ })).toHaveCount(0);
+  await expect(page.getByRole("menuitem")).toHaveCount(3);
   await shot(page, "export-menu");
 });
 

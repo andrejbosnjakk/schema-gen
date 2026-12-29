@@ -48,7 +48,7 @@ def test_overview_draws_every_conductor_once(name, tmp_path):
     assert sorted(ids) == sorted(c.id for c in st.m.conductors) and len(set(ids)) == len(ids)   # every conductor exactly once
     assert validate(g) == []                                                                       # the custom sheet size is a valid size
     assert to_json(draw(st)) == to_json(g)                                                         # deterministic
-    assert export(g, tmp_path / "overview.pdf")[0].stat().st_size > 1000
+    assert export(g, tmp_path / "whole-project-overview.pdf")[0].stat().st_size > 1000
 
 
 @pytest.mark.parametrize("name,most", [("demo", 0), ("fixture", 1)])

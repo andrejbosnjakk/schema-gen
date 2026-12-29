@@ -42,8 +42,8 @@ class Aside:
         while self.proc.poll() is None: time.sleep(0.05)      # not wait(): a cancelled export has to get out of here
         try:
             r = json.loads((self.folder / RESULT).read_text(encoding="utf-8"))
-            if self.proc.returncode or r["sha"] != sha(self.folder / "overview.pdf"): return None
-            shutil.move(str(self.folder / "overview.pdf"), str(to))
+            if self.proc.returncode or r["sha"] != sha(self.folder / "whole-project-overview.pdf"): return None
+            shutil.move(str(self.folder / "whole-project-overview.pdf"), str(to))
         except (OSError, ValueError, KeyError): return None
         st._overview_check = (r["sha"], r["findings"])
         return list(r["lost"])
@@ -77,9 +77,9 @@ def main(argv: list[str]) -> int:
     st = State(root)
     if json.loads(json.dumps(st.stamp)) != stamp: return 3
     g = draw(st, meta(st.cfg))
-    export(g, folder / "overview.pdf")
+    export(g, folder / "whole-project-overview.pdf")
     r = check_drawings(st.cfg.root, folder)
-    (folder / RESULT).write_text(json.dumps(dict(sha=sha(folder / "overview.pdf"), lost=lost(g), findings=r["findings"])), encoding="utf-8")
+    (folder / RESULT).write_text(json.dumps(dict(sha=sha(folder / "whole-project-overview.pdf"), lost=lost(g), findings=r["findings"])), encoding="utf-8")
     return 0
 
 

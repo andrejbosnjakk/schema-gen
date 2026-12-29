@@ -26,8 +26,8 @@ const STEPS: Step[] = [
     { targets: ["[data-tour=simulate]"], on: ["simulate-done"], delay: 350, text: "Press Simulate to switch the power on.", enter: () => { tourDo("clear"); fit(); } },
     { targets: ["[data-tour=sim-summary]"], on: [], read: true, enter: () => tourDo("sim-collapse"), title: "What the simulation shows",
       text: "Red marks a real fault: here a wire too thin and a breaker too big. Grey parts have no power: nothing feeds the cabin bus, so its loads stay off. Press Next." }] },
-  { id: "export", title: "Export the wiring manual", phases: [{ targets: ["[data-tour=export]"], on: [], read: true,
-    text: "Export, then Wiring manual, writes the drawings as one PDF by sub-system. Import your own wire sheet to do the same with your wiring. Replay this tour from the Help menu." }] },
+  { id: "export", title: "Export the wiring diagrams", phases: [{ targets: ["[data-tour=export]"], on: [], read: true,
+    text: "Export, then Sub-system wiring diagrams, writes one PDF with a chapter per sub-system. Whole-project overview is a PDF of its own. Import your own wire sheet to do the same with your wiring. Replay this tour from the Help menu." }] },
 ];
 
 interface Run { d: Driver; steps: Step[]; i: number; p: number; timer: number; gen: number }

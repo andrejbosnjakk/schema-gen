@@ -95,7 +95,7 @@ function ComponentView(p: Props) {
   const [ch] = useCard<Chapter>(`/api/chapter/${encodeURIComponent(target.id)}`);   // the manual's chapter that draws it (none: no link)
   const rows = c ? c.connectors.flatMap((k) => k.pins.map((x) => x.wire_label)) : [];
   return <Shell title={c ? c.name || c.id : titleSkel} footer={c && <><SheetRows labels={rows} /><span className="spacer" />
-    {ch && <button className="btn" onClick={() => onDiagram(ch.scope, ch.sheet)} title={`${ch.title}, sheet ${ch.sheet} of ${ch.sheets}`}>Open its chapter in the manual (sheet {ch.sheet})</button>}
+    {ch && <button className="btn" onClick={() => onDiagram(ch.scope, ch.sheet)} title={`${ch.title}, sheet ${ch.sheet} of ${ch.sheets}`}>Open its sub-system diagram (sheet {ch.sheet})</button>}
     {d && <button className="btn" onClick={() => onDiagram(`component:${target.id}`)} title="This component and everything wired to it">Wiring diagram</button>}</>}>
     {err ? <Failed err={err} retry={reload} /> : !c ? <div className="card-skel" aria-busy="true"><SkeletonRows n={3} /><SkeletonRows n={5} /></div> : <>
       <p className="card-kind"><span className="kind-chip"><KindIcon kind={c.kind} size={14} />{c.kind}</span>

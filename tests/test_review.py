@@ -127,5 +127,5 @@ def test_manual_of_an_imported_sheet(empty, tmp_path):  # noqa: F811
     scopes = manual_scopes(st)
     assert "subsystem:Power generation / storage" in scopes and "subsystem:unassigned" not in scopes
     r = run_export(empty, wait=600, kind="manual")
-    assert r.status_code == 200 and "wiring-manual.pdf" in r.json()["files"], r.text
+    assert r.status_code == 200 and "subsystem-wiring-diagrams.pdf" in r.json()["files"], r.text
     assert "Checked: the drawings match your sheet." in (st.cfg.out / "drawing-check.txt").read_text(encoding="utf-8")   # also a title with a slash

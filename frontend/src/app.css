@@ -188,3 +188,17 @@ body { overflow: hidden; }
 .skel-card { width: 160px; height: 44px; border-radius: var(--radius); }
 
 .node-card .dot { position: absolute; top: -3px; right: -3px; box-shadow: 0 0 0 2px var(--canvas); }
+
+/* find a part, in the top bar */
+.find { position: relative; flex: 0 1 280px; min-width: 120px; display: flex; align-items: center; gap: 6px; height: var(--control-h); margin: 0 var(--s2) 0 auto; padding: 0 10px; color: var(--text-2);
+        border: var(--border-w) solid var(--border-strong); border-radius: var(--radius); background: var(--surface); }
+.find:focus-within { border-color: var(--accent); box-shadow: 0 0 0 2px var(--focus); }
+.find input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--text); font: inherit; }
+.find input::placeholder { color: var(--text-2); }
+.find-list { position: absolute; top: calc(100% + 4px); left: 0; z-index: var(--z-menu); width: max(100%, 360px); padding: 4px; background: var(--surface); border: var(--border-w) solid var(--border);
+             border-radius: var(--radius); box-shadow: var(--shadow-pop); }
+.find-row { display: flex; align-items: center; gap: var(--s1); min-height: var(--control-h); padding: 0 var(--s1); color: var(--text); border-radius: var(--radius-sm); cursor: pointer; }
+.find-row[aria-selected=true] { background: var(--accent-soft); }
+.find-row span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.find-row small { margin-left: auto; flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); font-size: var(--fs-xs); }
+.find-list p { margin: 0; padding: 6px var(--s1); color: var(--text-2); font-size: var(--fs-sm); }
