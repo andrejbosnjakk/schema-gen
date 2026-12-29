@@ -1,6 +1,7 @@
 // The main screen against the in-memory mock server (src/mock). Built with `vite build --mode mock`.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { showIssues, showWires } from "./panels";
 
 const csv = (n: number) => "label,name,from,to,gauge,voltage,current\n" + Array.from({ length: n }, (_, i) =>
   `W${i + 1},Wire ${i + 1},A${i} 1,B${i} 1,20 AWG,14 V,1`).join("\n");
@@ -18,13 +19,23 @@ test("start screen: logo, example, drop zone, recent", async ({ page }) => {
   expect(await noSideScroll(page, "html")).toBe(true);
 });
 
-test("open the example: diagram, issues and wires appear together", async ({ page }) => {
+test("open the example: the diagram has the screen; the wires and the issues are a click away (D143)", async ({ page }) => {
   await page.goto("/?mock=1");
   await page.getByRole("button", { name: "Open the example project" }).click();
   await expect(page.locator("[data-tour=diagram] .node-card").first()).toBeVisible();
+  await expect(page.locator(".issues-chip")).toContainText(/Issues\s*\d+/);
+  await expect(page.locator(".issue")).toHaveCount(0);
+  await expect(page.locator("[role=row][data-id]")).toHaveCount(0);
+  const map = (await page.locator(".canvas").boundingBox())!, v = page.viewportSize()!;
+  expect(map.width * map.height).toBeGreaterThan(0.85 * v.width * v.height);
+  await showIssues(page);
   await expect(page.getByRole("complementary", { name: /Issues/ })).toBeVisible();
   await expect(page.locator(".issue").first()).toBeVisible();
+  await showWires(page);
   await expect(page.locator("[role=row][data-id]").first()).toBeVisible();
+  expect((await page.locator(".canvas").boundingBox())!.width).toBe(map.width);      // a pop-up: the map keeps its width
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".issue")).toHaveCount(0);
   await expect(page.locator(".topbar").getByText("Kestrel E2")).toBeVisible();
   for (const b of ["Import", "Export", "Simulate"]) await expect(page.locator(".topbar").getByRole("button", { name: b })).toBeVisible();
 });
@@ -35,6 +46,7 @@ test("import a CSV through the file chooser; import problems go to Issues", asyn
   await page.getByRole("button", { name: /Import your wire sheet/ }).click();
   (await chooser).setFiles(sheet(60));
   await expect(page.locator("[data-tour=diagram] .node-card").first()).toBeVisible();
+  await showIssues(page);
   await expect(page.locator(".issue", { hasText: "pin cell could not be read" })).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
@@ -45,7 +57,10 @@ test("import of 500 wires: diagram and issues within 3 s", async ({ page }) => {
   await page.locator("input[type=file]").setInputFiles(sheet(500));
   await page.getByRole("button", { name: "Open as a new project" }).click();   // a project is open: the app asks
   const t0 = Date.now();
-  await expect(page.locator(".issue", { hasText: "pin cell could not be read" })).toBeVisible({ timeout: 3000 });
+  await expect(async () => {      // the button of the old project may still be there for a moment
+    if (await page.locator(".issue").count() === 0) await page.locator(".issues-chip").click({ timeout: 300 });
+    await expect(page.locator(".issue", { hasText: "pin cell could not be read" })).toBeVisible({ timeout: 200 });
+  }).toPass({ timeout: 3000 });
   await expect(page.locator(".node-card").first()).toBeVisible();
   expect(Date.now() - t0).toBeLessThan(3000);
 });
@@ -62,7 +77,9 @@ test("a sheet dragged over the window shows the overlay", async ({ page }) => {
 
 test("no horizontal scroll at 1366 px: document, wires drawer, issues", async ({ page }) => {
   await page.goto("/?mock=1&open=1");
+  await showWires(page);
   await expect(page.locator("[role=row][data-id]").first()).toBeVisible();
+  await showIssues(page);
   for (const sel of ["html", ".tbody", ".issues-body", ".topbar"]) expect(await noSideScroll(page, sel), sel).toBe(true);
   expect(await page.locator(".tr.th > [role=columnheader]").count()).toBeLessThanOrEqual(7);
 });
@@ -71,6 +88,7 @@ test("an issue click zooms to the object and pulses it", async ({ page }) => {
   await page.goto("/?mock=1&open=1");
   await expect(page.locator(".node-card").first()).toBeVisible();
   const before = await page.locator(".react-flow__viewport").getAttribute("style");
+  await showIssues(page);
   await page.locator(".issue").first().click();
   await expect(page.locator(".node-card.anim-pulse").first()).toBeVisible();
   await expect.poll(() => page.locator(".react-flow__viewport").getAttribute("style")).not.toBe(before);
@@ -78,6 +96,7 @@ test("an issue click zooms to the object and pulses it", async ({ page }) => {
 
 test("a wire row click highlights the edge and its two cards", async ({ page }) => {
   await page.goto("/?mock=1&open=1");
+  await showWires(page);
   await page.locator("[role=row][data-id]").nth(3).click();
   await expect(page.locator(".node-card.hl")).toHaveCount(2);
   await expect(page.locator(".bundle.hl")).toHaveCount(1);
@@ -111,6 +130,7 @@ test("a failed open shows a plain message with Retry, never a raw status", async
 
 test("the wire filter narrows the list", async ({ page }) => {
   await page.goto("/?mock=1&open=1");
+  await showWires(page);
   const rows = page.locator("[role=row][data-id]");
   await expect(rows.first()).toBeVisible();
   expect(await rows.count()).toBeGreaterThan(1);
@@ -200,6 +220,7 @@ test("dark theme: every edge and table dot has contrast of at least 3:1 with its
 test("the Wires drawer starts compact, resizes by its handle, and remembers the height", async ({ page }) => {
   await page.goto("/?mock=1&open=1");
   const wires = page.locator(".wires");
+  await showWires(page);
   await expect(page.locator("[role=row][data-id]").first()).toBeVisible();
   const h0 = (await wires.boundingBox())!.height;
   expect(h0).toBeLessThanOrEqual(768 * 0.28);
@@ -209,6 +230,7 @@ test("the Wires drawer starts compact, resizes by its handle, and remembers the 
   const h1 = (await wires.boundingBox())!.height;
   expect(h1).toBeGreaterThan(h0 + 80);
   await page.reload();
+  await showWires(page);
   await expect(page.locator("[role=row][data-id]").first()).toBeVisible();
   expect(Math.abs((await wires.boundingBox())!.height - h1)).toBeLessThan(2);
   await grip.focus(); await page.keyboard.press("ArrowDown");
@@ -219,6 +241,7 @@ test("the Wires drawer starts compact, resizes by its handle, and remembers the 
 test("a drawer height that cannot be stored still works (no localStorage)", async ({ page }) => {
   await page.addInitScript(() => { Object.defineProperty(window, "localStorage", { get() { throw new Error("blocked"); } }); });
   await page.goto("/?mock=1&open=1");
+  await showWires(page);
   await expect(page.locator("[role=row][data-id]").first()).toBeVisible();
   expect((await page.locator(".wires").boundingBox())!.height).toBeLessThanOrEqual(768 * 0.28);
 });

@@ -1,6 +1,7 @@
 // Round 1.3e, a simpler app, against the in-memory mock: colour by sub-system or zone, the Simulate pre-flight, read-only cards,
 // the Export menu, the first-open line.
 import { expect, test, type Page } from "@playwright/test";
+import { showIssues } from "./panels";
 
 const node = (p: Page, id: string) => p.locator(`.node-card[data-tour-node="${id}"]`);
 const open = async (p: Page, q = "") => { await p.goto(`/?mock=1&open=1${q}`); await expect(p.locator(".node-card").first()).toBeVisible(); await p.waitForTimeout(500); };
@@ -132,6 +133,7 @@ test("D: a component card opens its chapter of the manual at its sheet", async (
 test("D: an issue that names only wires zooms to them", async ({ page }) => {
   await open(page);
   const before = await page.locator(".react-flow__viewport").getAttribute("style");
+  await showIssues(page);
   await page.locator(".issue", { hasText: "Signal wires whose direction" }).click();
   await expect(page.locator(".node-card.anim-pulse").first()).toBeVisible();
   await expect.poll(() => page.locator(".react-flow__viewport").getAttribute("style")).not.toBe(before);

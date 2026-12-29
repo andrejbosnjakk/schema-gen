@@ -7,6 +7,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { PYTHON, ROOT, serverEnv } from "./server";
+import { showIssues, showWires } from "./panels";
 
 test.describe.configure({ mode: "serial" });
 
@@ -26,7 +27,9 @@ test("open the example: diagram, issues and wires; readable at fit-to-screen", a
   await page.goto("/");
   await page.getByRole("button", { name: "Open the example project" }).click();
   await expect(page.locator("[data-tour=diagram] .node-card").first()).toBeVisible({ timeout: 20_000 });
+  await showIssues(page);
   await expect(page.locator(".issue").first()).toBeVisible();
+  await showWires(page);
   await expect(page.locator("[role=row][data-id]").first()).toBeVisible();
   await page.waitForTimeout(600);  // fitView settles
   const z = await zoomOf(page);
@@ -44,8 +47,10 @@ test("open the example: diagram, issues and wires; readable at fit-to-screen", a
 test("a reload opens the project again; wire row click and issue click work on real data", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator(".node-card").first()).toBeVisible({ timeout: 20_000 });
+  await showWires(page);
   await page.locator("[role=row][data-id]").nth(2).click();
   await expect(page.locator(".node-card.hl")).toHaveCount(2);
+  await showIssues(page);
   await page.locator(".issue:not([disabled])").first().click();
   await expect(page.locator(".node-card.anim-pulse").first()).toBeVisible();
 });
@@ -73,7 +78,9 @@ test.describe("import", () => {
     await page.getByRole("button", { name: "Open as a new project" }).click();   // a project is open: the app asks
     await expect(page.locator(".importbar")).toHaveCount(0, { timeout: 30_000 });
     await expect(page.locator(".node-card").first()).toBeVisible();
+    await showIssues(page);
     await expect(page.locator(".issue").first()).toBeVisible();
+    await showWires(page);
     await expect(page.locator("[role=row][data-id]").first()).toBeVisible();
     for (const sel of ["html", ".tbody", ".issues-body"]) expect(await noSideScroll(page, sel), sel).toBe(true);
     await expect(page.locator(".toast.err")).toHaveCount(0);
@@ -86,6 +93,7 @@ test.describe("import", () => {
     await page.getByRole("button", { name: "Open as a new project" }).click();   // a project is open: the app asks
     await expect(page.locator(".importbar")).toHaveCount(0, { timeout: 30_000 });
     await expect(page.locator(".node-card").first()).toBeVisible();
+    await showWires(page);
     await expect(page.locator("[role=row][data-id]").first()).toBeVisible();
     await expect(page.locator(".toast.err")).toHaveCount(0);
   });

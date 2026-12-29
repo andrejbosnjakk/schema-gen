@@ -1,6 +1,7 @@
 // Steps 4 to 6 (popup cards, the simulation overlay, + Source) as one set of flows, run against the mock server and the real one.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { showWires } from "./panels";
 
 const serious = (r: { violations: { impact?: string | null }[] }) => r.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
 const node = (p: Page, id: string) => p.locator(`.node-card[data-tour-node="${id}"]`);
@@ -65,6 +66,7 @@ export function cardTests(open: (p: Page) => Promise<void>, kind: string) {
   });
 
   test(`${kind}: a wire row opens the wire card, read-only, with its row in the wire sheet`, async ({ page }) => {
+    await showWires(page);
     const row = page.locator("[role=row][data-id]").nth(2);
     const id = await row.getAttribute("data-id");
     await row.locator(".link").click();   // the label opens the card (the row itself only selects)
@@ -177,6 +179,7 @@ export function cardTests(open: (p: Page) => Promise<void>, kind: string) {
       expect(serious(await new AxeBuilder({ page }).analyze()), `card ${t}`).toEqual([]);
     }
     await page.keyboard.press("Escape");
+    await showWires(page);
     await page.locator("[role=row][data-id]").first().locator(".link").click();
     await expect(page.getByRole("dialog").locator(".meta")).toContainText("Gauge");
     await page.waitForTimeout(400);

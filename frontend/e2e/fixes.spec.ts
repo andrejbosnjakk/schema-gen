@@ -3,6 +3,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import fs from "node:fs";
 import path from "node:path";
+import { showIssues, showWires } from "./panels";
 
 const shot = async (p: Page, name: string) => { const d = process.env.SHOTS; if (d) { fs.mkdirSync(d, { recursive: true }); await p.screenshot({ path: path.join(d, `${name}.png`) }); } };
 const node = (p: Page, id: string) => p.locator(`.node-card[data-tour-node="${id}"]`);
@@ -56,14 +57,20 @@ test("A: the tour is the five steps of the first-open line; cards close between 
 test("B: Esc, a click on empty canvas and the same issue again clear the selection; opening a project clears it", async ({ page }) => {
   await open(page);
   const dimmed = () => page.locator(".bundle.dim, .bundle.hl, .node-card.hl").count();
+  await showIssues(page);
   const issue = page.locator(".issue:not([disabled])").first();
   await issue.click();
   await expect(issue).toHaveClass(/sel/);
+  await showWires(page);
   await page.locator("[role=row][data-id]").nth(3).click();
   await expect(page.locator(".node-card.hl")).toHaveCount(2);
   expect(await page.locator(".bundle.dim").count()).toBeGreaterThan(0);
+  await page.keyboard.press("Escape");                       // first the pop-up with the issues, then the selection
+  await expect(issue).toHaveCount(0);
+  await expect(page.locator(".node-card.hl")).toHaveCount(2);
   await page.keyboard.press("Escape");
   await expect.poll(dimmed).toBe(0);
+  await showIssues(page);
   await page.locator("[role=row][data-id]").nth(3).click();
   await expect(page.locator(".node-card.hl")).toHaveCount(2);
   const blank = await page.evaluate(() => {
@@ -89,6 +96,7 @@ test("B: Esc, a click on empty canvas and the same issue again clear the selecti
 
 test("B: Esc with a menu or a dialog open closes that, not the selection", async ({ page }) => {
   await open(page);
+  await showWires(page);
   await page.locator("[role=row][data-id]").nth(3).click();
   await page.getByRole("button", { name: "Export" }).click();
   await page.keyboard.press("Escape");
@@ -98,6 +106,7 @@ test("B: Esc with a menu or a dialog open closes that, not the selection", async
 
 test("C: a wire row selects and zooms; its label opens the card, nothing else does", async ({ page }) => {
   await open(page);
+  await showWires(page);
   const row = page.locator("[role=row][data-id]").nth(4), before = await page.locator(".react-flow__viewport").getAttribute("style");
   await row.click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -189,6 +198,7 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) for (const t of ["light", "dar
     await expect(page.getByRole("dialog").locator(".pin").first()).toBeVisible();
     await shot(page, `card-device-${w}-${t}`);
     await page.keyboard.press("Escape");
+    await showWires(page);
     await page.getByLabel("Filter wires").fill("W045");
     await page.locator("[role=row][data-id=W045]").locator(".link").click();   // a wire: facts first
     const wd = page.getByRole("dialog");

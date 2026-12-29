@@ -27,8 +27,8 @@ export function App() {
   const [theme, setTheme] = useState<Theme>("light");
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [job, setJob] = useState<{ what: string; s: ExportStatus } | null>(null);   // the export running in the background
-  const [issuesOpen, setIssuesOpen] = useState(true);
-  const [wiresOpen, setWiresOpen] = useState(true);
+  const [issuesOpen, setIssuesOpen] = useState(false);
+  const [wiresOpen, setWiresOpen] = useState(false);
   const [selWire, setSelWire] = useState<string | null>(null), [selIssue, setSelIssue] = useState<number | null>(null);
   const [reveal, setReveal] = useState<{ id: string; n: number } | null>(null);   // the Wires drawer scrolls to this wire
   const [focus, setFocus] = useState<Focus | null>(null);
@@ -60,7 +60,7 @@ export function App() {
   const show = (w: Workspace) => {
     setFirstLine(!w.view.hint);
     if (!w.view.hint) post("/api/view", { hint: true }).catch(() => { /* shown again next time */ });
-    setWs(w); clearSel(); setToasts([]); setIssuesOpen(true); setWiresOpen(true); setSim(null); setCard(null); setDiagram(null); setPick(false); setSrcAt(null); setNeed(null); setAsked(null); setChanges(null); simOpt.current = {}; };
+    setWs(w); clearSel(); setToasts([]); setIssuesOpen(false); setWiresOpen(false); setSim(null); setCard(null); setDiagram(null); setPick(false); setSrcAt(null); setNeed(null); setAsked(null); setChanges(null); simOpt.current = {}; };
   /** An edit came back as a Workspace: swap it in without touching the view, and the simulation no longer matches it. */
   const edited = useCallback((w: Workspace) => { setWs(w); setSim((s) => s && { ...s, stale: true }); }, []);
 
@@ -241,11 +241,12 @@ export function App() {
     if (busyKey) return;
     const key = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented || document.querySelector("[role=menu], .scrim") || (e.target as HTMLElement).closest?.("input, textarea, select")) return;
+      if (issuesOpen) { setIssuesOpen(false); return; }
       clearSel();
     };
     document.addEventListener("keydown", key);
     return () => document.removeEventListener("keydown", key);
-  }, [busyKey]);  // eslint-disable-line react-hooks/exhaustive-deps
+  }, [busyKey, issuesOpen]);  // eslint-disable-line react-hooks/exhaustive-deps
   // what the tour asks for (docs/tour.md): these send no action events, so the tour does not advance by itself
   useEffect(() => {
     const h = (e: Event) => {
@@ -304,10 +305,10 @@ export function App() {
       </div>
     </header>
     <div className="body">
-      {issuesOpen && <Issues issues={ws?.issues ?? null} loading={busy} sel={selIssue} onPick={pickIssue} onClose={() => setIssuesOpen(false)} />}
       <main className="canvas" aria-busy={busy}>
-        {!issuesOpen && counts && <button className="issues-chip" onClick={() => setIssuesOpen(true)} data-tour="issues" title="Show what is wrong in your wire sheet">
+        {counts && <button className="issues-chip" onClick={() => setIssuesOpen((o) => !o)} aria-expanded={issuesOpen} data-tour="issues" title="Show what is wrong in your wire sheet">
           {counts.error > 0 && <span className="dot error" aria-hidden="true" />}Issues <span className="count">{counts.all}</span></button>}
+        {issuesOpen && ws && !busy && <Issues issues={ws.issues} loading={false} sel={selIssue} onPick={pickIssue} onClose={() => setIssuesOpen(false)} />}
         {ws && !busy ? <Diagram colourBy={ws.view.colour} mark={mark?.ids ?? null} ws={ws} focus={focus} selWire={selWire} picked={picked} onPick={togglePicked} onCard={openCard} onWire={(id) => { if (!pick) openWire(id); }} onLink={(a, b) => { if (!pick) { setCard({ type: "link", id: a, to: b }); act("card-open"); } }} onClear={clearSel} overlay={sim} picking={pick} /> : <DiagramSkeleton />}
         {ws && !busy && <div className="canvas-tools">
           <div className="seg" role="group" aria-label="Colour the map by" data-tour="colour-by"><span className="seg-label">Colour</span>
@@ -320,7 +321,7 @@ export function App() {
             return picked.length === 1 ? `${nm}: all wires · shift-click a highlighted component to narrow; keep going along the chain` : `${nm} to ${picked.length - 1} ${picked.length === 2 ? "component" : "components"}`; })()}</span>
           <button className="btn btn-primary btn-sm" onClick={() => openDiagram(picked.length === 1 ? `component:${picked[0]}` : `selection:${picked.join(",")}`)}>Wiring diagram</button>
           <button className="btn btn-sm" onClick={() => setPicked([])} title="Clear the selection">Clear</button></div>}
-        {firstLine && ws && !busy && !pick && !picked.length && <div className="first-line anim-pop" role="note" aria-label="How to start" style={issuesOpen ? undefined : { "--first-left": "136px" } as React.CSSProperties}>
+        {firstLine && ws && !busy && !pick && !picked.length && <div className="first-line anim-pop" role="note" aria-label="How to start">
           <span>Colour by sub-system or zone · Click a part for its details · Shift-click to follow a circuit · Simulate to check power · Export the wiring diagrams</span>
           <button className="btn btn-ghost btn-icon btn-sm" onClick={() => setFirstLine(false)} aria-label="Dismiss" title="Dismiss"><Glyph name="x" size={14} /></button></div>}
         {pick && <div className="pick-hint anim-pop" role="status"><Glyph name="plus" size={14} />Click a bus or component to attach the source<span className="kbd">Esc</span></div>}

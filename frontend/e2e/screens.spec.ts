@@ -7,6 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { PYTHON, ROOT, serverEnv, startServer } from "./server";
+import { showIssues } from "./panels";
 
 const OUT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../docs/screens");
 const SIZES = [[1366, 768], [1920, 1080]];
@@ -56,6 +57,7 @@ for (const [w, h] of SIZES) for (const theme of ["light", "dark"]) {
       await page.waitForTimeout(500);
       await shot("2-import");
       await expect(page.locator(".importbar")).toHaveCount(0, { timeout: 30_000 });
+      await showIssues(page);
       await expect(page.locator(".issue").first()).toBeVisible();
       await page.waitForTimeout(1200);
       await shot("2-import", "-done");

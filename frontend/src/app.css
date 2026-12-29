@@ -93,7 +93,9 @@ body { overflow: hidden; }
 .canvas { position: relative; flex: 1; min-width: 0; background: var(--canvas); }
 
 /* issues */
-.issues { width: 300px; flex: none; display: flex; flex-direction: column; min-height: 0; background: var(--bg); border-right: var(--border-w) solid var(--border); z-index: var(--z-panel); }
+/* a pop-up under its button: the map keeps its size */
+.issues { position: absolute; top: calc(var(--s2) + var(--control-h) + var(--s1)); left: var(--s2); width: 340px; max-width: calc(100% - 2 * var(--s2)); max-height: calc(100% - 2 * var(--s2) - var(--control-h) - var(--s1));
+          display: flex; flex-direction: column; background: var(--bg); border: var(--border-w) solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-pop); z-index: var(--z-drawer); }
 .panel-head { display: flex; align-items: center; justify-content: space-between; height: 44px; padding: 0 var(--s1) 0 var(--s2); flex: none; }
 .panel-head h2 { font-size: var(--fs); font-weight: var(--fw-bold); }
 .issues-body { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 0 var(--s1) var(--s2); }
@@ -175,7 +177,7 @@ body { overflow: hidden; }
 .bundle-hit { fill: none; stroke: transparent; stroke-width: 14; pointer-events: stroke; }
 .elabel { position: absolute; padding: 0 6px; height: 20px; line-height: 18px; font-size: var(--fs-xs); font-weight: var(--fw-med); color: var(--text-2); white-space: nowrap;
           background: var(--surface); border: var(--border-w) solid var(--border); border-radius: var(--radius-sm); pointer-events: none; font-variant-numeric: tabular-nums; }
-.elabel.dim { opacity: 0.25; }
+.elabel.dim { visibility: hidden; }   /* beside a selection: faded it could not be read */
 .elabel.pinned { z-index: 5; color: var(--text); border-color: var(--border-strong); }
 .flow[data-far] .elabel:not(.pinned) { display: none; }
 .legend { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px 12px; margin: 0; padding: 0; list-style: none; color: var(--text-2); font-size: var(--fs-xs); }

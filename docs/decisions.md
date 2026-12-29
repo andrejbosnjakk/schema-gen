@@ -1110,5 +1110,6 @@ may show again next launch. Replay from the help menu works at any time and reco
 - D142 was another main screen: two search fields, a block per sub-system, an answer page per part. It was on `main` for a day (6cb3a36). The owner used it on his own project and
   found it more cluttered than the map, so it was taken back. What he uses is the list of parts and Shift-click. Its search for routes, terminal by terminal, is in the history.
 - Kept from it: finding a part. One field in the top bar goes to the part on the map; with Shift it also adds it to the selection. It opens nothing.
+- The map has the screen: the wire list is closed when a project opens, and the issues are a pop-up under their button, which always shows how many there are. Neither opens by itself.
 - The Export menu has `Sub-system wiring diagrams` (`subsystem-wiring-diagrams.pdf`, was `wiring-manual.pdf`), `Whole-project overview` (`whole-project-overview.pdf`, was `overview.pdf`,
   no longer written with the first) and the review edition. Wire sheet, Wiring checklist and Fault sweep left the menu, nobody used them; the server still makes them.

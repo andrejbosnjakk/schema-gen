@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { startServer } from "./server";
+import { showWires } from "./panels";
 
 const OUT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../docs/screens");
 let port = 8850;
@@ -25,6 +26,7 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) for (const theme of ["light", 
       await page.waitForTimeout(500);
       await shot("4-card", "-component");
       await page.keyboard.press("Escape");
+      await showWires(page);
       await page.getByLabel("Filter wires").fill("W045");
       await page.locator("[role=row][data-id=W045]").locator(".link").click();
       await expect(page.getByRole("dialog").locator(".meta")).toContainText("Gauge");

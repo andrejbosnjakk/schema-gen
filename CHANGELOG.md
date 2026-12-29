@@ -9,6 +9,7 @@ A manual you can follow (D140):
 - The wires of a drawing are listed under it, so sheets are no longer half empty; the zone pages share one page (D141).
 - The Export menu has three entries: the sub-system wiring diagrams, the overview of the whole project (a PDF of its own now) and the review edition. Wire sheet, wiring checklist and
   fault sweep are gone from it (D143).
+- The map has the screen: the wire list starts closed, and the issues open as a pop-up from their button (D143).
 - Find a part: a search field in the top bar goes to the part on the map; Shift-Enter also selects it.
 - The check reads the new sheets and tables.
 
