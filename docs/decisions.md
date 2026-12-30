@@ -12,16 +12,16 @@ were written, so an early one may have been changed by a later one. Find the sub
 | Readable sheet, component list | D36 D123 D124 D131 D136 D137 |
 | Rules and checks | D9 D11 D12 D13 D32 D33 D35 D40 D97 D98 D99 |
 | Sub-systems, owners, zones, Wire IDs | D120 D121 D122 D125 D126 D128 D129 D130 |
-| Drawing engine | D106 D108 D109 D110 D111 D112 D114 D115 D116 D119 D132 D134 D138 D139 D140 D141 D143 D144 |
+| Drawing engine | D106 D108 D109 D110 D111 D112 D114 D115 D116 D119 D132 D134 D138 D139 D140 D141 D143 D144 D145 |
 | What a drawing or manual shows | D113 D117 D120 D125 D126 D127 D130 |
 | Contacts of switches and relays | D132 |
-| The verifier (`check-drawings`) | D110 D133 D135 D138 D139 D140 D141 |
+| The verifier (`check-drawings`) | D110 D133 D135 D138 D139 D140 D141 D145 |
 | Simulation | D14 D15 D16 D18 D19 D29 D44 D45 D48 D75 D84 D86 D96 |
-| App: screens and behaviour | D42 D49 D50 D51 D53 D55 to D58 D76 to D80 D82 D87 D88 D95 D105 D131 |
+| App: screens and behaviour | D42 D49 D50 D51 D53 D55 to D58 D76 to D80 D82 D87 D88 D95 D105 D131 D143 D147 |
 | App: server, errors, session | D22 D24 D46 D47 D100 D104 |
 | Look, tour, example project | D43a D60 to D68 D90 to D94 |
 | Checklists, assurance report | D30 D102 D118 |
-| Packaging, licences | D21 D23 D25 D70 to D74 D107 |
+| Packaging, licences | D21 D23 D25 D70 to D74 D107 D146 |
 | Synthetic projects, tests | D2 D3 D17 D79 D89 |
 
 Changed later, wholly or in part:
@@ -1124,3 +1124,23 @@ may show again next launch. Replay from the help menu works at any time and reco
 - The sub-system sheets do the same with the taps of a bus and the pins of a part (`overview.follow`). No box changes its size. Not the overview: at 500 wires more wires
   crossed with it, and on a real sheet two labels overlapped.
 - Crossings on a project of 500 wires: sub-system sheets of the manual 178 to 11, sub-system and selection drawings 252 to 47. Example aircraft: 35 to 4 and 41 to 20.
+
+## D145. A drawing of a few picked parts is one sheet, and it is checked like the others
+- Why: two breakers and a bus took two sheets with four wires on them, because the row of parts was a little wider than the paper.
+- `layout.paginate`, for a selection only, takes the first way that fits, with the wire table under it if there is one: as it is; with narrow flags; folded (`fold.py`): a row of
+  parts too long for the sheet goes on in a row below, its wires running back between the two, and groups with no wire between them stand side by side. Else sheets as before.
+- Two hundred small selections (two to six parts) of three fictional projects: those of up to three parts on more than one sheet from 64 to 7.
+- The verifier did not compare a selection of several parts with the wire list at all: it does now (`expect._between`), ends, gauge, colour and tables. More parts than the title
+  block has room for are listed in the first note, where the verifier reads them. A list too long for the notes is still not checked, and the check says so.
+- Found on the way: a wire missing from a drawing but listed in the table under it passed the check. It is `missing` now, except in the manual.
+
+## D146. The first import does not wait for the disk
+- Goal: at most 3 s (p95) from choosing a sheet of 500 wires to seeing it. Measured in a browser: 0.6 to 0.8 s, 1.8 s with the browser slowed down four times. The first import
+  after a start took up to 1.8 s on the server alone, loading the Excel reader and numpy.
+- While the start screen is up a thread reads the shipped example and drops it (`server.warm`). The installer's smoke test times five imports in the packaged app and fails over 3 s.
+
+## D147. The map: parts in front, lines behind
+- Why: lines ran behind the cards between their ends, all in colour, and the pointer on a part lit the whole circuit up to the battery and faded the rest.
+- `diagram/wires.ts` routes the lines through the channels between columns and the gaps between rows, never behind a card or a group's name, and lets lines share a track.
+- Lines are grey and thin. The pointer on a part colours its own lines, on a line (after 0.16 s) that line; nothing else changes. A selection still fades the rest.
+- Cards have a stronger edge and name; those with no sub-system are no longer dashed. A line's text shows for the line under the pointer and between picked parts.

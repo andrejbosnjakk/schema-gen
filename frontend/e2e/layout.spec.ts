@@ -90,3 +90,22 @@ test("the name of a group is shown whole, above its parts, also a long one; part
   for (const n of m.names) { expect(n.cut, n.text).toBe(false); expect(m.cards.filter((c) => hit(n, c, 3 * m.k)).length, n.text).toBe(0); }
   for (const [i, c] of m.cards.entries()) for (const o of m.cards.slice(i + 1)) expect(hit(c, o, 11 * m.k)).toBe(false);
 });
+
+test("no line runs behind a part or a group's name; the pointer on a part colours its own lines only (D147)", async ({ page }) => {
+  await ready(page);
+  const behind = await page.evaluate(() => {
+    const boxes = [...document.querySelectorAll(".node-card, .zone-name")].map((e) => { const r = document.createRange(); r.selectNodeContents(e); return e.matches(".zone-name") ? r.getBoundingClientRect() : e.getBoundingClientRect(); });
+    return [...document.querySelectorAll<SVGPathElement>(".bundle")].filter((q) => {
+      const L = q.getTotalLength(), m = q.getScreenCTM()!;
+      for (let d = 4; d < L - 4; d += 4) { const p = q.getPointAtLength(d), x = m.a * p.x + m.e, y = m.d * p.y + m.f; if (boxes.some((b) => x > b.left + 2 && x < b.right - 2 && y > b.top + 1 && y < b.bottom - 1)) return true; }
+      return false;
+    }).length;
+  });
+  expect(behind).toBe(0);
+  const card = page.locator(".node-card", { hasText: "Main bus" }).first(), id = await card.evaluate((e) => e.closest("[data-id]")!.getAttribute("data-id")!);
+  await card.hover();
+  await expect(page.locator(".bundle.on")).not.toHaveCount(0);
+  const got = await page.locator(".react-flow__edge:has(.bundle.on)").evaluateAll((es) => es.map((e) => e.getAttribute("data-id")!));
+  expect(got.every((e) => e.includes(id)), got.join(" ")).toBe(true);
+  await expect(page.locator(".bundle.dim")).toHaveCount(0);
+});

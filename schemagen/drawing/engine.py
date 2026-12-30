@@ -33,7 +33,7 @@ def draw(st: Any, scope: Any, size: str = "A3", meta: dict[str, str] | None = No
                 drawn_by=meta.get("drawn_by", ""), source=meta.get("source", ""))
     ah = areas(size)["area"][3]
     parts_note = []
-    if areas(size)["notes"][2] and len(sc["scope"]["ids"]) > 1 and len(wrap_all(info["scope"], S.SCOPE_W, SIZE)) > 2:      # too many parts for the title block's cell
+    if areas(size)["notes"][2] and len(sc["scope"]["ids"]) > 1 and len(wrap_all(info["scope"], S.SCOPE_W, SIZE)) > 2:      # too many parts for the title block's cell  # noqa: E501
         parts_note = ["Parts: " + ", ".join(sc["scope"]["ids"]) + ";"]
         known = len(wrap_all(parts_note[0], areas(size)["notes"][2] - 3, SIZE)) <= S.NOTE_LINES
         info["scope"] = f"{sc['scope']['kind']} of {len(sc['scope']['ids'])} parts" + (", see the notes" if known else "")

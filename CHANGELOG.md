@@ -12,6 +12,8 @@ A manual you can follow (D140):
 - The map has the screen: the wire list starts closed, and the issues open as a pop-up from their button (D143). Parts have more room, and the
   name of a group is no longer half under its parts.
 - Far fewer wires cross in the drawings: the pins of a part and the taps of a bus are listed in the order their wires arrive (D144).
+- A drawing of a few Shift-clicked parts is one sheet instead of two or more: a long row goes on in a second row. The check now compares these drawings with the sheet too (D145).
+- The map is calmer: grey lines that run between the parts and never behind them, and the pointer on a part colours only its own (D147). The first import is faster (D146).
 - Find a part: a search field in the top bar goes to the part on the map; Shift-Enter also selects it.
 - The check reads the new sheets and tables.
 

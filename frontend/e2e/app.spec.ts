@@ -176,10 +176,11 @@ test("fit-to-screen at 1366x768 is readable: zoom at least 0.8, card names at le
   expect(px).toBeGreaterThanOrEqual(11);
 });
 
-test("edges rest at about 55 % opacity; hovering one emphasises it and dims the rest", async ({ page }) => {
+test("lines rest in grey; resting the pointer on one colours that one only, passing over it nothing (D147)", async ({ page }) => {
   await page.goto("/?mock=1&open=1");
   await expect(page.locator(".bundle:not(.ground)").first()).toBeVisible();
-  expect(await page.locator(".bundle:not(.ground)").first().evaluate((e) => parseFloat(getComputedStyle(e).opacity))).toBeCloseTo(0.55, 1);
+  const strokes = () => page.locator(".bundle").evaluateAll((bs) => bs.map((b) => getComputedStyle(b).stroke)), rest = await strokes();
+  expect(new Set(rest).size).toBe(1);
   // a point on some edge that nothing else covers (cards sit above edges)
   const pt = await page.evaluate(() => {
     for (const el of document.querySelectorAll<SVGPathElement>(".bundle-hit")) {
@@ -193,13 +194,14 @@ test("edges rest at about 55 % opacity; hovering one emphasises it and dims the 
   });
   expect(pt).not.toBeNull();
   await page.mouse.move(pt!.x, pt!.y);
-  await page.waitForTimeout(300);
-  const ops = await page.locator(".bundle-g").evaluateAll((gs) => gs.map((g) => parseFloat(getComputedStyle(g.querySelector(".bundle")!).opacity)));
-  expect(ops[pt!.i]).toBeGreaterThan(0.9);
-  expect(ops.filter((o, i) => i !== pt!.i && o < 0.3).length).toBeGreaterThan(0);
+  await page.waitForTimeout(60);
+  expect(await page.locator(".bundle.on").count()).toBe(0);
+  await page.waitForTimeout(500);
+  await expect(page.locator(".bundle.on")).toHaveCount(1);
+  expect((await strokes()).filter((s, i) => s !== rest[i]).length).toBe(1);
 });
 
-test("dark theme: every edge and table dot has contrast of at least 3:1 with its surface", async ({ page }) => {
+test("dark theme: every coloured line and table dot has contrast of at least 3:1 with its surface", async ({ page }) => {
   await page.goto("/?mock=1&open=1");
   await expect(page.locator(".bundle").first()).toBeVisible();
   await page.evaluate(() => { document.documentElement.dataset.theme = "dark"; });
@@ -210,7 +212,7 @@ test("dark theme: every edge and table dot has contrast of at least 3:1 with its
     const cr = (a: number[], b: number[]) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
     const canvas = rgb(getComputedStyle(document.querySelector(".canvas")!).backgroundColor), bg = rgb(getComputedStyle(document.body).backgroundColor);
     const out: string[] = [];
-    document.querySelectorAll(".bundle").forEach((e) => { const c = rgb(getComputedStyle(e).stroke); if (cr(c, canvas) < 3) out.push(`edge ${c}`); });
+    document.querySelectorAll<SVGElement>(".bundle").forEach((e) => { e.style.transition = "none"; e.classList.add("on"); const c = rgb(getComputedStyle(e).stroke); if (cr(c, canvas) < 3) out.push(`edge ${c}`); });
     document.querySelectorAll(".tbody .swatch").forEach((e) => { const c = rgb(getComputedStyle(e).backgroundColor); if (cr(c, bg) < 3) out.push(`dot ${c}`); });
     return out;
   });

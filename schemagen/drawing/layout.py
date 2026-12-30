@@ -218,7 +218,7 @@ def place(page: Elem, size: str = "A3", fside: dict[str, str] | None = None, spr
         fn = Node(f["id"], "flag", (max(col.values()) + 1 if sd == "R" else -1) if port else col[a] + (1 if sd == "R" else -1), 0, 0, flag=f)
         nodes[f["id"]] = fn
         ka = end(a, f["at"], fn.col, f)
-        fl = dict(w=0.0, h=2 * GRID) if port else S.flag(f["id"], f["model"], f["kind"], f["text"], f["target"], f.get("sheet"), drawing=f.get("drawing", "") if f["kind"] == "continuation" else "",
+        fl = dict(w=0.0, h=2 * GRID) if port else S.flag(f["id"], f["model"], f["kind"], f["text"], f["target"], f.get("sheet"), drawing=f.get("drawing", "") if f["kind"] == "continuation" else "",  # noqa: E501
                     narrow=page.get("narrow", False))
         fn.w, fn.h = fl["w"], fl["h"]
         fn.off = {"f": (0.0 if sd == "R" else fl["w"], fl["h"] / 2)}
@@ -290,7 +290,7 @@ def place(page: Elem, size: str = "A3", fside: dict[str, str] | None = None, spr
         if n.kind == "item": build(n, {})
     wrongside = {f["id"]: nodes[owner[f["at"]]].act[k] for f, k in ((f, f["at"]) for f in page["flags"]) if k in nodes[owner[f["at"]]].act
                  and nodes[owner[f["at"]]].act[k] != ("R" if nodes[f["id"]].col > nodes[owner[f["at"]]].col else "L")}
-    if any(f["kind"] == "port" and f["id"] in wrongside for f in page["flags"]): return dict(symbols=[], wires=[], texts=[], flags=[], ports=[], w=0.0, h=0.0, box=(0, 0, 0, 0), bad=1)
+    if any(f["kind"] == "port" and f["id"] in wrongside for f in page["flags"]): return dict(symbols=[], wires=[], texts=[], flags=[], ports=[], w=0.0, h=0.0, box=(0, 0, 0, 0), bad=1)  # noqa: E501
     if wrongside: return place(page, size, dict(fside or {}, **wrongside), spread, reserve)   # a flag on the side where the symbol's terminal is not
     ring = [w for w, ns, k0, k1, rev in paths if w in page["wires"] and (owner[w["a"]] == owner[w["b"]] or any(m.act.get(k, "") not in ("", "R" if o.col > m.col else "L") for m, k, o in ((ns[0], k0, ns[-1]), (ns[-1], k1, ns[0]))))]  # noqa: E501
     if ring:   # a wire that would have to run back through a symbol (a loop in the wiring, or both ends on one part): two off-sheet flags, each naming the other end

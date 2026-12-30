@@ -7,7 +7,8 @@ import { KindIcon } from "../theme/icons";
 import { act, post } from "../api";
 import { voltText, type CardSim, useSim } from "../simulate";
 import type { Node, Overlay, Workspace } from "../types";
-import { at, CH, CW, layout, placeBeside, placeLabels, regions, rounded, route } from "./layout";
+import { at, CH, CW, layout, placeBeside, placeLabels, regions, rounded, route, type Pts } from "./layout";
+import { wires } from "./wires";
 import { drawn, useTheme } from "./colour";
 import { categories, stripe, type Cat, type ColourBy } from "./category";
 import { Glyph } from "../ui";
@@ -16,7 +17,7 @@ type CardData = { n: Node; hl?: boolean; pulse?: boolean; sel?: boolean; hint?: 
 const FIT = { top: "56px", left: "12px", bottom: "6px", right: "64px" } as const;  // under the row of buttons over the map (Issues, Colour, Source), left of the zoom buttons
 const NEAR = 0.9;  // below this zoom bundle labels are hidden (they would be unreadable)
 type ZoneData = { name: string; w: number; h: number };
-type EdgeData = { label: string; n: number; colour: string; ground: boolean; t: number | null; hl?: boolean; sel?: boolean; dim?: boolean; sim?: "warn" | "error"; pick?: (id: string, x: number, y: number) => void };
+type EdgeData = { pts?: Pts; on?: boolean; label: string; n: number; colour: string; ground: boolean; t: number | null; hl?: boolean; sel?: boolean; dim?: boolean; sim?: "warn" | "error"; pick?: (id: string, x: number, y: number) => void };
 
 const Card = memo(({ data }: NodeProps<RFNode<CardData>>) => {
   const { n, sim, cat } = data;
@@ -36,14 +37,17 @@ const ZoneBox = memo(({ data }: NodeProps<RFNode<ZoneData>>) => (
   <div className="zone" style={{ width: data.w, height: data.h }}><span className="zone-name">{data.name}</span></div>));
 
 const Bundle = memo(({ id, sourceX, sourceY, targetX, targetY, data }: EdgeProps<RFEdge<EdgeData>>) => {
-  const [hover, setHover] = useState(false);
-  const d = data!, c = route(sourceX, sourceY, targetX, targetY), path = rounded(c);
-  const show = d.t !== null || hover || d.hl, m = at(c, d.t ?? 0.5);
+  const [hover, setHover] = useState(false), wait = useRef<number>();
+  useEffect(() => () => clearTimeout(wait.current), []);
+  const d = data!, near = (p: Pts[number], x: number, y: number, back: number) => Math.abs(p[1] - y) < 3 && (Math.abs(p[0] - x) < 6 || Math.abs(p[0] - x - back) < 6);
+  // the route between the cards (wires.ts), or while one of them is dragged a plain one
+  const c = d.pts && near(d.pts[0], sourceX, sourceY, -CW) && near(d.pts[d.pts.length - 1], targetX, targetY, CW) ? d.pts : route(sourceX, sourceY, targetX, targetY), path = rounded(c);
+  const show = (d.sel && d.t !== null) || hover || d.hl, m = at(c, d.t ?? 0.5);
   const w = 1.25 + Math.min(3, Math.log2(Math.max(1, d.n))) * 0.7;
   return <>
     <g className="bundle-g" style={{ "--c": d.colour, "--w": w } as React.CSSProperties}>
-      <path d={path} className={`bundle${d.ground ? " ground" : ""}${d.hl || d.sel ? " hl" : ""}${d.dim ? " dim" : ""}${d.sim ? ` sim-${d.sim}` : ""}`} />
-      <path d={path} className="bundle-hit" onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)} onClick={(e) => d.pick?.(id, e.clientX, e.clientY)} />
+      <path d={path} className={`bundle${d.ground ? " ground" : ""}${d.hl || d.sel ? " hl" : ""}${d.on || hover ? " on" : ""}${d.dim ? " dim" : ""}${d.sim ? ` sim-${d.sim}` : ""}`} />
+      <path d={path} className="bundle-hit" onMouseEnter={() => { wait.current = window.setTimeout(() => setHover(true), 160); }} onMouseLeave={() => { clearTimeout(wait.current); setHover(false); }} onClick={(e) => d.pick?.(id, e.clientX, e.clientY)} />
     </g>
     {show && <EdgeLabelRenderer>
       <div className={`elabel${d.t === null || hover || d.hl ? " pinned" : ""}${d.dim ? " dim" : ""}`} data-edge={id}
@@ -128,12 +132,13 @@ function Flow({ colourBy, mark, ws, focus, selWire, picked, onPick, onCard, onWi
     // an edit gives new names and severities: the cards keep the position they have now (drags move them through onNodesChange)
     setCards((old) => { const at = new Map(old.map((c) => [c.id, c.position]));
       return ws.components.filter((n) => pos.has(n.id)).map((n) => ({ id: n.id, type: "card", position: at.get(n.id) ?? pos.get(n.id)!, data: { n, first: n.id === firstId },
-        width: CW, height: CH, draggable: true, selectable: false, ariaLabel: `${n.name}, ${n.kind}` })); });
+        width: CW, height: CH, zIndex: 2, draggable: true, selectable: false, ariaLabel: `${n.name}, ${n.kind}` })); });
   }, [ws.components, ids]);  // eslint-disable-line react-hooks/exhaustive-deps
 
   // stored positions and labels update when a drag ends (never per frame)
   const zones = useMemo(() => regions(ws.zones, pos), [ws.zones, pos]);
-  const labels = useMemo(() => placeLabels(ws.edges, pos, zones), [ws.edges, pos, zones]);
+  const paths = useMemo(() => wires(ws.edges, pos, zones), [ws.edges, pos, zones]);
+  const labels = useMemo(() => placeLabels(ws.edges, pos, zones, paths), [ws.edges, pos, zones, paths]);
   const pending = useRef<Record<string, [number, number]>>({});
   const timer = useRef<number>();
   const onDragStop = useCallback((_: unknown, _n: RFNode, moved: RFNode[]) => {
@@ -148,20 +153,8 @@ function Flow({ colourBy, mark, ws, focus, selWire, picked, onPick, onCard, onWi
   const wireEdge = useMemo(() => { const m = new Map<string, string>(); for (const e of ws.edges) for (const w of e.wires) m.set(w, e.id); return m; }, [ws.edges]);
   const hlEdge = selWire ? wireEdge.get(selWire) ?? null : null;
   const hlNodes = useMemo(() => { const e = ws.edges.find((x) => x.id === hlEdge); return new Set(e ? [e.a, e.b] : []); }, [hlEdge, ws.edges]);
-  // the hovered card's own lines, and its circuit: the power lines that feed it (back to the sources) and those it feeds
-  const near = useMemo(() => {
-    const out = new Set<string>();
-    if (!hoverNode) return out;
-    const power = (e: (typeof ws.edges)[number]) => e.cls.some((c) => /\d\s*V|HV/.test(c));
-    for (const e of ws.edges) if (e.a === hoverNode || e.b === hoverNode) out.add(e.id);
-    const walk = (n: string, up: boolean, seen: Set<string>) => {
-      if (seen.has(n)) return;
-      seen.add(n);
-      for (const e of ws.edges) if (power(e) && (up ? e.b : e.a) === n) { out.add(e.id); walk(up ? e.a : e.b, up, seen); }
-    };
-    walk(hoverNode, true, new Set()); walk(hoverNode, false, new Set());
-    return out;
-  }, [hoverNode, ws.edges]);
+  // the hovered card's own lines get their colour; nothing else on the map changes (D147)
+  const near = useMemo(() => new Set(ws.edges.filter((e) => e.a === hoverNode || e.b === hoverNode).map((e) => e.id)), [hoverNode, ws.edges]);
   const [pulse, setPulse] = useState<Set<string>>(new Set());
   const sim = useSim(overlay?.o ?? null);
   useEffect(() => {
@@ -204,11 +197,11 @@ function Flow({ colourBy, mark, ws, focus, selWire, picked, onPick, onCard, onWi
     const main = e.cls.find((c) => c !== "GND") ?? e.cls[0] ?? "";
     const first = picked[0], ps = new Set(picked), touch = ps.has(e.a) || ps.has(e.b);  // while picking: one pick, its own lines; several, the lines between picks
     const mine = !!first && (picked.length === 1 ? touch : ps.has(e.a) && ps.has(e.b));
-    const on = e.id === hlEdge || near.has(e.id), any = !!hlEdge || near.size > 0 || !!first;
+    const on = e.id === hlEdge, any = !!hlEdge || !!first;
     const st = e.wires.map((w) => sim.wires.get(w)), bad = st.includes("error") ? "error" : st.includes("warn") ? "warn" : undefined;
-    return { id: e.id, source: e.a, target: e.b, type: "bundle", focusable: false, selectable: false,
-      data: { label: e.label, n: e.wires.length, colour: drawn(ws.palette[main] ?? "", "--canvas", theme), ground: main === "GND", t: labels.get(e.id) ?? null, hl: on, sel: mine && !on, dim: any && !on && !mine && !touch, sim: bad, pick: pickEdge } };
-  }), [ws, comp, labels, hlEdge, near, theme, sim, pickEdge, picked]);
+    return { id: e.id, source: e.a, target: e.b, type: "bundle", focusable: false, selectable: false, zIndex: on || mine || near.has(e.id) ? 1 : 0,
+      data: { pts: paths.get(e.id), on: near.has(e.id), label: e.label, n: e.wires.length, colour: drawn(ws.palette[main] ?? "", "--canvas", theme), ground: main === "GND", t: labels.get(e.id) ?? null, hl: on, sel: mine && !on, dim: any && !on && !mine && !touch, sim: bad, pick: pickEdge } };
+  }), [ws, comp, paths, labels, hlEdge, near, theme, sim, pickEdge, picked]);
 
   const onChange = useCallback((ch: NodeChange<RFNode<CardData>>[]) => onCardsChange(ch.filter((c) => !("id" in c) || !String(c.id).startsWith("zone:"))), [onCardsChange]);
   const moved = useRef(0);

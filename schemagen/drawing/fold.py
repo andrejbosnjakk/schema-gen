@@ -81,7 +81,7 @@ def _strip(pg: Elem, cols: Any, a: int, b: int, wish: dict[str, float] | None = 
         elif ins:
             e, o = ins[0], "b" if ins[0] == "a" else "a"
             out = col[own[w[o]]] > b
-            flags.append(dict(w, id=f"port:{w['id']}", kind="port", at=w[e], target="", text="", side="R" if out else "L", **({} if out else dict(label="", gauge="", colour="", through="")),
+            flags.append(dict(w, id=f"port:{w['id']}", kind="port", at=w[e], target="", text="", side="R" if out else "L", **({} if out else dict(label="", gauge="", colour="", through="")),  # noqa: E501
                               **({"wish": wish[w["id"]]} if wish and w["id"] in wish else {})))
     return dict(pg, items=[i for i in pg["items"] if i["id"] in here], wires=wires, flags=flags, cols=cols)
 
@@ -134,7 +134,7 @@ def _join(pg: Elem, rows: list[Any]) -> Elem:
     left = sorted(runs, key=lambda i: (runs[i][1][0] - runs[i][0][0] > 1, v_y(runs[i][1])))      # the innermost track at the left first
     nr = max(map(len, out))
     # tracks at the left: of the wires into one row the lowest is outermost; two rows' wires share tracks when they do not meet
-    xl = {}
+    xl: dict[str, int] = {}
     for i in left: xl[i] = next(t for t in range(len(left)) if all(xl[j] != t or runs[j][1][0] < runs[i][0][0] or runs[j][0][0] > runs[i][1][0] for j in xl))
     nl = max(xl.values(), default=-1) + 1
     x0, x1 = GRID * nl + (GRID if nl else 0), max(r["w"] for r in rows)
@@ -167,7 +167,7 @@ def _join(pg: Elem, rows: list[Any]) -> Elem:
         ends = {fa["ref"]: fa["key"], fb["ref"]: fb["key"]}
         if fa["ref"] != w["a"]: p = p[::-1]
         sh["wires"].append(dict(id=w["id"], model=w["model"], label=w["label"], gauge=w["gauge"], colour=w["colour"], hex=w["hex"], weight=w["weight"], points=p,
-                                a=ends[w["a"]], b=ends[w["b"]], pair=w["pair"], shield=w["shield"], fault=w["fault"], **({"through": w["through"]} if w.get("through") else {})))
+                                a=ends[w["a"]], b=ends[w["b"]], pair=w["pair"], shield=w["shield"], fault=w["fault"], **({"through": w["through"]} if w.get("through") else {})))  # noqa: E501
     return dict(sh, ports=[], w=right + GRID * max(0, nr - 1), h=y, box=(0.0, 0.0, right + GRID * max(0, nr - 1), y), bad=0)
 
 

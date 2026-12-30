@@ -5,8 +5,8 @@
 import type { Edge, Node, Zone } from "../types";
 
 export const CW = 204, CH = 30;           // card size (fixed: the edge geometry depends on it)
-const GX = 44, GY = 12;                   // gap between columns (the edge channel), between rows
-export const PAD = 14, GB = 22;           // zone padding, gap between zone blocks
+export const GX = 50, GY = 12;                   // gap between columns (the edge channel), between rows
+export const PAD = 14, GB = GX - 2 * PAD;  // zone padding, gap between zone blocks (cards in two zones side by side leave one channel, as wide as any)
 const LINE = 15, CHAR = 9.4;              // a line of a zone's name (.zone-name), and room for one of its capitals
 
 /** The height of a zone's heading: its whole name, on as many lines as the width of the zone needs. */
@@ -139,8 +139,8 @@ export function regions(zones: Zone[], pos: Map<string, XY>) {
 export type Pts = [number, number][];
 export function route(sx: number, sy: number, tx: number, ty: number): Pts {
   let p: Pts;
-  if (tx >= sx + 24) { const m = tx - 22; p = [[sx, sy], [m, sy], [m, ty], [tx, ty]]; }
-  else { const ex = tx + CW, m = Math.max(sx, ex) + 22; p = [[sx, sy], [m, sy], [m, ty], [ex, ty]]; }
+  if (tx >= sx + 24) { const m = tx - GX / 2; p = [[sx, sy], [m, sy], [m, ty], [tx, ty]]; }
+  else { const ex = tx + CW, m = Math.max(sx, ex) + GX / 2; p = [[sx, sy], [m, sy], [m, ty], [ex, ty]]; }
   return p.filter((q, i) => i === 0 || q[0] !== p[i - 1][0] || q[1] !== p[i - 1][1]);   // no zero-length run (two cards in one row would give NaN corners)
 }
 /** SVG path through the points with corners rounded to radius r. */
@@ -168,7 +168,7 @@ export const labelSize = (s: string) => ({ w: 14 + s.length * 6.4, h: 20 });
 
 const TS = [0.5, 0.42, 0.58, 0.34, 0.66, 0.26, 0.74, 0.18, 0.82];
 /** Where along its route each bundle's label sits (t), or null when every spot would overlap a card or another label. */
-export function placeLabels(edges: Edge[], pos: Map<string, XY>, zones: { x: number; y: number; w: number; head: number }[] = []): Map<string, number | null> {
+export function placeLabels(edges: Edge[], pos: Map<string, XY>, zones: { x: number; y: number; w: number; head: number }[] = [], paths?: Map<string, Pts>): Map<string, number | null> {
   const CELL = 160, grid = new Map<string, number[][]>();
   const cells = (x0: number, y0: number, x1: number, y1: number) => {
     const ks: string[] = [];
@@ -184,7 +184,7 @@ export function placeLabels(edges: Edge[], pos: Map<string, XY>, zones: { x: num
     const a = pos.get(e.a), b = pos.get(e.b);
     out.set(e.id, null);
     if (!a || !b) continue;
-    const c = ends(a, b), { w, h } = labelSize(e.label);
+    const c = paths?.get(e.id) ?? ends(a, b), { w, h } = labelSize(e.label);
     for (const t of TS) {
       const m = at(c, t), r = [m.x - w / 2 - 3, m.y - h / 2 - 3, m.x + w / 2 + 3, m.y + h / 2 + 3];
       if (free(r)) { put(r); out.set(e.id, t); break; }
