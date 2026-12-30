@@ -15,7 +15,7 @@ from . import table as T
 from . import zones as Z
 from .geometry import SHEETS, Geometry
 from .scope import scene
-from .style import areas
+from .style import SIZE, areas, wrap_all
 
 
 def draw(st: Any, scope: Any, size: str = "A3", meta: dict[str, str] | None = None, where: I.Where | None = None) -> Geometry:
@@ -32,6 +32,11 @@ def draw(st: Any, scope: Any, size: str = "A3", meta: dict[str, str] | None = No
     info: dict[str, str] = dict(title=sc["title"], scope=sc["scope"]["text"], project=sc["project"], revision=meta.get("revision", ""), date=meta.get("date", ""),
                 drawn_by=meta.get("drawn_by", ""), source=meta.get("source", ""))
     ah = areas(size)["area"][3]
+    parts_note = []
+    if areas(size)["notes"][2] and len(sc["scope"]["ids"]) > 1 and len(wrap_all(info["scope"], S.SCOPE_W, SIZE)) > 2:      # too many parts for the title block's cell  # noqa: E501
+        parts_note = ["Parts: " + ", ".join(sc["scope"]["ids"]) + ";"]
+        known = len(wrap_all(parts_note[0], areas(size)["notes"][2] - 3, SIZE)) <= S.NOTE_LINES
+        info["scope"] = f"{sc['scope']['kind']} of {len(sc['scope']['ids'])} parts" + (", see the notes" if known else "")
     hub = bool(pages[0].get("hub")) if pages else False
     zoned = sc["scope"]["kind"] == "subsystem" and any(c.key for c in st.m.components)
     seen: set[str] = set()
@@ -61,14 +66,14 @@ def draw(st: Any, scope: Any, size: str = "A3", meta: dict[str, str] | None = No
                                      texts=sh["texts"] + texts, flags=sh["flags"], rules=rules, table=dict(sheet=at.get(n), rows=T.row_data(rs)))
         where_t = ("under the drawing" if at[n] == n else f"on sheet {at[n]}") if n in at else "the wires drawn here are listed on the sheets before"
         zn = Z.overlay(st, sheet, size) if zoned else ""     # the wiring manual: zone boundaries through the disconnects (D125)
-        sheet.update(S.furniture(info, size, n, of, kinds, L.notes(pg, sh, where_t) + ([zn] if zn else [])))
+        sheet.update(S.furniture(info, size, n, of, kinds, parts_note + L.notes(pg, sh, where_t) + ([zn] if zn else [])))
         sheets.append(sheet)
     for k, (lines, shown) in enumerate(tabs[under:]):
         n = len(pages) + 1 + k
         rules, texts = T.draw(lines, size, areas(size)["area"][1], cols)
         sheet = dict(n=n, of=of, size=size, w_mm=SHEETS[size][0], h_mm=SHEETS[size][1], grid_mm=5.0, symbols=[], wires=[], texts=texts, flags=[], rules=rules,
                      table=dict(sheet=n, rows=[]))
-        sheet.update(S.furniture(info, size, n, of, [], ["Wire table of sheet " + ", ".join(map(str, shown)) + "."]))
+        sheet.update(S.furniture(info, size, n, of, [], [*parts_note, "Wire table of sheet " + ", ".join(map(str, shown)) + "."]))
         sheets.append(sheet)
     return dict(version=1, drawing=info, sheets=sheets)  # type: ignore[return-value,typeddict-item]
 

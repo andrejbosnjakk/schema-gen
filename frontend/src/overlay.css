@@ -156,7 +156,6 @@ button.dw-at { cursor: pointer; } button.dw-at:hover { border-color: var(--accen
 .seg-btn:hover { background: var(--surface-2); color: var(--text); }
 .seg-btn[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
 .node-card.cat { border-left: 4px solid var(--cat-c); padding-left: 5px; background: color-mix(in srgb, var(--cat-c) var(--cat-tint), var(--surface)); }
-.node-card.cat-none { border-style: dashed; border-color: var(--text-3); }
 .flow.simulated .node-card.cat { background: var(--surface); }   /* status wins: the category shrinks to the stripe */
 .node-card.cat.sel { background: var(--accent-soft); }
 .cat-key { position: relative; }

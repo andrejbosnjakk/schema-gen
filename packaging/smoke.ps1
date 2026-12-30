@@ -25,6 +25,19 @@ while (-not (Get-Process -Id $p.Id).MainWindowTitle -and $sw.Elapsed.TotalSecond
 $title = (Get-Process -Id $p.Id).MainWindowTitle
 if ($title -ne "schemagen") { throw "window title '$title', expected 'schemagen'" }
 "window '$title' after {0:N2} s" -f $sw.Elapsed.TotalSeconds
+# a sheet of 500 wires from the choice of the file to the answer (D146), as soon as the window is up; the map itself then takes about half a second
+$py = "$PSScriptRoot\.venv\Scripts\python.exe"
+if (Test-Path $py) {
+    $sheet = "$env:TEMP\schemagen-500"; & $py -m schemagen synth --readable --wires 500 --seed 1 -o $sheet | Out-Null
+    $times = 1..5 | ForEach-Object {
+        $t = [Diagnostics.Stopwatch]::StartNew()
+        $code = & curl.exe -s -o NUL -w "%{http_code}" -F "file=@$sheet\wires.xlsx" "${url}api/import"
+        if ($code -ne "200") { throw "importing 500 wires answered $code" }
+        $t.Elapsed.TotalSeconds
+    }
+    "import of 500 wires: " + (($times | ForEach-Object { "{0:N2} s" -f $_ }) -join ", ")
+    if (($times | Measure-Object -Maximum).Maximum -gt 3) { throw "importing 500 wires took more than 3 s" }
+}
 Start-Sleep 2
 (Get-Process -Id $p.Id).CloseMainWindow() | Out-Null
 if (-not $p.WaitForExit(15000)) { $p.Kill(); throw "the app did not exit after its window closed" }

@@ -158,23 +158,22 @@ body { overflow: hidden; }
 .flow .react-flow__attribution { background: transparent; color: var(--text-2); font-size: 10px; padding: 2px 6px; }
 .flow .react-flow__attribution a { color: var(--text-2); }
 .node-card { display: flex; align-items: center; gap: 8px; position: relative; padding: 0 8px; background: var(--surface); color: var(--text);
-        border: var(--border-w) solid var(--border-strong); border-radius: var(--radius); cursor: pointer; transition: border-color var(--dur-fast) var(--ease); }
-.node-card:hover { border-color: var(--text-2); }
+        border: var(--border-w) solid var(--card-edge); border-radius: var(--radius); box-shadow: var(--card-shadow); cursor: pointer; transition: border-color var(--dur-fast) var(--ease); }
+.node-card:hover { border-color: var(--accent); }
 .node-card.hl { border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus); }
 .card-icon { flex: none; display: grid; place-items: center; width: 20px; height: 20px; color: var(--text-2); }
 .card-icon svg { width: 16px; height: 16px; }
-.card-name { flex: 1; min-width: 0; line-height: 1.3; font-weight: var(--fw-med); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card-name { flex: 1; min-width: 0; line-height: 1.3; font-weight: var(--fw-bold); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .node-card .port { width: 0; height: 0; min-width: 0; min-height: 0; border: 0; background: none; opacity: 0; pointer-events: none; }
 .react-flow__node.zone-node { pointer-events: none; }
 .zone { border-radius: calc(var(--radius) * 2); background: color-mix(in srgb, var(--surface-2) 55%, transparent); border: var(--border-w) solid var(--border); }
 .zone-name { position: absolute; top: 9px; left: 14px; right: 14px; line-height: 15px; color: var(--text-2); font-size: var(--fs-xs); font-weight: var(--fw-med); text-transform: uppercase; letter-spacing: 0.06em; }
-.bundle { fill: none; stroke: var(--c, var(--text-3)); stroke-width: calc(var(--w, 1.5) * 1px); stroke-linecap: round; stroke-linejoin: round; opacity: 0.55;
-          transition: opacity var(--dur-fast) var(--ease), stroke-width var(--dur-fast) var(--ease); }
-.bundle.ground { opacity: 0.4; }
-.bundle.dim { opacity: 0.12; }
-.bundle.hl, .bundle-g:hover .bundle.ground, .bundle-g:hover .bundle { opacity: 1; stroke-width: calc(var(--w, 1.5) * 1px + 1.5px); }
-.react-flow__edges:has(.bundle-g:hover) .bundle-g:not(:hover) .bundle:not(.hl) { opacity: 0.15; }
-.bundle-hit { fill: none; stroke: transparent; stroke-width: 14; pointer-events: stroke; }
+/* the lines stay behind: grey and thin, in their colour only for the part under the pointer, a selection or a simulation (D147) */
+.bundle { fill: none; stroke: var(--wire); stroke-width: 1.5px; stroke-linecap: round; stroke-linejoin: round; transition: stroke var(--dur-fast) var(--ease); }
+.bundle.dim { stroke: var(--wire-dim); }
+.bundle.on, .bundle.hl { stroke: var(--c, var(--text-3)); stroke-width: 2px; }
+.bundle.hl { stroke-width: calc(var(--w, 1.5) * 1px + 0.75px); }
+.bundle-hit { fill: none; stroke: transparent; stroke-width: 10; pointer-events: stroke; }
 .elabel { position: absolute; padding: 0 6px; height: 20px; line-height: 18px; font-size: var(--fs-xs); font-weight: var(--fw-med); color: var(--text-2); white-space: nowrap;
           background: var(--surface); border: var(--border-w) solid var(--border); border-radius: var(--radius-sm); pointer-events: none; font-variant-numeric: tabular-nums; }
 .elabel.dim { visibility: hidden; }   /* beside a selection: faded it could not be read */

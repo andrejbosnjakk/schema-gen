@@ -182,6 +182,14 @@ def title_fields(page: Sheet) -> dict[str, str]:
             big = [q for q in page.runs if q.top > foot and q.em > 4.0 and q.x1 <= r.x0 + 0.5]
             if big: out["title"] = max(big, key=lambda q: q.em).s
             else: out["title"] = " ".join(q.s for q in sorted((q for q in page.runs if q.top > foot and r.x0 - 100.5 <= q.x0 and q.x1 <= r.x0 + 0.5 and r.top - 1 < q.top < r.top + 8), key=lambda q: q.top))
+    if m := re.fullmatch(r"(\w+)of\d+parts,seethenotes", out.get("scope", "").replace(" ", "")):       # too many parts for the cell: the first note names them all
+        first = next((q for q in page.runs if q.top > foot and q.s.startswith("Parts: ")), None)
+        if first:
+            text = ""
+            for q in sorted((q for q in page.runs if abs(q.x0 - first.x0) < 0.5 and q.top >= first.top - 0.1), key=lambda q: q.top):
+                text += q.s
+                if q.s.endswith(";"): break
+            out["scope"] = f"{m.group(1)}:" + text.removeprefix("Parts: ").rstrip(";").replace(" ", "")
     return out
 
 

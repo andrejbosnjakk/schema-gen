@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 import yaml
+from fastapi.concurrency import run_in_threadpool
 from fastapi import Body, FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, Response
@@ -322,6 +323,14 @@ def _keys(body: Any, allowed: set[str]) -> dict[str, Any]:
     return body
 
 
+def warm() -> None:
+    """While the start screen is up: reads the shipped example once and drops it, so what a first import needs (the Excel reader, numpy, the checks) is already
+    loaded from disk. In the installed app that was most of the time from choosing a sheet to seeing it (D146)."""
+    try: ws.workspace(State(userdata.example_source()))
+    except BaseException as e:  # noqa: BLE001  (only a head start: the import itself reports what is wrong)
+        userdata.log().info("no head start: %s", e)
+
+
 def create_app(project: str | Path | None = None, background: bool = False) -> FastAPI:
     S = Session()
     import inspect
@@ -336,13 +345,13 @@ def create_app(project: str | Path | None = None, background: bool = False) -> F
     lg = userdata.log()
     lg.info("schemagen %s starting; graphviz: %s", __version__, app.state.graphviz)
     if project is not None: S.start(project, background)
+    elif background: threading.Thread(target=warm, daemon=True).start()
     app.state.session = S
 
     @app.middleware("http")
     async def ready(request: Any, call_next: Any) -> Any:
         if request.url.path.startswith("/api/") and request.url.path not in OPEN_PATHS and S.st is not None:
-            import anyio
-            try: await anyio.to_thread.run_sync(S.st.wait)
+            try: await run_in_threadpool(S.st.wait)
             except AppError as e: return body(e.code, e.message, e.retry)
         return await call_next(request)
 
@@ -390,7 +399,6 @@ def create_app(project: str | Path | None = None, background: bool = False) -> F
         if Path(name).suffix.lower() not in (".xlsx", ".csv"): raise AppError("bad-request", f"{name} is not a wire sheet: choose an .xlsx or .csv file.")
         data = await file.read()
         if not data: raise AppError("import-failed", f"{name} is empty.")
-        import anyio
 
         def do() -> dict[str, Any]:
             try: folder = userdata.new_import(name, data)
@@ -400,7 +408,7 @@ def create_app(project: str | Path | None = None, background: bool = False) -> F
                 import shutil
                 shutil.rmtree(folder, ignore_errors=True)
                 raise
-        try: return await anyio.to_thread.run_sync(do)
+        try: return await run_in_threadpool(do)
         except AppError: raise
         except BaseException as e:  # noqa: BLE001
             a = convert(e, f"import {name}")
@@ -435,11 +443,10 @@ def create_app(project: str | Path | None = None, background: bool = False) -> F
     @app.post("/api/update")
     async def update(file: UploadFile = File(...)) -> dict[str, Any]:  # noqa: B008
         """A newer copy of the sheet for the open project; the old one is kept in its folder `previous`."""
-        import anyio
         from . import refresh
         old, name, data = cur(), file.filename or "sheet.xlsx", await file.read()
         if not data: raise AppError("import-failed", f"{name} is empty.")
-        return await anyio.to_thread.run_sync(lambda: refreshed(old, lambda: refresh.replace(old, name, data, lambda: S.start(old.cfg.root, need_wires=name))))
+        return await run_in_threadpool(lambda: refreshed(old, lambda: refresh.replace(old, name, data, lambda: S.start(old.cfg.root, need_wires=name))))
 
     @app.post("/api/close")
     def close() -> dict[str, Any]:

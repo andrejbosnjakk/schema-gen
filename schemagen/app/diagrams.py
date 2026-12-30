@@ -49,7 +49,7 @@ def sheets(st: Any, scope: str) -> dict[str, Any]:
     if n > VIEW_MAX and not scope.startswith("subsystem:"):
         raise AppError("bad-request", f"That is {n} components, too many to show at once. Save it as PDF: the export runs in the background.")
     g = geometry(st, scope)
-    return dict(title=g["drawing"]["title"], scope=g["drawing"]["scope"], sheets=[svg(g, i) for i in range(len(g["sheets"]))])
+    return dict(title=g["drawing"]["title"], scope=parse(scope)["text"], sheets=[svg(g, i) for i in range(len(g["sheets"]))])
 
 
 def export_one(st: Any, scope: str, out: Path) -> list[str]:

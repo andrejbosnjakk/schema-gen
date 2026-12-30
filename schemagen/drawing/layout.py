@@ -167,7 +167,18 @@ def place(page: Elem, size: str = "A3", fside: dict[str, str] | None = None, spr
     if page.get("root"):
         from .power import place_rows
         return place_rows(page, size, reserve)     # a power distribution sheet (D126)
+    if page.get("fold"):                           # a few parts on one sheet, in rows and side by side (D145)
+        from .fold import fold
+        whole = fold(page, size, reserve) or fold(page, size)
+        assert whole is not None
+        whole["texts"] = whole["texts"] if page.get("draft") else whole["texts"] + R.labels(whole)
+        for w in whole["wires"]: w.pop("silent", None)
+        return whole
     col, lvl, flip = columns(page)
+    if page.get("cols"):                           # a row of a folded drawing: the columns of the whole
+        col, lvl, flip = page["cols"]
+        first = min((col[i["id"]] for i in page["items"]), default=0)
+        col = {i["id"]: col[i["id"]] - first for i in page["items"]}
     items = {i["id"]: i for i in page["items"]}
     owner = {p["anchor"]: i["id"] for i in items.values() for b in i["blocks"] for p in b["pins"]}
     nodes: dict[str, Node] = {iid: Node(iid, "item", col[iid], 0, 0, item=it) for iid, it in items.items()}
@@ -193,7 +204,9 @@ def place(page: Elem, size: str = "A3", fside: dict[str, str] | None = None, spr
         a = owner[f["at"]]
         it = items[a]
         have = [e[1] for e in nodes[a].ends if e[3] == f["at"]] if it["symbol"] not in BARS else []
-        if fside and f["id"] in fside: sd = fside[f["id"]]
+        port = f["kind"] == "port"                 # where the wire goes on in another row
+        if port: sd = f["side"]
+        elif fside and f["id"] in fside: sd = fside[f["id"]]
         elif have: sd = have[0]
         elif it["symbol"] in BARS:
             sides = [e[1] for e in nodes[a].ends]
@@ -202,10 +215,10 @@ def place(page: Elem, size: str = "A3", fside: dict[str, str] | None = None, spr
         else:
             sd = _defaults(it).get(f["at"], "R")
             if flip.get(a): sd = "R" if sd == "L" else "L"
-        fn = Node(f["id"], "flag", col[a] + (1 if sd == "R" else -1), 0, 0, flag=f)
+        fn = Node(f["id"], "flag", (max(col.values()) + 1 if sd == "R" else -1) if port else col[a] + (1 if sd == "R" else -1), 0, 0, flag=f)
         nodes[f["id"]] = fn
         ka = end(a, f["at"], fn.col, f)
-        fl = S.flag(f["id"], f["model"], f["kind"], f["text"], f["target"], f.get("sheet"), drawing=f.get("drawing", "") if f["kind"] == "continuation" else "",
+        fl = dict(w=0.0, h=2 * GRID) if port else S.flag(f["id"], f["model"], f["kind"], f["text"], f["target"], f.get("sheet"), drawing=f.get("drawing", "") if f["kind"] == "continuation" else "",  # noqa: E501
                     narrow=page.get("narrow", False))
         fn.w, fn.h = fl["w"], fl["h"]
         fn.off = {"f": (0.0 if sd == "R" else fl["w"], fl["h"] / 2)}
@@ -277,6 +290,7 @@ def place(page: Elem, size: str = "A3", fside: dict[str, str] | None = None, spr
         if n.kind == "item": build(n, {})
     wrongside = {f["id"]: nodes[owner[f["at"]]].act[k] for f, k in ((f, f["at"]) for f in page["flags"]) if k in nodes[owner[f["at"]]].act
                  and nodes[owner[f["at"]]].act[k] != ("R" if nodes[f["id"]].col > nodes[owner[f["at"]]].col else "L")}
+    if any(f["kind"] == "port" and f["id"] in wrongside for f in page["flags"]): return dict(symbols=[], wires=[], texts=[], flags=[], ports=[], w=0.0, h=0.0, box=(0, 0, 0, 0), bad=1)  # noqa: E501
     if wrongside: return place(page, size, dict(fside or {}, **wrongside), spread, reserve)   # a flag on the side where the symbol's terminal is not
     ring = [w for w, ns, k0, k1, rev in paths if w in page["wires"] and (owner[w["a"]] == owner[w["b"]] or any(m.act.get(k, "") not in ("", "R" if o.col > m.col else "L") for m, k, o in ((ns[0], k0, ns[-1]), (ns[-1], k1, ns[0]))))]  # noqa: E501
     if ring:   # a wire that would have to run back through a symbol (a loop in the wiring, or both ends on one part): two off-sheet flags, each naming the other end
@@ -325,6 +339,8 @@ def place(page: Elem, size: str = "A3", fside: dict[str, str] | None = None, spr
         if reorder:
             by = [want(n, toward, True) for n in ns] if level else ws
             order = sorted(range(len(ns)), key=lambda i: (by[i] is None, by[i] if by[i] is not None else ypos.get(ns[i].id, 0.0), ns[i].kind != "item", _nat(ns[i].id)))  # noqa: E501
+            slots = [k for k, i in enumerate(order) if ns[i].flag and "wish" in ns[i].flag]      # type: ignore[operator]  # the ends to another row keep that row's order
+            for k, i in zip(slots, sorted((order[k] for k in slots), key=lambda i: ns[i].flag["wish"])): order[k] = i  # type: ignore[index]
             ns[:] = [ns[i] for i in order]; ws = [ws[i] for i in order]
         stack(ns, ws)
     for npass in range(2):                                        # outwards from the focus column: the first pass orders, the second refines
@@ -450,12 +466,12 @@ def place(page: Elem, size: str = "A3", fside: dict[str, str] | None = None, spr
     oy = ay + max(0.0, (ah - total_h) // 2 // GRID * GRID) - y0
     for n in nodes.values(): n.x, n.y = ox + cx[n.col], n.y + oy
     # ---- geometry
-    syms: list[Any] = []; texts: list[Any] = []; flags: list[Any] = []; wires: list[Any] = []
+    syms: list[Any] = []; texts: list[Any] = []; flags: list[Any] = []; wires: list[Any] = []; ports: list[Any] = []
     for n in sorted(nodes.values(), key=lambda n: n.id):
         if n.kind == "item" and n.item:
             sy, tx = symfor(n, n.x, n.y)
             syms.append(sy); texts += tx
-        elif n.kind == "flag" and n.flag:
+        elif n.kind == "flag" and n.flag and n.flag["kind"] != "port":
             f = n.flag
             flags.append(S.flag(f["id"], f["model"], f["kind"], f["text"], f["target"], f.get("sheet"), n.x, n.y, "L" if n.off["f"][0] == 0.0 else "R",
                                 f.get("drawing", "") if f["kind"] == "continuation" else "", narrow=page.get("narrow", False)))
@@ -476,7 +492,8 @@ def place(page: Elem, size: str = "A3", fside: dict[str, str] | None = None, spr
             pts.append((b.x + b.off[kb][0], b.at(kb)) if i == len(ns) - 2 else (ox + cx[b.col] + colw[b.col], b.at(kb)))
         p = R.trace(pts)
         if rev: p = p[::-1]
-        if el.get("kind") in ("off_sheet", "continuation"):      # a flag's stub: from the anchor to the flag
+        if el.get("kind") == "port": ports.append(dict(id=el["id"].removeprefix("port:"), points=p, ref=el["at"], key=key_at(owner[el["at"]], el["at"], el["id"])))
+        elif el.get("kind") in ("off_sheet", "continuation"):      # a flag's stub: from the anchor to the flag
             wires.append(dict(id=el["model"].removeprefix("conductor:") + ("~" if el.get("stub") == 2 else ""), model=el["model"], label=el["label"], gauge=el["gauge"], colour=el["colour"], hex=el["hex"],  # noqa: E501
                               weight=el["weight"], points=p, a=key_at(owner[el["at"]], el["at"], el["id"]), b=el["id"], pair="", shield="", fault=None,
                               silent="covers" in el, **({"through": el["through"]} if el.get("through") else {})))
@@ -486,8 +503,8 @@ def place(page: Elem, size: str = "A3", fside: dict[str, str] | None = None, spr
                               shield=el["shield"], fault=el["fault"], **({"through": el["through"]} if el.get("through") else {})))
     sh: dict[str, Any] = dict(symbols=syms, wires=wires, texts=texts, flags=flags)
     sh["texts"] = texts if page.get("draft") else texts + R.labels(sh)      # a draft is measured, not shown
-    for w in wires: w.pop("silent", None)
-    return dict(sh, w=nat_w, h=nat_h, bad=nbad)
+    for w in wires if not page.get("cols") and "fold" not in page else []: w.pop("silent", None)      # (a part of a folded drawing gets its labels with the rest)
+    return dict(sh, w=nat_w, h=nat_h, bad=nbad, ports=ports, box=(ox, oy + y0, total_w, total_h))
 
 
 # ---------------------------------------------------------------- pages
@@ -604,6 +621,8 @@ def paginate(sc: Elem, size: str = "A3", plan: dict[str, Any] | None = None) -> 
     """One page when the scene fits the sheet. Too wide: cut between two columns (the cut conductors end in a continuation flag on both sheets,
     naming the other sheet and what they go to); too tall: halve the wires, top to bottom in the unpaginated layout, at the boundary between
     connectors of the scope's components nearest the middle. Repeat until every page fits. plan: remembers the cut between the two passes of an export (kept)."""
+    from . import table as T
+    from .fold import fold
     _, _, aw, ah = areas(size)["area"]
     elems: list[tuple[str, Elem]] = [("w", w) for w in sc["wires"]] + [("f", f) for f in sc["flags"]]
     group: dict[str, str] = {}
@@ -617,10 +636,25 @@ def paginate(sc: Elem, size: str = "A3", plan: dict[str, Any] | None = None) -> 
     elsewhere: dict[str, list[int]] = defaultdict(lambda: [99])
     elsewhere[""]                                                    # (an empty map means: no other sheets)
 
+    picked = sc["scope"]["kind"] == "selection"
+
+    def way(pg: Elem) -> Elem | None:
+        """The page in the first way that fits a sheet, with its wire table under it if there is one: as it is, with narrow flags, folded, both."""
+        rs = T.rows(pg)
+        for reserve in (T.height(rs, T.columns(rs, size)) if rs else 0.0, 0.0):
+            for p in (pg, dict(pg, narrow=True), dict(pg, fold=True), dict(pg, fold=True, narrow=True)):
+                if p.get("fold"):
+                    if fold(p, size, reserve): return p
+                elif (r := place(dict(p, draft=True), size))["w"] <= aw and r["h"] + reserve <= ah: return p
+        return None
+
     def fit(es: list[tuple[str, Elem]]) -> Elem:
         """The natural layout of a page of elements (kept: a page is measured several times)."""
         key = tuple((k, e["id"], e.get("own", "")) for k, e in es)
         if key not in memo: memo[key] = place(dict(_page(sc, es, elsewhere, 0), draft=True), size)      # with the flags to the other sheets, which take room too
+        if picked and (memo[key]["w"] > aw or memo[key]["h"] > ah) and "tried" not in memo[key]:
+            whole = _page(sc, es, elsewhere, 0)
+            memo[key] = dict(fold(whole, size) or fold(dict(whole, narrow=True), size) or memo[key], tried=True)
         return memo[key]
 
     def across(es: list[tuple[str, Elem]]) -> list[list[tuple[str, Elem]]] | None:
@@ -649,7 +683,7 @@ def paginate(sc: Elem, size: str = "A3", plan: dict[str, Any] | None = None) -> 
                     out.append(("f", dict(_flag(sc, e, x, o, None), peer=f"{_cid(e)}|{start(col[owner[o]])}", own=f"{_cid(e)}|{start(col[owner[x]])}",
                                           pair=e["pair"], shield=e["shield"], fault=e["fault"])))
             return out
-        ok = lambda a, b: x1[b] - x0[a] <= aw and fit(mk(a, b, lambda c: c))["w"] <= aw  # noqa: E731
+        ok = lambda a, b: (picked or x1[b] - x0[a] <= aw) and fit(mk(a, b, lambda c: c))["w"] <= aw  # noqa: E731
         mine = lambda i: i["role"] == "in_scope" or (i["role"] == "harness" and (sc["scope"]["kind"] == "system" or i["code"] in sc["scope"]["ids"]))  # noqa: E731
         foc = [col[i["id"]] for i in pg["items"] if mine(i)]
         lo, hi = (min(foc), max(foc)) if foc else (0, top)
@@ -697,6 +731,8 @@ def paginate(sc: Elem, size: str = "A3", plan: dict[str, Any] | None = None) -> 
             at.append(k if abs(k - t) <= n / (2 * P) and k > (at[-1] if at else 0) else max(t, (at[-1] if at else 0) + 1))
         at = [k for k in at if 0 < k < n]
         return [q for a, b in zip([0, *at], [*at, n]) for q in split(es[a:b])]
+    if picked:                                    # a few parts someone picked: one sheet, however it takes (D145)
+        if one := way(_page(sc, elems)): return [dict(one, n=1)]
     parts = kept(plan, elems, lambda: split(elems))
     if len(parts) == 1: return [dict(_page(sc, elems), n=1)]
     nums: dict[str, list[int]] = defaultdict(list)
@@ -710,9 +746,10 @@ def paginate(sc: Elem, size: str = "A3", plan: dict[str, Any] | None = None) -> 
     for i, es in enumerate(parts, 1):
         es = [(k, dict(e, sheet=own[e["peer"]]) if "peer" in e else e) for k, e in es]
         pg = dict(_page(sc, es, nums, i), n=i)
+        if picked: out.append(way(pg) or dict(pg, narrow=True)); continue
         r = place(dict(pg, draft=True), size)
         out.append(pg if r["w"] <= aw and r["h"] <= ah else dict(pg, narrow=True))
-    if stale(plan, [bool(p.get("narrow")) for p in out]): return paginate(sc, size, plan)
+    if stale(plan, [bool(p.get("narrow")) for p in out]) and not picked: return paginate(sc, size, plan)
     return out
 
 

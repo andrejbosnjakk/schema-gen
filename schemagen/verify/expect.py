@@ -83,6 +83,27 @@ class Expected:
         hit = {cid for k, cid in self.names if (len(cut) >= 12 or low.endswith("..")) and len(cut) >= 6 and k.startswith(cut)}
         return (hit.pop(), "") if len(hit) == 1 else (None, t)
 
+    def _between(self, ids: list[str]) -> set[int] | None:
+        """A drawing of several parts: the runs between any two of them (through splices and harness pins), then every wire at a point such a run touches."""
+        ctx, net, conds = self.ctx, self.ctx.net, self.ctx.m.conductors
+        if not all(i in ctx.comp_by_id for i in ids): return None
+        picked = [ctx.comp_by_id[i].raw for i in ids]
+        on: set[int] = set()
+        for p in picked:
+            todo = [[(i, e)] for i, e in net.by_dev[p]]         # paths of (conductor, the end it is entered by)
+            while todo:
+                path = todo.pop()
+                j, k = path[-1]
+                dev, used = conds[j].end(3 - k).device, {c for c, _ in path}
+                more = [(c, e) for c, e in net.at[net.node(j, 3 - k)] if c not in used] if net.role(dev) in ("splice", "harness") else []
+                todo += [[*path, q] for q in more]
+                if any(conds[c].end(3 - e).device in picked and conds[c].end(3 - e).device != p for c, e in path) and not more: on |= used
+        at = {net.node(i, e) for i in on for e in (1, 2)}
+        for i in on:           # a breaker or fuse at the end of a wire is drawn with both sides (D126)
+            for e in (1, 2):
+                if net.role(d := conds[i].end(e).device) == "breaker": at |= {net.node(j, k) for j, k in net.by_dev[d]}
+        return {i for i in range(len(conds)) if net.node(i, 1) in at or net.node(i, 2) in at}
+
     def scope(self, text: str) -> set[int] | None:
         """Indices of the conductors a drawing of `text` must show (a wire or an off-sheet flag); None for a scope kind the verifier does not know."""
         kind, _, rest = text.partition(":")
@@ -91,7 +112,8 @@ class Expected:
         ids = [x for x in rest.replace("+", ",").split(",") if x]
         ctx, net, conds = self.ctx, self.ctx.net, self.ctx.m.conductors
         if text == "system": comps = list(ctx.m.components)
-        elif kind in ("component", "harness") or kind == "selection" and len(ids) == 1:    # a selection of several is filtered like a connection: not checked
+        elif kind == "selection" and len(ids) > 1: return self._between(ids)
+        elif kind in ("component", "harness", "selection"):
             if not ids or not all(i in ctx.comp_by_id for i in ids): return None
             comps = [ctx.comp_by_id[i] for i in ids]
         else: return None

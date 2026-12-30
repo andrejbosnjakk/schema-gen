@@ -189,7 +189,7 @@ def _wires(d: Drawing) -> None:
             if f.kind == "summary": cover[ex.lead(re.sub(r"^.*? on\s+", "", f.far))[0] or ""] += f.n
     for lab, cs in by_label.items():
         if lab not in d.recs:
-            if lab in d.table_labels: d.table_only += 1; continue
+            if lab in d.table_labels and d.manual: d.table_only += 1; continue       # the manual's tables list wires its sheets do not draw one by one
             bus = next((k for k in ({t[0] for c in cs for t in (c.a, c.b)} | {""}) if cover[k] >= len(cs)), None)
             if bus is not None: cover[bus] -= len(cs); continue     # behind a summary flag: listed on the bus's own drawing (D116)
             for cc in cs: d.add("missing", f"wire {lab} is not in the drawing", conductor=cc.id)

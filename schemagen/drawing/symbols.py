@@ -646,6 +646,7 @@ def legend(kinds_used: list[str], size: str = "A3") -> list[dict[str, Any]]:
     return out
 
 
+SCOPE_W = 82.0     # the width of the text in the title block's scope cell
 NOTE_LINES = 6      # lines of text the notes box holds
 
 

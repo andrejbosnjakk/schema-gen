@@ -13,6 +13,7 @@ from ..core.model import Component, Terminal
 from ..core.net import Net, NodeKey
 from ..exporters.palette import HEX
 from ..exporters.pinout import where
+from .style import SIZE, wrap_all
 from .geometry import VERSION, Block, Cover, Fault, Item, Pin, Scene, SceneFlag, SceneWire, Scope
 
 SCOPES = ("component", "connection", "harness", "selection", "subsystem", "system")
@@ -249,7 +250,10 @@ def _title(st: Any, sc: Scope, S: list[Component], to: list[Component]) -> str:
         sub = next((x for x in st.m.subsystems if x.key == sc["ids"][0]), None)
         names = " / ".join(x for x in (sub.system_name, sub.name) if x) if sub else ""
         return f"Sub-system {sc['ids'][0]}" + (f": {names}" if names else "") if sc["ids"][0] != UNASSIGNED else "Equipment without a sub-system"
-    if to: return f"{nm(S[0])} to {', '.join(nm(c) for c in to)}"
+    if to:
+        whole = f"{nm(S[0])} to {', '.join(nm(c) for c in to)}"
+        tries = [whole, f"{nm(S[0])} to {nm(to[0])} and {len(to) - 1} more"] if len(to) > 1 else [whole]
+        return next((t for t in tries if len(wrap_all(t, 97, SIZE, True)) < 3), f"{short_name(nm(S[0]), 60)} and {len(to)} more")
     return ", ".join(nm(c) for c in S)
 
 
