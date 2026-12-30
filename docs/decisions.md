@@ -1128,8 +1128,9 @@ may show again next launch. Replay from the help menu works at any time and reco
 ## D145. A drawing of a few picked parts is one sheet, and it is checked like the others
 - Why: two breakers and a bus took two sheets with four wires on them, because the row of parts was a little wider than the paper.
 - `layout.paginate`, for a selection only, takes the first way that fits, with the wire table under it if there is one: as it is; with narrow flags; folded (`fold.py`): a row of
-  parts too long for the sheet goes on in a row below, its wires running back between the two, and groups with no wire between them stand side by side. Else sheets as before.
-- Two hundred small selections (two to six parts) of three fictional projects: those of up to three parts on more than one sheet from 64 to 7.
+  parts too long for the sheet goes on in a row below, its wires running back between the two, and groups with no wire between them stand side by side. When it takes several
+  sheets all the same, each is filled the same way before the next is begun.
+- Two hundred small selections (two to six parts) of three fictional projects: those of up to three parts on more than one sheet from 64 to 5.
 - The verifier did not compare a selection of several parts with the wire list at all: it does now (`expect._between`), ends, gauge, colour and tables. More parts than the title
   block has room for are listed in the first note, where the verifier reads them. A list too long for the notes is still not checked, and the check says so.
 - Found on the way: a wire missing from a drawing but listed in the table under it passed the check. It is `missing` now, except in the manual.

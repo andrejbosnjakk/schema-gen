@@ -636,10 +636,25 @@ def paginate(sc: Elem, size: str = "A3", plan: dict[str, Any] | None = None) -> 
     elsewhere: dict[str, list[int]] = defaultdict(lambda: [99])
     elsewhere[""]                                                    # (an empty map means: no other sheets)
 
+    picked = sc["scope"]["kind"] == "selection"
+
+    def way(pg: Elem) -> Elem | None:
+        """The page in the first way that fits a sheet, with its wire table under it if there is one: as it is, with narrow flags, folded, both."""
+        rs = T.rows(pg)
+        for reserve in (T.height(rs, T.columns(rs, size)) if rs else 0.0, 0.0):
+            for p in (pg, dict(pg, narrow=True), dict(pg, fold=True), dict(pg, fold=True, narrow=True)):
+                if p.get("fold"):
+                    if fold(p, size, reserve): return p
+                elif (r := place(dict(p, draft=True), size))["w"] <= aw and r["h"] + reserve <= ah: return p
+        return None
+
     def fit(es: list[tuple[str, Elem]]) -> Elem:
         """The natural layout of a page of elements (kept: a page is measured several times)."""
         key = tuple((k, e["id"], e.get("own", "")) for k, e in es)
         if key not in memo: memo[key] = place(dict(_page(sc, es, elsewhere, 0), draft=True), size)      # with the flags to the other sheets, which take room too
+        if picked and (memo[key]["w"] > aw or memo[key]["h"] > ah) and "tried" not in memo[key]:
+            whole = _page(sc, es, elsewhere, 0)
+            memo[key] = dict(fold(whole, size) or fold(dict(whole, narrow=True), size) or memo[key], tried=True)
         return memo[key]
 
     def across(es: list[tuple[str, Elem]]) -> list[list[tuple[str, Elem]]] | None:
@@ -668,7 +683,7 @@ def paginate(sc: Elem, size: str = "A3", plan: dict[str, Any] | None = None) -> 
                     out.append(("f", dict(_flag(sc, e, x, o, None), peer=f"{_cid(e)}|{start(col[owner[o]])}", own=f"{_cid(e)}|{start(col[owner[x]])}",
                                           pair=e["pair"], shield=e["shield"], fault=e["fault"])))
             return out
-        ok = lambda a, b: x1[b] - x0[a] <= aw and fit(mk(a, b, lambda c: c))["w"] <= aw  # noqa: E731
+        ok = lambda a, b: (picked or x1[b] - x0[a] <= aw) and fit(mk(a, b, lambda c: c))["w"] <= aw  # noqa: E731
         mine = lambda i: i["role"] == "in_scope" or (i["role"] == "harness" and (sc["scope"]["kind"] == "system" or i["code"] in sc["scope"]["ids"]))  # noqa: E731
         foc = [col[i["id"]] for i in pg["items"] if mine(i)]
         lo, hi = (min(foc), max(foc)) if foc else (0, top)
@@ -716,15 +731,8 @@ def paginate(sc: Elem, size: str = "A3", plan: dict[str, Any] | None = None) -> 
             at.append(k if abs(k - t) <= n / (2 * P) and k > (at[-1] if at else 0) else max(t, (at[-1] if at else 0) + 1))
         at = [k for k in at if 0 < k < n]
         return [q for a, b in zip([0, *at], [*at, n]) for q in split(es[a:b])]
-    if sc["scope"]["kind"] == "selection":        # a few parts someone picked: one sheet, however it takes (D145); with its wire table if there is a way
-        whole = _page(sc, elems)
-        table = T.height(rs, T.columns(rs, size)) if (rs := T.rows(whole)) else 0.0
-        ways = [whole, dict(whole, narrow=True), dict(whole, fold=True), dict(whole, fold=True, narrow=True)]
-        for reserve in (table, 0.0):
-            for pg in ways:
-                if pg.get("fold"): ok_ = fold(pg, size, reserve) is not None
-                else: r = place(dict(pg, draft=True), size); ok_ = r["w"] <= aw and r["h"] + reserve <= ah
-                if ok_: return [dict(pg, n=1)]
+    if picked:                                    # a few parts someone picked: one sheet, however it takes (D145)
+        if one := way(_page(sc, elems)): return [dict(one, n=1)]
     parts = kept(plan, elems, lambda: split(elems))
     if len(parts) == 1: return [dict(_page(sc, elems), n=1)]
     nums: dict[str, list[int]] = defaultdict(list)
@@ -738,9 +746,10 @@ def paginate(sc: Elem, size: str = "A3", plan: dict[str, Any] | None = None) -> 
     for i, es in enumerate(parts, 1):
         es = [(k, dict(e, sheet=own[e["peer"]]) if "peer" in e else e) for k, e in es]
         pg = dict(_page(sc, es, nums, i), n=i)
+        if picked: out.append(way(pg) or dict(pg, narrow=True)); continue
         r = place(dict(pg, draft=True), size)
         out.append(pg if r["w"] <= aw and r["h"] <= ah else dict(pg, narrow=True))
-    if stale(plan, [bool(p.get("narrow")) for p in out]): return paginate(sc, size, plan)
+    if stale(plan, [bool(p.get("narrow")) for p in out]) and not picked: return paginate(sc, size, plan)
     return out
 
 

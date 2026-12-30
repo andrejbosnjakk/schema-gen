@@ -252,7 +252,8 @@ def _title(st: Any, sc: Scope, S: list[Component], to: list[Component]) -> str:
         return f"Sub-system {sc['ids'][0]}" + (f": {names}" if names else "") if sc["ids"][0] != UNASSIGNED else "Equipment without a sub-system"
     if to:
         whole = f"{nm(S[0])} to {', '.join(nm(c) for c in to)}"
-        return whole if len(wrap_all(whole, 97, SIZE, True)) < 3 or len(to) < 2 else f"{nm(S[0])} to {nm(to[0])} and {len(to) - 1} more"
+        tries = [whole, f"{nm(S[0])} to {nm(to[0])} and {len(to) - 1} more"] if len(to) > 1 else [whole]
+        return next((t for t in tries if len(wrap_all(t, 97, SIZE, True)) < 3), f"{short_name(nm(S[0]), 60)} and {len(to)} more")
     return ", ".join(nm(c) for c in S)
 
 

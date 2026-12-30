@@ -99,31 +99,30 @@ def _fold(pg: Elem, size: str, ah: float) -> Elem | None:
     col, own = cols[0], owners(pg)
     top = max(col.values(), default=0)
     laid: dict[tuple[int, int], Elem | None] = {}
+    wide: set[tuple[int, int]] = set()
+    over = lambda r: (r["w"] > aw, r["h"] > ah)  # noqa: E731
 
     def lay(a: int, b: int) -> Elem | None:
         if (a, b) not in laid:
             s = _strip(pg, cols, a, b)
-            r = _lay(s, size) if s["items"] else None
+            r = _lay(s, size) if s["items"] and (b == a or lay(a, b - 1) or (a, b - 1) not in wide) else None
+            if r is None and b > a and (a, b - 1) in wide or r and r["w"] > aw: wide.add((a, b)); r = None        # a wider row is not laid out at all
             laid[a, b] = r if r and len(r["ports"]) == sum(f["kind"] == "port" for f in s["flags"]) else None
         return laid[a, b]
-    cut = lambda c: sum((col[own[w["a"]]] < c) != (col[own[w["b"]]] < c) for w in pg["wires"])  # noqa: E731
-    best: tuple[Any, Elem] | None = None
+    cut = [sum((col[own[w["a"]]] < c) != (col[own[w["b"]]] < c) for w in pg["wires"]) for c in range(top + 2)]
     for n in range(2, min(MOST, top + 1) + 1):
-        for cs in combinations(range(1, top + 1), n - 1):
+        for cs in sorted(combinations(range(1, top + 1), n - 1), key=lambda cs: (sum(cut[c] for c in cs), cs)):
             ends = [0, *cs, top + 1]
-            if best and best[0][0] <= sum(map(cut, cs)): continue
             rows = [lay(a, b - 1) for a, b in zip(ends, ends[1:])]
-            if any(r is None or r["w"] > aw for r in rows): continue
-            r = min((_join(pg, v) for v in _agreed(rows, lambda k, wish: _lay(_strip(pg, cols, ends[k], ends[k + 1] - 1, wish), size))),  # noqa: B023
-                    key=lambda r: (r["w"] > aw or r["h"] > ah, crossings(r)))
-            if r["w"] > aw or r["h"] > ah: continue
-            key = (sum(map(cut, cs)), r["w"])
-            if best is None or key < best[0]: best = (key, r)
-        if best: return best[1]
+            if any(r is None for r in rows): continue
+            for gap in (MARGIN, GRID):
+                if any(over(_join(pg, rows, gap))): continue
+                ways = [_join(pg, v, gap) for v in _agreed(rows, lambda k, wish: _lay(_strip(pg, cols, ends[k], ends[k + 1] - 1, wish), size))]  # noqa: B023
+                return min((r for r in ways if not any(over(r))), key=crossings)
     return None
 
 
-def _join(pg: Elem, rows: list[Any]) -> Elem:
+def _join(pg: Elem, rows: list[Any], gap: float = MARGIN) -> Elem:
     """The rows under each other. A wire from one row to a later one leaves at the right, runs back between the rows and enters at the left; the lanes are nested,
     so wires that keep their order do not cross."""
     port: dict[str, list[tuple[int, Any]]] = defaultdict(list)      # wire -> (row, its port)
@@ -147,9 +146,9 @@ def _join(pg: Elem, rows: list[Any]) -> Elem:
         m = moved(r, x0 - bx[0], y - bx[1])
         where.append(m)
         for q in sh: sh[q] += m[q]
-        y += bx[3] + (MARGIN if k < len(rows) - 1 else 0.0)
+        y += bx[3] + (gap if k < len(rows) - 1 else 0.0)
         for n, i in enumerate(sorted(out[k], key=lambda i: (-xl[i], -v_y(runs[i][0])))): lane[i] = y + GRID * n
-        if out[k]: y += GRID * (len(out[k]) - 1) + MARGIN
+        if out[k]: y += GRID * (len(out[k]) - 1) + gap
     right = max((q["points"][-1][0] for m in where for q in m["ports"] if q["points"][-1][0] > x0 + 1e-6), default=0.0)
     right = max(right, x0 + x1)
     for k, ids in enumerate(out):
