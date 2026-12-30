@@ -322,6 +322,14 @@ def _keys(body: Any, allowed: set[str]) -> dict[str, Any]:
     return body
 
 
+def warm() -> None:
+    """While the start screen is up: reads the shipped example once and drops it, so what a first import needs (the Excel reader, numpy, the checks) is already
+    loaded from disk. In the installed app that was most of the time from choosing a sheet to seeing it (D146)."""
+    try: ws.workspace(State(userdata.example_source()))
+    except BaseException as e:  # noqa: BLE001  (only a head start: the import itself reports what is wrong)
+        userdata.log().info("no head start: %s", e)
+
+
 def create_app(project: str | Path | None = None, background: bool = False) -> FastAPI:
     S = Session()
     import inspect
@@ -336,6 +344,7 @@ def create_app(project: str | Path | None = None, background: bool = False) -> F
     lg = userdata.log()
     lg.info("schemagen %s starting; graphviz: %s", __version__, app.state.graphviz)
     if project is not None: S.start(project, background)
+    elif background: threading.Thread(target=warm, daemon=True).start()
     app.state.session = S
 
     @app.middleware("http")
